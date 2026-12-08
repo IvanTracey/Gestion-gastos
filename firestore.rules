@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore: corren en los servidores de Google y
+// deciden qué puede leer o escribir cada pedido. Es la protección real de los
+// datos: aunque alguien modifique el código de la app en su navegador, no
+// puede saltearlas.
+//
+// Por defecto todo está prohibido. Solo se permite lo que se abre acá.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ¿El pedido viene de un usuario logueado y es dueño de esta carpeta?
+    function esDueno(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Misma validación que gastosService.js, pero del lado del servidor.
+    function movimientoValido(d) {
+      return d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
+        && d.moneda in ['ARS', 'USD']
+        && d.monto is number
+        && (d.tipo == 'ajuste' || d.monto > 0)
+        && d.estado in ['pagado', 'pendiente']
+        && d.fecha is timestamp
+        && (d.estado == 'pagado' || d.fechaVto is timestamp);
+    }
+
+    match /users/{uid} {
+      // El documento del usuario (nombre visible, últimos valores usados).
+      allow read, write: if esDueno(uid);
+
+      match /movimientos/{id} {
+        allow read, delete: if esDueno(uid);
+        allow create, update: if esDueno(uid) && movimientoValido(request.resource.data);
+      }
+
+      // Ojo: si dos "match" coinciden, alcanza con que UNO permita el acceso.
+      // Por eso esta regla genérica excluye "movimientos" de forma explícita;
+      // si no, se podría esquivar la validación de arriba.
+      match /{coleccion}/{id} {
+        allow read, write: if esDueno(uid)
+          && coleccion in ['categorias', 'mediosPago', 'resumenes'];
+      }
+    }
+  }
+}
