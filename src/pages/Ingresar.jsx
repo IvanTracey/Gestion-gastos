@@ -1,0 +1,64 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import CampoContrasena from '../components/CampoContrasena.jsx'
+import { iniciarSesion, mensajeDeError } from '../services/authService.js'
+
+export default function Ingresar() {
+  const [email, setEmail] = useState('')
+  const [contrasena, setContrasena] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  async function alEnviar(e) {
+    e.preventDefault() // evita que el formulario recargue la página
+    setError('')
+    setEnviando(true)
+    try {
+      await iniciarSesion({ email: email.trim(), contrasena })
+      // No navegamos desde acá: al detectar la sesión, SoloInvitados nos lleva
+      // a la pantalla que queríamos ver antes de que nos pidieran el login.
+    } catch (err) {
+      setError(mensajeDeError(err))
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form className="auth-form" onSubmit={alEnviar} noValidate>
+      <h1>Iniciar sesión</h1>
+
+      <div className="campo">
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+      </div>
+
+      <CampoContrasena valor={contrasena} onCambiar={setContrasena} autoComplete="current-password" />
+
+      {/* role="alert" hace que los lectores de pantalla lean el error al aparecer */}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button type="submit" className="boton-primario" disabled={enviando}>
+        {enviando ? 'Ingresando…' : 'Ingresar'}
+      </button>
+
+      <Link to="/recuperar" className="enlace">
+        Olvidé mi contraseña
+      </Link>
+      <p className="texto-suave centrado">
+        ¿No tenés cuenta? <Link to="/registro" className="enlace">Creá una</Link>
+      </p>
+    </form>
+  )
+}

@@ -16,6 +16,19 @@ App para registrar gastos e ingresos, ver en qué se va la plata y saber si lleg
 3. Levantá el servidor de desarrollo: `npm run dev`
 4. Para probar la versión instalable: `npm run build` y después `npm run preview`.
 
+## Tests
+
+- `npm test`: tests de los cálculos (saldo, totales por categoría, pendientes). No necesitan nada más.
+- `npm run test:reglas`: tests de las reglas de seguridad de Firestore. Levantan los emuladores locales de Firebase, así que necesitan **Java** instalado.
+
+## Emuladores
+
+Los emuladores son versiones locales de Auth y Firestore, para probar sin tocar los datos reales.
+
+1. En una terminal: `npm run emuladores`
+2. En el `.env`, poné `VITE_USAR_EMULADORES=true`
+3. En otra terminal: `npm run dev`
+
 ## Estructura
 
 ```
@@ -27,12 +40,18 @@ src/
     Layout.jsx           Estructura común: contenido + barra inferior + panel de carga
     BottomNav.jsx        Barra inferior con el botón "+"
     BottomSheet.jsx      Panel que sube desde abajo
+    RutaProtegida.jsx    Manda al login si no hay sesión
+    SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG
-  pages/                 Una pantalla por archivo: Inicio, Movimientos, A pagar, Ajustes
-  firebase/config.js     Conexión con Firebase (lee el .env)
+  pages/                 Una pantalla por archivo (Inicio, Movimientos, A pagar, Ajustes, Ingresar, Registro...)
+  context/               Sesión compartida con toda la app (AuthProvider + useAuth)
+  firebase/config.js     Conexión con Firebase (lee el .env) y emuladores
   services/
+    authService.js       Login, registro, recuperar contraseña y cerrar sesión
     gastosService.js     Capa de datos: el único archivo que habla con Firestore
     calculos.js          Saldo, totales por categoría y pendientes (funciones puras)
+    calculos.test.js     Tests de los cálculos
+tests/reglas.test.js     Tests de las reglas de seguridad (con emuladores)
 firestore.rules          Reglas de seguridad: cada usuario accede solo a sus datos
 firebase.json            Configuración de Hosting y Firestore
 ```

@@ -195,3 +195,81 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .sheet { animation: none; }
 }
+
+/* ---------- Login, registro y recuperar contraseña ---------- */
+.auth {
+  max-width: 420px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: 32px 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+.auth-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.auth-marca img { border-radius: 14px; }
+.auth-form { display: flex; flex-direction: column; gap: 14px; }
+.auth-form h1 { font-size: 1.4rem; font-weight: 600; }
+
+/* ---------- Formularios ---------- */
+.campo { display: flex; flex-direction: column; gap: 6px; }
+.campo label { font-size: 0.85rem; color: var(--texto-suave); }
+.campo input {
+  font: inherit;
+  font-size: 1rem; /* 16px: menos que eso y el iPhone hace zoom al tocar el campo */
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 12px;
+  min-height: 48px;
+  width: 100%;
+}
+.campo input:focus { outline: 2px solid var(--acento); outline-offset: 1px; border-color: transparent; }
+.campo-ayuda { font-size: 0.8rem; color: var(--texto-suave); }
+.campo-con-boton { position: relative; }
+.campo-con-boton input { padding-right: 84px; }
+.campo-con-boton .boton-texto { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+
+/* ---------- Botones ---------- */
+.boton-primario,
+.boton-secundario {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  padding: 12px;
+}
+.boton-primario { border: 0; background: var(--acento-fuerte); color: white; }
+.boton-primario:disabled { opacity: 0.6; cursor: wait; }
+.boton-secundario { border: 1px solid var(--borde); background: transparent; color: var(--texto); }
+.boton-secundario.peligro { color: var(--peligro); margin-top: 8px; }
+.boton-texto {
+  border: 0;
+  background: transparent;
+  color: var(--acento);
+  font-size: 0.85rem;
+  padding: 8px 10px;
+}
+
+.enlace { color: var(--acento); text-decoration: none; text-align: center; }
+.centrado { text-align: center; }
+.error { color: var(--peligro); font-size: 0.9rem; }
+
+.pantalla-carga {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  color: var(--texto-suave);
+}

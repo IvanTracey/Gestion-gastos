@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { useAuth } from '../context/useAuth.js'
+import { cerrarSesion, mensajeDeError } from '../services/authService.js'
+
 // Ajustes: categorías, medios de pago, ajuste de saldo y cuenta del usuario.
 const opciones = [
   { titulo: 'Categorías de gastos', detalle: 'Agregá, renombrá o archivá categorías y subcategorías' },
@@ -8,11 +12,30 @@ const opciones = [
 ]
 
 export default function Ajustes() {
+  const { usuario } = useAuth()
+  const [error, setError] = useState('')
+
+  // No hace falta navegar al login: al cerrar sesión, RutaProtegida lo detecta
+  // y redirige sola.
+  async function salir() {
+    try {
+      await cerrarSesion()
+    } catch (err) {
+      setError(mensajeDeError(err))
+    }
+  }
+
   return (
     <section>
       <header className="pantalla-header">
         <h1>Ajustes</h1>
       </header>
+
+      <div className="tarjeta-dato">
+        <span className="valor">{usuario?.nombre || 'Tu cuenta'}</span>
+        <span className="etiqueta">{usuario?.email}</span>
+      </div>
+
       <ul className="lista">
         {opciones.map((op) => (
           <li key={op.titulo} className="lista-item">
@@ -21,6 +44,15 @@ export default function Ajustes() {
           </li>
         ))}
       </ul>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="boton-secundario peligro" onClick={salir}>
+        Cerrar sesión
+      </button>
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 
 // Conexión con Firebase. Los datos salen del archivo .env (ver .env.example),
 // así no quedan escritos en el código.
@@ -25,3 +25,14 @@ const app = firebaseConfigurado ? initializeApp(firebaseConfig) : null
 
 export const auth = app ? getAuth(app) : null
 export const db = app ? getFirestore(app) : null
+
+// Los mails que manda Firebase (recuperar contraseña, verificación) salen en español.
+if (auth) auth.languageCode = 'es'
+
+// Emuladores: versiones locales de Auth y Firestore que corren en tu compu.
+// Sirven para probar sin tocar los datos reales. Se activan con
+// VITE_USAR_EMULADORES=true en el .env y `npm run emuladores` en otra terminal.
+if (app && import.meta.env.VITE_USAR_EMULADORES === 'true') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+}

@@ -36,4 +36,10 @@ export default defineConfig({
       },
     }),
   ],
+
+  // Vitest (tests). Por defecto corre solo los de src/: los de tests/ necesitan
+  // los emuladores y se corren aparte con `npm run test:reglas`.
+  test: {
+    dir: 'src',
+  },
 })
