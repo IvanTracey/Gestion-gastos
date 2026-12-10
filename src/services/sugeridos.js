@@ -14,14 +14,14 @@ const gasto = [
   ['auto', 'Auto', ['Patente', 'Seguro', 'Arreglos', 'Combustible', 'Peajes', 'Estacionamiento']],
   ['transporte', 'Transporte', ['Colectivo', 'Aplicaciones']],
   ['salud', 'Salud', []],
-  ['ropa', 'Ropa y estética', ['Ropa', 'Peluquería']],
-  ['salidas', 'Salidas/Juntadas', ['Comer afuera', 'Joda', 'Encuentros']],
+  ['ropa', 'Ropa/Estética', ['Ropa', 'Peluquería']],
+  ['salidas', 'Salidas/Juntadas', ['Comer afuera', 'Bar/Boliche', 'Encuentros']],
   ['deporte', 'Deporte/Ocio', ['Gimnasio', 'Clases', 'Hobbies']],
   ['mascotas', 'Mascotas', []],
   ['regalos', 'Regalos', []],
   ['viajes', 'Viajes', []],
   ['educacion', 'Educación/Cursos', []],
-  ['tramites', 'Trámites e impuestos', []],
+  ['tramites', 'Trámites/Impuestos', []],
   ['otros', 'Otros', [], true],
 ]
 
