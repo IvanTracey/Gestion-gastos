@@ -6,7 +6,6 @@
 // Cada test crea usuarios reales en el emulador de Auth y prueba qué puede
 // leer o escribir cada uno.
 
-import { deleteApp, initializeApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth'
 import {
   addDoc,
@@ -19,7 +18,19 @@ import {
   Timestamp,
   updateDoc,
 } from 'firebase/firestore'
+import { deleteApp, initializeApp, setLogLevel } from 'firebase/app'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+// Las operaciones rechazadas son justamente lo que probamos: silenciamos los
+// avisos que Firestore imprime por cada una para que la salida se lea limpia.
+setLogLevel('silent')
+
+// Verifica que Firestore rechazó la operación por las reglas.
+// Comparamos el CÓDIGO del error, no el texto: el texto cambia según la
+// operación (en las lecturas dice "false for 'get' @ L33"), el código no.
+async function esperarDenegado(promesa) {
+  await expect(promesa).rejects.toMatchObject({ code: 'permission-denied' })
+}
 
 const PROYECTO = 'demo-gastos' // los proyectos "demo-" no tocan nada real
 
@@ -72,17 +83,15 @@ describe('Carpeta propia', () => {
 
 describe('Carpeta ajena', () => {
   it('Ana NO puede leer el documento de Beto', async () => {
-    await expect(getDoc(doc(db, 'users', beto.uid))).rejects.toThrow(/permission/i)
+    await esperarDenegado(getDoc(doc(db, 'users', beto.uid)))
   })
 
   it('Ana NO puede escribir movimientos en la carpeta de Beto', async () => {
-    await expect(addDoc(collection(db, 'users', beto.uid, 'movimientos'), movimientoValido())).rejects.toThrow(
-      /permission/i,
-    )
+    await esperarDenegado(addDoc(collection(db, 'users', beto.uid, 'movimientos'), movimientoValido()))
   })
 
   it('Ana NO puede crear colecciones que no existen en el modelo', async () => {
-    await expect(addDoc(collection(db, 'users', ana.uid, 'cualquierCosa'), { x: 1 })).rejects.toThrow(/permission/i)
+    await esperarDenegado(addDoc(collection(db, 'users', ana.uid, 'cualquierCosa'), { x: 1 }))
   })
 })
 
@@ -90,15 +99,15 @@ describe('Validación de movimientos', () => {
   const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), datos)
 
   it('rechaza un tipo inválido', async () => {
-    await expect(crear({ ...movimientoValido(), tipo: 'regalo' })).rejects.toThrow(/permission/i)
+    await esperarDenegado(crear({ ...movimientoValido(), tipo: 'regalo' }))
   })
 
   it('rechaza una moneda inválida', async () => {
-    await expect(crear({ ...movimientoValido(), moneda: 'EUR' })).rejects.toThrow(/permission/i)
+    await esperarDenegado(crear({ ...movimientoValido(), moneda: 'EUR' }))
   })
 
   it('rechaza un gasto con monto negativo', async () => {
-    await expect(crear({ ...movimientoValido(), monto: -10 })).rejects.toThrow(/permission/i)
+    await esperarDenegado(crear({ ...movimientoValido(), monto: -10 }))
   })
 
   it('acepta un ajuste negativo', async () => {
@@ -106,22 +115,22 @@ describe('Validación de movimientos', () => {
   })
 
   it('rechaza un pendiente sin fecha de vencimiento', async () => {
-    await expect(crear({ ...movimientoValido(), estado: 'pendiente' })).rejects.toThrow(/permission/i)
+    await esperarDenegado(crear({ ...movimientoValido(), estado: 'pendiente' }))
   })
 
   it('rechaza campos que no están en el modelo', async () => {
-    await expect(crear({ ...movimientoValido(), hackeo: 'x'.repeat(1000) })).rejects.toThrow(/permission/i)
+    await esperarDenegado(crear({ ...movimientoValido(), hackeo: 'x'.repeat(1000) }))
   })
 
   it('rechaza una edición que deja el movimiento inválido', async () => {
     const ref = await crear(movimientoValido())
-    await expect(updateDoc(ref, { moneda: 'EUR' })).rejects.toThrow(/permission/i)
+    await esperarDenegado(updateDoc(ref, { moneda: 'EUR' }))
   })
 })
 
 describe('Sin sesión', () => {
   it('nadie sin login puede leer nada', async () => {
     await signOut(auth)
-    await expect(getDoc(doc(db, 'users', ana.uid))).rejects.toThrow(/permission/i)
+    await esperarDenegado(getDoc(doc(db, 'users', ana.uid)))
   })
 })
