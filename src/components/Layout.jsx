@@ -13,7 +13,7 @@ const TEXTO_GUARDADO = { gasto: 'Gasto guardado', ingreso: 'Ingreso guardado', p
 // Estructura común a todas las pantallas.
 // <Outlet /> es el "hueco" donde React Router dibuja la pantalla activa.
 export default function Layout() {
-  const { uid, cargando, error } = useDatos()
+  const { uid, cargando, error, reintentar } = useDatos()
   const [cargaAbierta, setCargaAbierta] = useState(false)
   const [aviso, setAviso] = useState(null)
 
@@ -60,7 +60,15 @@ export default function Layout() {
       <BottomNav onAgregar={() => setCargaAbierta(true)} />
 
       <BottomSheet abierto={cargaAbierta} onCerrar={cerrarCarga} titulo="Nuevo movimiento">
-        {cargando ? (
+        {/* Si la carga falló, lo decimos acá: si no, el panel quedaría en "Cargando…" para siempre. */}
+        {error ? (
+          <div className="sheet-error" role="alert">
+            <p className="error">{error}</p>
+            <button type="button" className="boton-secundario" onClick={reintentar}>
+              Reintentar
+            </button>
+          </div>
+        ) : cargando ? (
           <p className="texto-suave">Cargando tus categorías…</p>
         ) : (
           <FormularioMovimiento onGuardado={alGuardar} />

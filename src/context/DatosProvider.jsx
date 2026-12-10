@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { db } from '../firebase/config.js'
 import {
   escucharCategorias,
@@ -19,6 +19,8 @@ export function DatosProvider({ children }) {
   const [mediosPago, setMediosPago] = useState(null)
   const [perfil, setPerfil] = useState(null)
   const [error, setError] = useState('')
+  // Cambiar este número vuelve a ejecutar el efecto de abajo: así se reintenta.
+  const [intento, setIntento] = useState(0)
 
   useEffect(() => {
     if (!uid || !db) return
@@ -38,7 +40,16 @@ export function DatosProvider({ children }) {
     ]
     // Al salir (cerrar sesión), dejamos de escuchar las tres cosas.
     return () => desuscribir.forEach((fn) => fn())
-  }, [uid])
+  }, [uid, intento])
+
+  // Vuelve a pedir todo desde cero (por ejemplo, después de un error de conexión).
+  const reintentar = useCallback(() => {
+    setCategorias(null)
+    setMediosPago(null)
+    setPerfil(null)
+    setError('')
+    setIntento((n) => n + 1)
+  }, [])
 
   const valor = {
     uid,
@@ -47,6 +58,7 @@ export function DatosProvider({ children }) {
     perfil: perfil ?? {},
     cargando: categorias === null || mediosPago === null || perfil === null,
     error,
+    reintentar,
   }
 
   return <DatosContext.Provider value={valor}>{children}</DatosContext.Provider>

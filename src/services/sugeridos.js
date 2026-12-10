@@ -8,22 +8,20 @@
 import { COLORES } from './opciones.js'
 
 const gasto = [
-  ['super', 'Supermercado y día a día', []],
+  ['super', 'Supermercado', []],
   ['casa', 'Casa', ['Alquiler', 'Expensas', 'Mantenimiento']],
-  ['servicios', 'Servicios', ['Luz', 'Gas', 'Agua', 'Internet', 'Celular']],
+  ['servicios', 'Servicios', ['Luz', 'Gas', 'Agua', 'Internet', 'Celular', 'Suscripciones']],
   ['auto', 'Auto', ['Patente', 'Seguro', 'Arreglos', 'Combustible', 'Peajes', 'Estacionamiento']],
-  ['transporte', 'Transporte', ['Colectivo', 'Tren', 'Taxi', 'Aplicaciones']],
+  ['transporte', 'Transporte', ['Colectivo', 'Aplicaciones']],
   ['salud', 'Salud', []],
-  ['ropa', 'Ropa y estética', []],
-  ['salidas', 'Salidas y juntadas', ['Comer afuera', 'Bares', 'Encuentros']],
-  ['deporte', 'Deporte y ocio', ['Gimnasio', 'Club', 'Clases', 'Hobbies']],
-  ['gustos', 'Gustos personales', []],
+  ['ropa', 'Ropa y estética', ['Ropa', 'Peluquería']],
+  ['salidas', 'Salidas/Juntadas', ['Comer afuera', 'Joda', 'Encuentros']],
+  ['deporte', 'Deporte/Ocio', ['Gimnasio', 'Clases', 'Hobbies']],
   ['mascotas', 'Mascotas', []],
   ['regalos', 'Regalos', []],
   ['viajes', 'Viajes', []],
-  ['educacion', 'Educación y cursos', []],
+  ['educacion', 'Educación/Cursos', []],
   ['tramites', 'Trámites e impuestos', []],
-  ['suscripciones', 'Suscripciones', []],
   ['otros', 'Otros', [], true],
 ]
 

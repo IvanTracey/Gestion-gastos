@@ -68,11 +68,11 @@ firebase.json            Configuración de Hosting y Firestore
 
 ## Publicar las reglas de seguridad
 
-Con la [CLI de Firebase](https://firebase.google.com/docs/cli) instalada y logueada:
+Las reglas de `firestore.rules` **no se aplican solas**: cada vez que las cambiás hay que subirlas. Si no, Firestore sigue usando las anteriores y la app puede fallar con *Missing or insufficient permissions* (por ejemplo, el panel del "+" muestra "No se pudieron cargar tus datos").
 
-```
-firebase use --add            # elegí tu proyecto
-firebase deploy --only firestore:rules
-```
+La CLI de Firebase viene con el proyecto (`npm install`), pero no queda instalada en toda la compu: por eso `firebase` solo da "no se encuentra el comando" y hay que usar `npx firebase ...` o los scripts de npm.
 
-Nunca dejes la base en "modo prueba".
+1. La primera vez, iniciá sesión (abre el navegador): `npx firebase login`
+2. Subí las reglas: `npm run deploy:reglas`
+
+El proyecto a usar está en `.firebaserc`. Nunca dejes la base en "modo prueba": vence a los 30 días y después rechaza todo.

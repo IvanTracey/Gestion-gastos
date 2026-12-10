@@ -185,6 +185,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 0 auto 12px;
 }
 .sheet-titulo { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+.sheet-error { display: flex; flex-direction: column; gap: 12px; }
 
 @keyframes subir {
   from { transform: translateY(100%); }
