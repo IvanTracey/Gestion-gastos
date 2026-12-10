@@ -273,3 +273,129 @@ button { font: inherit; color: inherit; cursor: pointer; }
   place-items: center;
   color: var(--texto-suave);
 }
+
+/* ---------- Formulario de carga ---------- */
+.form-carga { display: flex; flex-direction: column; gap: 16px; }
+
+/* Etiqueta de un campo armado como <label class="campo"><span>…</span><input></label> */
+.campo > span:first-child { font-size: 0.85rem; color: var(--texto-suave); }
+
+.selector-moneda.ancho-completo button { flex: 1; padding: 9px 12px; font-size: 0.95rem; }
+
+.fila-monto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 2px solid var(--borde);
+  padding-bottom: 6px;
+}
+.fila-monto:focus-within { border-bottom-color: var(--acento); }
+.monto-simbolo { font-size: 1.6rem; color: var(--texto-suave); }
+.monto-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 2.2rem;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.monto-input:focus { outline: none; }
+.monto-input::placeholder { color: var(--borde); }
+
+/* Cada bloque (Categoría, Medio de pago...) es un fieldset sin el borde por defecto */
+.bloque { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bloque-titulo { font-size: 0.85rem; color: var(--texto-suave); padding: 0; margin-bottom: 8px; }
+
+/* ---------- Chips (botones-opción) ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px; /* cómodo para el dedo */
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.9rem;
+}
+.chip.activo {
+  border-color: var(--chip-color, var(--acento));
+  background: color-mix(in srgb, var(--chip-color, var(--acento)) 22%, var(--superficie));
+  font-weight: 600;
+}
+.chip-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--chip-color); }
+.chip-detalle { font-size: 0.7rem; color: var(--texto-suave); font-weight: 400; }
+.chip-suave { color: var(--texto-suave); }
+.chip-nueva { border-style: dashed; color: var(--acento); background: transparent; }
+
+/* ---------- Crear opción en línea ---------- */
+.crear-opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--acento-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.crear-opcion-fila { display: flex; align-items: center; gap: 8px; }
+.crear-opcion input,
+.input-fecha {
+  font: inherit;
+  font-size: 1rem; /* 16px: evita el zoom del iPhone */
+  color: var(--texto);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+}
+.crear-opcion-fila input { flex: 1; }
+.boton-chico {
+  border: 0;
+  border-radius: 10px;
+  background: var(--acento-fuerte);
+  color: white;
+  font-weight: 600;
+  padding: 10px 14px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* ---------- Aviso flotante (toast) ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--alto-nav) + 16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 528px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--radio);
+  background: var(--texto);
+  color: var(--fondo);
+  font-weight: 500;
+  z-index: 30;
+  animation: aparecer 0.18s ease-out;
+}
+.toast .boton-texto { color: var(--acento-fuerte); font-weight: 700; font-size: 0.95rem; }
+.toast.error { background: var(--peligro); }
+
+@keyframes aparecer {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}

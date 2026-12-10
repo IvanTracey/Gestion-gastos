@@ -1,0 +1,51 @@
+// Piezas chicas reutilizables del formulario.
+
+// Botón-opción ("chip"). aria-pressed le dice al lector de pantalla si está elegido.
+export function Chip({ activo = false, onClick, color, children, className = '' }) {
+  return (
+    <button
+      type="button"
+      className={`chip ${activo ? 'activo' : ''} ${className}`}
+      aria-pressed={activo}
+      onClick={onClick}
+      style={color ? { '--chip-color': color } : undefined}
+    >
+      {color && <span className="chip-punto" aria-hidden="true" />}
+      {children}
+    </button>
+  )
+}
+
+// Control segmentado: varias opciones excluyentes en una sola fila (Gasto | Ingreso).
+export function Segmentado({ opciones, valor, onCambiar, etiqueta, className = '' }) {
+  return (
+    <div className={`selector-moneda ${className}`} role="group" aria-label={etiqueta}>
+      {opciones.map((op) => (
+        <button
+          key={op.valor}
+          type="button"
+          className={valor === op.valor ? 'activo' : ''}
+          aria-pressed={valor === op.valor}
+          onClick={() => onCambiar(op.valor)}
+        >
+          {op.texto}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// Título de cada bloque del formulario.
+export function Bloque({ titulo, children, nota }) {
+  return (
+    <fieldset className="bloque">
+      <legend className="bloque-titulo">{titulo}</legend>
+      {children}
+      {nota && (
+        <p className="campo-ayuda" role="status">
+          {nota}
+        </p>
+      )}
+    </fieldset>
+  )
+}

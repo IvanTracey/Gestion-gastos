@@ -11,6 +11,7 @@ import {
   addDoc,
   collection,
   connectFirestoreEmulator,
+  deleteDoc,
   doc,
   getDoc,
   getFirestore,
@@ -48,6 +49,10 @@ beforeAll(async () => {
   beto = (await createUserWithEmailAndPassword(auth, `beto${sufijo}@test.com`, 'secreto123')).user
   ana = (await createUserWithEmailAndPassword(auth, `ana${sufijo}@test.com`, 'secreto123')).user
   // Queda logueada Ana (la última que se registró).
+
+  // Medios de pago de Ana, con id fijo para usarlos en los movimientos.
+  await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), medio('Efectivo', 'efectivo'))
+  await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa'), medio('Visa', 'credito', 5, 15))
 })
 
 afterAll(async () => {
@@ -55,6 +60,28 @@ afterAll(async () => {
   await deleteApp(app)
 })
 
+const medio = (nombre, tipo, diaCierre = null, diaVencimiento = null) => ({
+  nombre,
+  tipo,
+  archivado: false,
+  diaCierre,
+  diaVencimiento,
+})
+
+const categoria = (datos = {}) => ({
+  nombre: 'Super',
+  tipo: 'gasto',
+  color: '#5dcaa5',
+  icono: null,
+  orden: 0,
+  archivada: false,
+  protegida: false,
+  usos: 0,
+  subcategorias: [],
+  ...datos,
+})
+
+// Un gasto de $1500 pagado en efectivo: resta 1500 del saldo.
 const movimientoValido = () => ({
   tipo: 'gasto',
   monto: 1500,
@@ -62,6 +89,8 @@ const movimientoValido = () => ({
   estado: 'pagado',
   fecha: Timestamp.now(),
   fechaVto: null,
+  medioPagoId: 'efectivo',
+  impactoSaldo: -1500,
 })
 
 describe('Carpeta propia', () => {
@@ -76,8 +105,8 @@ describe('Carpeta propia', () => {
   })
 
   it('Ana puede crear categorías y medios de pago', async () => {
-    await addDoc(collection(db, 'users', ana.uid, 'categorias'), { nombre: 'Super', tipo: 'gasto' })
-    await addDoc(collection(db, 'users', ana.uid, 'mediosPago'), { nombre: 'Visa', tipo: 'credito' })
+    await addDoc(collection(db, 'users', ana.uid, 'categorias'), categoria())
+    await addDoc(collection(db, 'users', ana.uid, 'mediosPago'), medio('Mercado Pago', 'cuenta'))
   })
 })
 
@@ -111,7 +140,8 @@ describe('Validación de movimientos', () => {
   })
 
   it('acepta un ajuste negativo', async () => {
-    await expect(crear({ ...movimientoValido(), tipo: 'ajuste', monto: -10 })).resolves.toBeDefined()
+    const ajuste = { tipo: 'ajuste', monto: -10, impactoSaldo: -10, medioPagoId: null }
+    await expect(crear({ ...movimientoValido(), ...ajuste })).resolves.toBeDefined()
   })
 
   it('rechaza un pendiente sin fecha de vencimiento', async () => {
@@ -125,6 +155,77 @@ describe('Validación de movimientos', () => {
   it('rechaza una edición que deja el movimiento inválido', async () => {
     const ref = await crear(movimientoValido())
     await esperarDenegado(updateDoc(ref, { moneda: 'EUR' }))
+  })
+})
+
+describe('impactoSaldo', () => {
+  const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), ...datos })
+
+  it('rechaza un movimiento sin impactoSaldo', async () => {
+    const sinImpacto = movimientoValido()
+    delete sinImpacto.impactoSaldo
+    await esperarDenegado(addDoc(collection(db, 'users', ana.uid, 'movimientos'), sinImpacto))
+  })
+
+  it('un gasto con crédito tiene impacto 0, no puede restar', async () => {
+    await expect(crear({ medioPagoId: 'visa', impactoSaldo: 0 })).resolves.toBeDefined()
+    await esperarDenegado(crear({ medioPagoId: 'visa', impactoSaldo: -1500 }))
+  })
+
+  it('un gasto en efectivo tiene que restar su monto', async () => {
+    await esperarDenegado(crear({ impactoSaldo: 0 }))
+    await esperarDenegado(crear({ impactoSaldo: 999999 }))
+  })
+
+  it('un gasto pagado necesita un medio de pago que exista', async () => {
+    await esperarDenegado(crear({ medioPagoId: null }))
+    await esperarDenegado(crear({ medioPagoId: 'noExiste' }))
+  })
+
+  it('un ingreso suma su monto y un pendiente no toca el saldo', async () => {
+    await expect(crear({ tipo: 'ingreso', impactoSaldo: 1500 })).resolves.toBeDefined()
+    const pendiente = { estado: 'pendiente', fechaVto: Timestamp.now(), impactoSaldo: 0 }
+    await expect(crear(pendiente)).resolves.toBeDefined()
+    await esperarDenegado(crear({ ...pendiente, impactoSaldo: -1500 }))
+  })
+})
+
+describe('Categorías y medios de pago', () => {
+  const categorias = () => collection(db, 'users', ana.uid, 'categorias')
+  const medios = () => collection(db, 'users', ana.uid, 'mediosPago')
+
+  it('rechaza una categoría sin nombre o con campos de más', async () => {
+    await esperarDenegado(addDoc(categorias(), categoria({ nombre: '' })))
+    await esperarDenegado(addDoc(categorias(), { ...categoria(), extra: 1 }))
+  })
+
+  it('no se puede cambiar el tipo de una categoría', async () => {
+    const ref = await addDoc(categorias(), categoria())
+    await esperarDenegado(updateDoc(ref, { tipo: 'ingreso' }))
+  })
+
+  it('la categoría protegida no se puede archivar', async () => {
+    const ref = await addDoc(categorias(), categoria({ nombre: 'Otros', protegida: true }))
+    await esperarDenegado(updateDoc(ref, { archivada: true }))
+    await expect(updateDoc(ref, { nombre: 'Varios' })).resolves.toBeUndefined()
+  })
+
+  it('las categorías y los medios no se borran (se archivan)', async () => {
+    const ref = await addDoc(categorias(), categoria())
+    await esperarDenegado(deleteDoc(ref))
+    await esperarDenegado(deleteDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo')))
+  })
+
+  it('una tarjeta de crédito necesita días de cierre y vencimiento válidos', async () => {
+    await esperarDenegado(addDoc(medios(), medio('Master', 'credito')))
+    await esperarDenegado(addDoc(medios(), medio('Master', 'credito', 0, 40)))
+  })
+
+  it('no se puede cambiar el tipo de un medio de pago', async () => {
+    await esperarDenegado(
+      updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), { tipo: 'credito', diaCierre: 1, diaVencimiento: 10 }),
+    )
+    await expect(updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), { nombre: 'Billetera' })).resolves.toBeUndefined()
   })
 })
 

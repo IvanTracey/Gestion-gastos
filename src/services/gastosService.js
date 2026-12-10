@@ -8,22 +8,33 @@
 //   users/{uid}/movimientos     → gastos, ingresos, pagos de resumen y ajustes
 //   users/{uid}/categorias      → categorías de gastos e ingresos
 //   users/{uid}/mediosPago      → efectivo, dinero en cuenta o crédito
+//
+// Escrituras "optimistas": las funciones que crean cosas devuelven el id al
+// instante y una promesa `listo` que se cumple cuando el servidor confirma.
+// Firestore guarda primero en el celular y avisa a las pantallas enseguida,
+// así la app no se queda esperando si la señal es mala. Si el servidor
+// rechaza la escritura, `listo` falla y la pantalla puede avisar.
 
 import {
-  addDoc,
+  arrayUnion,
   collection,
-  deleteDoc,
   doc,
+  getDoc,
+  increment,
   onSnapshot,
   orderBy,
   query,
-  serverTimestamp,
   setDoc,
+  serverTimestamp,
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
+import { calcularImpactoSaldo } from './calculos.js'
+import { NOMBRE_MAX } from './opciones.js'
+import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
 
 export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
 export const MONEDAS = ['ARS', 'USD']
@@ -33,6 +44,10 @@ export const TIPOS_MEDIO_PAGO = ['efectivo', 'cuenta', 'credito']
 // Atajos para no repetir la ruta de cada colección.
 const col = (uid, nombre) => collection(db, 'users', uid, nombre)
 const docRef = (uid, nombre, id) => doc(db, 'users', uid, nombre, id)
+const docUsuario = (uid) => doc(db, 'users', uid)
+
+// Un id nuevo, generado en el celular (no hace falta preguntarle al servidor).
+const nuevoId = (uid, coleccion) => doc(col(uid, coleccion)).id
 
 // Convierte un documento de Firestore en un objeto simple: { id, ...datos },
 // con las fechas como Date de JavaScript.
@@ -42,6 +57,40 @@ function aObjeto(snap) {
     if (datos[clave] instanceof Timestamp) datos[clave] = datos[clave].toDate()
   }
   return { id: snap.id, ...datos }
+}
+
+function validarNombre(nombre) {
+  const limpio = nombre.trim().replace(/\s+/g, ' ')
+  if (!limpio) throw new Error('Escribí un nombre')
+  if (limpio.length > NOMBRE_MAX) throw new Error(`El nombre puede tener hasta ${NOMBRE_MAX} letras`)
+  return limpio
+}
+
+// ---------------------------------------------------------------------------
+// Primera vez: categorías sugeridas y "Efectivo"
+// ---------------------------------------------------------------------------
+
+// Se llama cada vez que se abre la app, pero solo escribe la primera vez
+// (queda marcado con `inicializado` en el documento del usuario).
+// Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna:
+// nunca queda la mitad de las categorías creadas.
+export async function inicializarCuenta(uid) {
+  const snap = await getDoc(docUsuario(uid))
+  if (snap.exists() && snap.data().inicializado) return
+
+  const lote = writeBatch(db)
+  for (const { id, datos } of CATEGORIAS_SUGERIDAS) lote.set(docRef(uid, 'categorias', id), datos)
+  for (const { id, datos } of MEDIOS_SUGERIDOS) lote.set(docRef(uid, 'mediosPago', id), datos)
+  lote.set(docUsuario(uid), { inicializado: true }, { merge: true })
+  await lote.commit()
+}
+
+// ---------------------------------------------------------------------------
+// Documento del usuario
+// ---------------------------------------------------------------------------
+
+export function escucharUsuario(uid, alCambiar, alFallar) {
+  return onSnapshot(docUsuario(uid), (snap) => alCambiar(snap.data() ?? {}), alFallar)
 }
 
 // ---------------------------------------------------------------------------
@@ -59,6 +108,19 @@ function validarMovimiento(m) {
   if (m.tipo !== 'ajuste' && m.monto <= 0) throw new Error('El monto tiene que ser mayor a cero')
   if (!ESTADOS.includes(m.estado)) throw new Error('Estado inválido')
   if (m.estado === 'pendiente' && !m.fechaVto) throw new Error('Un pendiente necesita fecha de vencimiento')
+  if (m.tipo === 'gasto' && m.estado === 'pagado' && !m.medioPagoId) throw new Error('Elegí con qué pagaste')
+}
+
+// Arma el documento tal como se guarda: fechas como Timestamp e impactoSaldo
+// calculado según el tipo del medio de pago.
+function aDocumento(movimiento, medio) {
+  validarMovimiento(movimiento)
+  return {
+    ...movimiento,
+    fecha: Timestamp.fromDate(movimiento.fecha),
+    fechaVto: movimiento.fechaVto ? Timestamp.fromDate(movimiento.fechaVto) : null,
+    impactoSaldo: calcularImpactoSaldo(movimiento, medio),
+  }
 }
 
 // Escucha los movimientos de un rango de fechas. onSnapshot avisa cada vez
@@ -74,7 +136,12 @@ export function escucharMovimientos(uid, { desde, hasta }, alCambiar, alFallar) 
   return onSnapshot(q, (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
 }
 
-export async function crearMovimiento(uid, datos) {
+// Guarda un movimiento. En el mismo lote:
+// - suma 1 al uso de la categoría (para mostrar primero las más usadas), y
+// - recuerda los últimos valores elegidos, para precargar el formulario.
+// `medio` es el medio de pago elegido (hace falta su tipo para el impactoSaldo).
+// Devuelve { id, listo } (ver "escrituras optimistas" arriba).
+export function crearMovimiento(uid, datos, { medio = null } = {}) {
   const movimiento = {
     concepto: '',
     comentario: '',
@@ -84,30 +151,70 @@ export async function crearMovimiento(uid, datos) {
     fechaVto: null,
     ...datos,
   }
-  validarMovimiento(movimiento)
-  const ref = await addDoc(col(uid, 'movimientos'), {
-    ...movimiento,
-    fecha: Timestamp.fromDate(movimiento.fecha),
-    fechaVto: movimiento.fechaVto ? Timestamp.fromDate(movimiento.fechaVto) : null,
-    creadoEn: serverTimestamp(), // la hora la pone el servidor, no el celular
-  })
-  return ref.id
+  const documento = aDocumento(movimiento, medio)
+
+  const id = nuevoId(uid, 'movimientos')
+  const lote = writeBatch(db)
+  lote.set(docRef(uid, 'movimientos', id), { ...documento, creadoEn: serverTimestamp() })
+
+  if (movimiento.categoriaId) {
+    lote.update(docRef(uid, 'categorias', movimiento.categoriaId), { usos: increment(1) })
+  }
+  if (movimiento.tipo === 'gasto' || movimiento.tipo === 'ingreso') {
+    // merge: true actualiza solo estos campos sin pisar el resto del documento.
+    // Se guarda por tipo, así al pasar a "Ingreso" no aparece una categoría de gastos.
+    lote.set(
+      docUsuario(uid),
+      {
+        ultimaCarga: {
+          tipo: movimiento.tipo,
+          moneda: movimiento.moneda,
+          porTipo: {
+            [movimiento.tipo]: { categoriaId: movimiento.categoriaId, medioPagoId: movimiento.medioPagoId },
+          },
+        },
+      },
+      { merge: true },
+    )
+  }
+  return { id, listo: lote.commit() }
 }
 
-export async function actualizarMovimiento(uid, id, cambios) {
-  const datos = { ...cambios }
-  if (datos.fecha) datos.fecha = Timestamp.fromDate(datos.fecha)
-  if (datos.fechaVto) datos.fechaVto = Timestamp.fromDate(datos.fechaVto)
-  await updateDoc(docRef(uid, 'movimientos', id), datos)
+// "Deshacer" justo después de guardar: borra el movimiento y descuenta el uso
+// de la categoría.
+export async function deshacerMovimiento(uid, id, categoriaId) {
+  const lote = writeBatch(db)
+  lote.delete(docRef(uid, 'movimientos', id))
+  if (categoriaId) lote.update(docRef(uid, 'categorias', categoriaId), { usos: increment(-1) })
+  await lote.commit()
+}
+
+// Editar: recibe el movimiento original completo y los cambios, porque el
+// impactoSaldo se recalcula con el resultado final.
+export async function actualizarMovimiento(uid, original, cambios, { medio = null } = {}) {
+  const final = { ...original, ...cambios }
+  // Estos campos no se reescriben: el id es la dirección del documento,
+  // creadoEn queda como estaba y impactoSaldo se vuelve a calcular.
+  delete final.id
+  delete final.creadoEn
+  delete final.impactoSaldo
+  await updateDoc(docRef(uid, 'movimientos', original.id), aDocumento(final, medio))
 }
 
 export async function borrarMovimiento(uid, id) {
-  await deleteDoc(docRef(uid, 'movimientos', id))
+  const lote = writeBatch(db)
+  lote.delete(docRef(uid, 'movimientos', id))
+  await lote.commit()
 }
 
 // Marcar un pendiente como pagado, confirmando el monto real.
-export async function marcarPagado(uid, id, { monto, fecha = new Date() }) {
-  await actualizarMovimiento(uid, id, { estado: 'pagado', monto, fecha })
+export async function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio }) {
+  await actualizarMovimiento(
+    uid,
+    movimiento,
+    { estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? movimiento.medioPagoId },
+    { medio },
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -119,18 +226,20 @@ export function escucharCategorias(uid, alCambiar, alFallar) {
   return onSnapshot(q, (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
 }
 
-export async function crearCategoria(uid, { nombre, tipo, color = '#5dcaa5', icono = null, orden = 0 }) {
-  const ref = await addDoc(col(uid, 'categorias'), {
-    nombre,
+export function crearCategoria(uid, { nombre, tipo, color, icono = null, orden = 0 }) {
+  const id = nuevoId(uid, 'categorias')
+  const listo = setDoc(docRef(uid, 'categorias', id), {
+    nombre: validarNombre(nombre),
     tipo, // 'gasto' | 'ingreso'
     color,
     icono,
     orden,
     archivada: false,
     protegida: false,
+    usos: 0,
     subcategorias: [],
   })
-  return ref.id
+  return { id, listo }
 }
 
 export async function actualizarCategoria(uid, id, cambios) {
@@ -141,6 +250,29 @@ export async function archivarCategoria(uid, id) {
   await updateDoc(docRef(uid, 'categorias', id), { archivada: true })
 }
 
+export function reactivarCategoria(uid, id) {
+  return updateDoc(docRef(uid, 'categorias', id), { archivada: false })
+}
+
+// Las subcategorías viven dentro del documento de su categoría, como lista.
+// arrayUnion agrega un elemento sin pisar la lista (aunque otro dispositivo
+// la haya cambiado recién).
+export function crearSubcategoria(uid, categoriaId, nombre) {
+  const id = nuevoId(uid, 'categorias')
+  const listo = updateDoc(docRef(uid, 'categorias', categoriaId), {
+    subcategorias: arrayUnion({ id, nombre: validarNombre(nombre), archivada: false }),
+  })
+  return { id, listo }
+}
+
+// Para cambiar un elemento de la lista hay que reescribirla entera.
+export function reactivarSubcategoria(uid, categoria, subcategoriaId) {
+  const subcategorias = categoria.subcategorias.map((s) =>
+    s.id === subcategoriaId ? { ...s, archivada: false } : s,
+  )
+  return updateDoc(docRef(uid, 'categorias', categoria.id), { subcategorias })
+}
+
 // ---------------------------------------------------------------------------
 // Medios de pago
 // ---------------------------------------------------------------------------
@@ -149,24 +281,30 @@ export function escucharMediosPago(uid, alCambiar, alFallar) {
   return onSnapshot(col(uid, 'mediosPago'), (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
 }
 
-export async function crearMedioPago(uid, { nombre, tipo, diaCierre = null, diaVencimiento = null }) {
+const diaValido = (d) => Number.isInteger(d) && d >= 1 && d <= 31
+
+export function crearMedioPago(uid, { nombre, tipo, diaCierre = null, diaVencimiento = null }) {
   if (!TIPOS_MEDIO_PAGO.includes(tipo)) throw new Error('Tipo de medio de pago inválido')
-  const ref = await addDoc(col(uid, 'mediosPago'), {
-    nombre,
+  if (tipo === 'credito' && !(diaValido(diaCierre) && diaValido(diaVencimiento))) {
+    throw new Error('Indicá el día de cierre y de vencimiento (del 1 al 31)')
+  }
+  const id = nuevoId(uid, 'mediosPago')
+  const listo = setDoc(docRef(uid, 'mediosPago', id), {
+    nombre: validarNombre(nombre),
     tipo,
     archivado: false,
     // Cierre y vencimiento solo tienen sentido en las tarjetas de crédito.
     diaCierre: tipo === 'credito' ? diaCierre : null,
     diaVencimiento: tipo === 'credito' ? diaVencimiento : null,
   })
-  return ref.id
+  return { id, listo }
 }
 
 // El tipo no se puede cambiar (cambiaría el saldo de todo el historial):
-// solo se edita el nombre y las fechas.
+// solo se edita el nombre y las fechas. Las reglas de Firestore también lo impiden.
 export async function actualizarMedioPago(uid, id, { nombre, diaCierre, diaVencimiento }) {
   const cambios = {}
-  if (nombre !== undefined) cambios.nombre = nombre
+  if (nombre !== undefined) cambios.nombre = validarNombre(nombre)
   if (diaCierre !== undefined) cambios.diaCierre = diaCierre
   if (diaVencimiento !== undefined) cambios.diaVencimiento = diaVencimiento
   await updateDoc(docRef(uid, 'mediosPago', id), cambios)
@@ -176,12 +314,6 @@ export async function archivarMedioPago(uid, id) {
   await updateDoc(docRef(uid, 'mediosPago', id), { archivado: true })
 }
 
-// ---------------------------------------------------------------------------
-// Datos del usuario
-// ---------------------------------------------------------------------------
-
-// Guarda los últimos valores usados para precargar el formulario la próxima vez.
-// merge: true actualiza solo esos campos sin pisar el resto del documento.
-export async function guardarUltimaCarga(uid, { tipo, categoriaId, medioPagoId, moneda }) {
-  await setDoc(doc(db, 'users', uid), { ultimaCarga: { tipo, categoriaId, medioPagoId, moneda } }, { merge: true })
+export function reactivarMedioPago(uid, id) {
+  return updateDoc(docRef(uid, 'mediosPago', id), { archivado: false })
 }

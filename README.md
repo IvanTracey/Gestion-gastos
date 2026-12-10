@@ -37,20 +37,30 @@ src/
   App.jsx                Mapa de rutas (qué pantalla va en cada dirección)
   index.css              Estilos globales (mobile first)
   components/
-    Layout.jsx           Estructura común: contenido + barra inferior + panel de carga
+    Layout.jsx           Estructura común: contenido + barra inferior + panel de carga + aviso "Deshacer"
     BottomNav.jsx        Barra inferior con el botón "+"
     BottomSheet.jsx      Panel que sube desde abajo
+    FormularioMovimiento.jsx  Carga rápida de gastos e ingresos
+    CrearOpcion.jsx      Crear una categoría o subcategoría sin salir del formulario
+    CrearMedioPago.jsx   Crear un medio de pago sin salir del formulario
+    Opciones.jsx         Chips, control segmentado y bloques del formulario
+    Toast.jsx            Aviso flotante ("Gasto guardado · Deshacer")
     RutaProtegida.jsx    Manda al login si no hay sesión
     SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG
   pages/                 Una pantalla por archivo (Inicio, Movimientos, A pagar, Ajustes, Ingresar, Registro...)
-  context/               Sesión compartida con toda la app (AuthProvider + useAuth)
+  context/               Datos compartidos con toda la app:
+                           AuthProvider + useAuth   → la sesión
+                           DatosProvider + useDatos → categorías, medios de pago y perfil, en vivo
   firebase/config.js     Conexión con Firebase (lee el .env) y emuladores
   services/
     authService.js       Login, registro, recuperar contraseña y cerrar sesión
     gastosService.js     Capa de datos: el único archivo que habla con Firestore
-    calculos.js          Saldo, totales por categoría y pendientes (funciones puras)
-    calculos.test.js     Tests de los cálculos
+    calculos.js          Saldo, impactoSaldo, totales por categoría y pendientes (funciones puras)
+    formato.js           Montos ("12.500,50") y fechas al estilo argentino
+    opciones.js          Orden de las opciones del formulario y detección de duplicados
+    sugeridos.js         Categorías y medio de pago que se crean al entrar por primera vez
+    *.test.js            Tests de las funciones puras
 tests/reglas.test.js     Tests de las reglas de seguridad (con emuladores)
 firestore.rules          Reglas de seguridad: cada usuario accede solo a sus datos
 firebase.json            Configuración de Hosting y Firestore

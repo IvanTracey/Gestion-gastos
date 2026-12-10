@@ -1,0 +1,69 @@
+// Formato de montos y fechas al estilo argentino. Funciones puras: no leen ni
+// guardan nada, así se prueban fácil (formato.test.js).
+
+// ---------------------------------------------------------------------------
+// Montos
+// ---------------------------------------------------------------------------
+
+const DECIMALES_MAX = 2
+
+// Arregla lo que el usuario va tipeando en el campo del monto y lo devuelve con
+// puntos de miles y coma decimal: "12500,5" → "12.500,5".
+// `anterior` es el texto que había antes de la tecla: sirve para saber si
+// recién tipeó un punto. Algunos teclados numéricos solo tienen "." y no ",";
+// en ese caso lo tomamos como la coma decimal (los puntos de miles los pone la app).
+export function formatearEntradaMonto(texto, anterior = '') {
+  let t = texto
+  if (t.endsWith('.') && t.length > anterior.length && !t.includes(',')) {
+    t = t.slice(0, -1) + ','
+  }
+  t = t.replace(/\./g, '').replace(/[^\d,]/g, '')
+
+  const coma = t.indexOf(',')
+  let entero = coma === -1 ? t : t.slice(0, coma)
+  const decimales = coma === -1 ? null : t.slice(coma + 1).replace(/,/g, '').slice(0, DECIMALES_MAX)
+
+  entero = entero.replace(/^0+(?=\d)/, '') // sin ceros a la izquierda ("007" → "7")
+  if (entero === '' && decimales !== null) entero = '0' // ",5" → "0,5"
+
+  const conMiles = entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return decimales === null ? conMiles : `${conMiles},${decimales}`
+}
+
+// "12.500,50" → 12500.5. Devuelve NaN si no hay un número.
+export function parsearMonto(texto) {
+  const limpio = String(texto).replace(/\./g, '').replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(limpio) && !/^\d+\.$/.test(limpio)) return NaN
+  return Number(limpio)
+}
+
+// 12500.5 → "$ 12.500,50" (o "US$ 12.500,50").
+export function formatearMoneda(monto, moneda = 'ARS') {
+  const numero = monto.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${moneda === 'USD' ? 'US$' : '$'} ${numero}`
+}
+
+// ---------------------------------------------------------------------------
+// Fechas
+// ---------------------------------------------------------------------------
+
+// Fecha de un <input type="date"> ("2026-12-09") → Date.
+// La creamos a las 12 del mediodía de la hora local: si fuera a las 00:00, un
+// cambio de zona horaria podría correrla al día anterior.
+export function fechaDesdeInput(texto) {
+  const [anio, mes, dia] = texto.split('-').map(Number)
+  return new Date(anio, mes - 1, dia, 12)
+}
+
+// Date → "2026-12-09", para precargar un <input type="date">.
+export function fechaAInput(fecha) {
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+  const dia = String(fecha.getDate()).padStart(2, '0')
+  return `${fecha.getFullYear()}-${mes}-${dia}`
+}
+
+export function ayer(desde = new Date()) {
+  const f = new Date(desde)
+  f.setDate(f.getDate() - 1)
+  return f
+}

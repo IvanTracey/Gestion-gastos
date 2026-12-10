@@ -1,7 +1,14 @@
 // Tests de los cálculos. Cada "it" describe un caso y verifica el resultado
 // con expect(...). Se corren con `npm test`.
 import { describe, expect, it } from 'vitest'
-import { calcularLibre, calcularSaldo, totalPendiente, totalPorCategoria } from './calculos.js'
+import {
+  calcularImpactoSaldo,
+  calcularLibre,
+  calcularSaldo,
+  sumarImpactos,
+  totalPendiente,
+  totalPorCategoria,
+} from './calculos.js'
 
 const medios = [
   { id: 'efectivo', tipo: 'efectivo' },
@@ -86,5 +93,49 @@ describe('totalPendiente y calcularLibre', () => {
     const pendiente = totalPendiente(movimientos, 'ARS')
     expect(pendiente).toBe(200)
     expect(calcularLibre(1000, pendiente)).toBe(800)
+  })
+})
+
+describe('calcularImpactoSaldo', () => {
+  const efectivo = { tipo: 'efectivo' }
+  const visa = { tipo: 'credito' }
+
+  it('un gasto pagado con efectivo o cuenta resta', () => {
+    expect(calcularImpactoSaldo(mov({ tipo: 'gasto', monto: 500 }), efectivo)).toBe(-500)
+  })
+
+  it('un gasto con crédito no toca el saldo', () => {
+    expect(calcularImpactoSaldo(mov({ tipo: 'gasto', monto: 500 }), visa)).toBe(0)
+  })
+
+  it('un pendiente no toca el saldo', () => {
+    expect(calcularImpactoSaldo(mov({ tipo: 'gasto', monto: 500, estado: 'pendiente' }), efectivo)).toBe(0)
+  })
+
+  it('ingresos y ajustes suman su monto (el ajuste puede ser negativo)', () => {
+    expect(calcularImpactoSaldo(mov({ tipo: 'ingreso', monto: 800 }), efectivo)).toBe(800)
+    expect(calcularImpactoSaldo(mov({ tipo: 'ajuste', monto: -50 }), null)).toBe(-50)
+  })
+
+  it('el pago de resumen resta', () => {
+    expect(calcularImpactoSaldo(mov({ tipo: 'pagoResumen', monto: 300 }), null)).toBe(-300)
+  })
+})
+
+describe('sumarImpactos', () => {
+  it('da lo mismo que calcularSaldo cuando cada movimiento guarda su impacto', () => {
+    const porId = Object.fromEntries(medios.map((m) => [m.id, m]))
+    const movimientos = [
+      mov({ tipo: 'ingreso', monto: 1000 }),
+      mov({ tipo: 'gasto', monto: 100, medioPagoId: 'efectivo' }),
+      mov({ tipo: 'gasto', monto: 300, medioPagoId: 'visa' }),
+      mov({ tipo: 'gasto', monto: 50, medioPagoId: 'debito', estado: 'pendiente' }),
+      mov({ tipo: 'pagoResumen', monto: 300 }),
+      mov({ tipo: 'ingreso', monto: 20, moneda: 'USD' }),
+    ].map((m) => ({ ...m, impactoSaldo: calcularImpactoSaldo(m, porId[m.medioPagoId]) }))
+
+    expect(sumarImpactos(movimientos, 'ARS')).toBe(calcularSaldo(movimientos, medios, 'ARS'))
+    expect(sumarImpactos(movimientos, 'ARS')).toBe(600)
+    expect(sumarImpactos(movimientos, 'USD')).toBe(20)
   })
 })

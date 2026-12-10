@@ -2,29 +2,39 @@
 // resultado, sin leer ni guardar nada. Así se pueden probar fácil y no
 // dependen de Firebase.
 
-// ¿Este movimiento cambia el saldo? Depende del TIPO del medio de pago,
-// nunca del nombre.
-function afectaSaldo(mov, mediosPorId) {
-  if (mov.estado !== 'pagado') return false
-  if (mov.tipo === 'gasto') {
-    const medio = mediosPorId[mov.medioPagoId]
-    // Una compra con crédito no saca plata hoy: la saca el pago del resumen.
-    return medio?.tipo !== 'credito'
+// ¿Cuánto suma o resta este movimiento al saldo? Es el valor que se guarda en
+// cada movimiento como `impactoSaldo`, así el servidor puede sumar el saldo
+// sin descargar los movimientos (ver decisiones del proyecto).
+// En los gastos depende del TIPO del medio de pago, nunca del nombre.
+export function calcularImpactoSaldo(mov, medio) {
+  if (mov.estado !== 'pagado') return 0 // un pendiente todavía no movió plata
+  switch (mov.tipo) {
+    case 'ingreso':
+    case 'ajuste':
+      return mov.monto
+    case 'pagoResumen':
+      return -mov.monto
+    case 'gasto':
+      // Una compra con crédito no saca plata hoy: la saca el pago del resumen.
+      return medio?.tipo === 'credito' ? 0 : -mov.monto
+    default:
+      return 0
   }
-  return true // ingreso, pagoResumen y ajuste siempre afectan
 }
 
 // Saldo = ingresos + ajustes − gastos pagados (efectivo o cuenta) − pagos de resumen.
 // Se calcula por moneda: nunca se mezclan pesos con dólares.
 export function calcularSaldo(movimientos, mediosPago, moneda) {
   const mediosPorId = Object.fromEntries(mediosPago.map((m) => [m.id, m]))
-  let saldo = 0
-  for (const mov of movimientos) {
-    if (mov.moneda !== moneda || !afectaSaldo(mov, mediosPorId)) continue
-    if (mov.tipo === 'ingreso' || mov.tipo === 'ajuste') saldo += mov.monto
-    else saldo -= mov.monto // gasto o pagoResumen
-  }
-  return saldo
+  return movimientos
+    .filter((mov) => mov.moneda === moneda)
+    .reduce((saldo, mov) => saldo + calcularImpactoSaldo(mov, mediosPorId[mov.medioPagoId]), 0)
+}
+
+// Lo mismo que hace Firestore en el servidor con sum('impactoSaldo'):
+// suma lo que cada movimiento ya tiene guardado.
+export function sumarImpactos(movimientos, moneda) {
+  return movimientos.filter((m) => m.moneda === moneda).reduce((suma, m) => suma + (m.impactoSaldo ?? 0), 0)
 }
 
 // Total gastado por categoría. Acá SÍ entran las compras con crédito:

@@ -14,18 +14,75 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // Nombres de categorías, subcategorías y medios: texto de 1 a 40 letras.
+    function nombreValido(n) {
+      return n is string && n.size() > 0 && n.size() <= 40;
+    }
+
+    function diaValido(d) {
+      return d is int && d >= 1 && d <= 31;
+    }
+
+    // ---------------- Movimientos ----------------
+
+    // ¿El impactoSaldo coincide con la regla del saldo?
+    // (misma cuenta que calcularImpactoSaldo en calculos.js)
+    // Para un gasto pagado hay que mirar el TIPO del medio de pago: getAfter lee
+    // cómo queda ese documento después de esta escritura (cuesta 1 lectura).
+    // Si el medio no existe, getAfter falla y la escritura se rechaza.
+    function impactoCorrecto(uid, d) {
+      return d.impactoSaldo is number && (
+        d.estado == 'pendiente' ? d.impactoSaldo == 0
+        : (d.tipo == 'ingreso' || d.tipo == 'ajuste') ? d.impactoSaldo == d.monto
+        : d.tipo == 'pagoResumen' ? d.impactoSaldo == 0 - d.monto
+        : d.medioPagoId is string
+          && (getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito'
+              ? d.impactoSaldo == 0
+              : d.impactoSaldo == 0 - d.monto)
+      );
+    }
+
     // Misma validación que gastosService.js, pero del lado del servidor.
-    function movimientoValido(d) {
+    function movimientoValido(uid, d) {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto', 'comentario',
-          'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'creadoEn'])
+          'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
         && (d.tipo == 'ajuste' || d.monto > 0)
         && d.estado in ['pagado', 'pendiente']
         && d.fecha is timestamp
-        && (d.estado == 'pagado' || d.fechaVto is timestamp);
+        && (d.estado == 'pagado' || d.fechaVto is timestamp)
+        && impactoCorrecto(uid, d);
+    }
+
+    // ---------------- Categorías ----------------
+
+    function categoriaValida(d) {
+      return d.keys().hasOnly(['nombre', 'tipo', 'color', 'icono', 'orden', 'archivada',
+          'protegida', 'usos', 'subcategorias'])
+        && nombreValido(d.nombre)
+        && d.tipo in ['gasto', 'ingreso']
+        && d.archivada is bool
+        && d.protegida is bool
+        && d.orden is number
+        && d.usos is int
+        && d.subcategorias is list && d.subcategorias.size() <= 50
+        // La protegida ("Otros") no se puede archivar: es la red de seguridad.
+        && !(d.protegida && d.archivada);
+    }
+
+    // ---------------- Medios de pago ----------------
+
+    function medioValido(d) {
+      return d.keys().hasOnly(['nombre', 'tipo', 'archivado', 'diaCierre', 'diaVencimiento'])
+        && nombreValido(d.nombre)
+        && d.tipo in ['efectivo', 'cuenta', 'credito']
+        && d.archivado is bool
+        && (d.tipo == 'credito'
+              ? diaValido(d.diaCierre) && diaValido(d.diaVencimiento)
+              : d.diaCierre == null && d.diaVencimiento == null);
     }
 
     match /users/{uid} {
@@ -34,15 +91,32 @@ service cloud.firestore {
 
       match /movimientos/{id} {
         allow read, delete: if esDueno(uid);
-        allow create, update: if esDueno(uid) && movimientoValido(request.resource.data);
+        allow create, update: if esDueno(uid) && movimientoValido(uid, request.resource.data);
       }
 
-      // Ojo: si dos "match" coinciden, alcanza con que UNO permita el acceso.
-      // Por eso esta regla genérica excluye "movimientos" de forma explícita;
-      // si no, se podría esquivar la validación de arriba.
-      match /{coleccion}/{id} {
-        allow read, write: if esDueno(uid)
-          && coleccion in ['categorias', 'mediosPago', 'resumenes'];
+      // Las categorías y los medios se archivan, nunca se borran: los
+      // movimientos viejos los siguen usando.
+      match /categorias/{id} {
+        allow read: if esDueno(uid);
+        allow create: if esDueno(uid) && categoriaValida(request.resource.data);
+        // El tipo (gasto o ingreso) y si es protegida no cambian nunca.
+        allow update: if esDueno(uid) && categoriaValida(request.resource.data)
+          && request.resource.data.tipo == resource.data.tipo
+          && request.resource.data.protegida == resource.data.protegida;
+      }
+
+      match /mediosPago/{id} {
+        allow read: if esDueno(uid);
+        allow create: if esDueno(uid) && medioValido(request.resource.data);
+        // El tipo no se puede cambiar: el impactoSaldo de los movimientos
+        // viejos se calculó con ese tipo.
+        allow update: if esDueno(uid) && medioValido(request.resource.data)
+          && request.resource.data.tipo == resource.data.tipo;
+      }
+
+      // Paso 2 del MVP (conciliación de tarjetas). Se valida cuando se construya.
+      match /resumenes/{id} {
+        allow read, write: if esDueno(uid);
       }
     }
   }
