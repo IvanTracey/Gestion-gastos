@@ -57,7 +57,7 @@ export default function Ingresar() {
         Olvidé mi contraseña
       </Link>
       <p className="texto-suave centrado">
-        ¿No tenés cuenta? <Link to="/registro" className="enlace">Creá una</Link>
+        ¿No tenés cuenta? <Link to="/registro" className="enlace">Creá una aquí</Link>
       </p>
     </form>
   )
