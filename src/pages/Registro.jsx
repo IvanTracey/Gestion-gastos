@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import CampoContrasena from '../components/CampoContrasena.jsx'
 import { useAuth } from '../context/useAuth.js'
+import { useAvisos } from '../context/useAvisos.js'
 import { mensajeDeError, registrar } from '../services/authService.js'
 
 const LARGO_MINIMO = 8
@@ -13,6 +14,7 @@ export default function Registro() {
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const { refrescarUsuario } = useAuth()
+  const { mostrarAviso } = useAvisos()
 
   async function alEnviar(e) {
     e.preventDefault()
@@ -28,6 +30,11 @@ export default function Registro() {
     try {
       await registrar({ nombre: nombre.trim(), email: email.trim(), contrasena })
       refrescarUsuario() // para que el nombre aparezca enseguida
+      // El aviso vive arriba de las rutas, así se sigue viendo después de pasar al inicio.
+      mostrarAviso({
+        mensaje: `¡Listo, ${nombre.trim()}! Tu cuenta se creó. Te mandamos un mail para verificarla.`,
+        duracion: 7000,
+      })
       // La redirección al inicio la hace SoloInvitados al detectar la sesión.
     } catch (err) {
       setError(mensajeDeError(err))

@@ -67,3 +67,33 @@ export function ayer(desde = new Date()) {
   f.setDate(f.getDate() - 1)
   return f
 }
+
+// Primer día del mes de `fecha`, a las 00:00 (sirve como "desde" de una consulta).
+export function inicioDeMes(fecha) {
+  return new Date(fecha.getFullYear(), fecha.getMonth(), 1)
+}
+
+// Mismo día 1, `n` meses después (o antes, con n negativo).
+export function sumarMeses(fecha, n) {
+  return new Date(fecha.getFullYear(), fecha.getMonth() + n, 1)
+}
+
+// "diciembre de 2026" → "Diciembre 2026"
+export function nombreMes(fecha) {
+  const mes = fecha.toLocaleDateString('es-AR', { month: 'long' })
+  return `${mes[0].toUpperCase()}${mes.slice(1)} ${fecha.getFullYear()}`
+}
+
+// "Hoy", "Ayer" o "Miércoles 3 de diciembre".
+export function etiquetaDia(fecha, hoy = new Date()) {
+  const clave = fechaAInput(fecha)
+  if (clave === fechaAInput(hoy)) return 'Hoy'
+  if (clave === fechaAInput(ayer(hoy))) return 'Ayer'
+  const texto = fecha.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return `${texto[0].toUpperCase()}${texto.slice(1)}`.replace(',', '')
+}
+
+// 20/12
+export function fechaCorta(fecha) {
+  return fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
+}

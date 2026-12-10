@@ -62,3 +62,36 @@ export function totalPendiente(movimientos, moneda) {
 export function calcularLibre(saldo, pendiente) {
   return saldo - pendiente
 }
+
+// Agrupa los movimientos por día, respetando el orden en que llegan
+// (de la consulta ya vienen del más nuevo al más viejo).
+// → [{ clave: '2026-12-10', fecha, movimientos: [...] }, ...]
+export function agruparPorDia(movimientos) {
+  const grupos = []
+  for (const mov of movimientos) {
+    const f = mov.fecha
+    const clave = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`
+    const ultimo = grupos.at(-1)
+    if (ultimo?.clave === clave) ultimo.movimientos.push(mov)
+    else grupos.push({ clave, fecha: f, movimientos: [mov] })
+  }
+  return grupos
+}
+
+// Totales de una lista de movimientos, por moneda:
+// gastos pagados (incluye compras con crédito), ingresos y pendientes.
+// Los ajustes y los pagos de resumen no cuentan: no son gastos ni ingresos.
+export function totalesPorMoneda(movimientos) {
+  const totales = {
+    ARS: { gastos: 0, ingresos: 0, pendiente: 0 },
+    USD: { gastos: 0, ingresos: 0, pendiente: 0 },
+  }
+  for (const mov of movimientos) {
+    const t = totales[mov.moneda]
+    if (!t) continue
+    if (mov.estado === 'pendiente') t.pendiente += mov.monto
+    else if (mov.tipo === 'gasto') t.gastos += mov.monto
+    else if (mov.tipo === 'ingreso') t.ingresos += mov.monto
+  }
+  return totales
+}

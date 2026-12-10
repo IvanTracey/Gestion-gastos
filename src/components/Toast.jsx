@@ -3,12 +3,12 @@ import { useEffect } from 'react'
 const DURACION_MS = 5000
 
 // Aviso corto abajo de la pantalla ("Gasto guardado · Deshacer").
-// Se va solo a los 5 segundos. `clave` distingue un aviso de otro: si llega
-// uno nuevo, el contador vuelve a empezar.
+// Se va solo a los 5 segundos (o a los `aviso.duracion` ms). Si llega uno
+// nuevo, el contador vuelve a empezar.
 export default function Toast({ aviso, onCerrar }) {
   useEffect(() => {
     if (!aviso) return
-    const timer = setTimeout(onCerrar, DURACION_MS)
+    const timer = setTimeout(onCerrar, aviso.duracion ?? DURACION_MS)
     return () => clearTimeout(timer)
   }, [aviso, onCerrar])
 

@@ -2,12 +2,14 @@
 // con expect(...). Se corren con `npm test`.
 import { describe, expect, it } from 'vitest'
 import {
+  agruparPorDia,
   calcularImpactoSaldo,
   calcularLibre,
   calcularSaldo,
   sumarImpactos,
   totalPendiente,
   totalPorCategoria,
+  totalesPorMoneda,
 } from './calculos.js'
 
 const medios = [
@@ -137,5 +139,34 @@ describe('sumarImpactos', () => {
     expect(sumarImpactos(movimientos, 'ARS')).toBe(calcularSaldo(movimientos, medios, 'ARS'))
     expect(sumarImpactos(movimientos, 'ARS')).toBe(600)
     expect(sumarImpactos(movimientos, 'USD')).toBe(20)
+  })
+})
+
+describe('agruparPorDia', () => {
+  it('junta los movimientos del mismo día, sin importar la hora', () => {
+    const movimientos = [
+      mov({ id: 'a', fecha: new Date(2026, 11, 10, 20) }),
+      mov({ id: 'b', fecha: new Date(2026, 11, 10, 9) }),
+      mov({ id: 'c', fecha: new Date(2026, 11, 8, 12) }),
+    ]
+    const grupos = agruparPorDia(movimientos)
+    expect(grupos.map((g) => g.clave)).toEqual(['2026-12-10', '2026-12-08'])
+    expect(grupos[0].movimientos.map((m) => m.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('totalesPorMoneda', () => {
+  it('separa gastos, ingresos y pendientes, y no cuenta ajustes ni pagos de resumen', () => {
+    const t = totalesPorMoneda([
+      mov({ tipo: 'gasto', monto: 100 }),
+      mov({ tipo: 'gasto', monto: 300, medioPagoId: 'visa' }),
+      mov({ tipo: 'gasto', monto: 50, estado: 'pendiente' }),
+      mov({ tipo: 'ingreso', monto: 1000 }),
+      mov({ tipo: 'ajuste', monto: 70 }),
+      mov({ tipo: 'pagoResumen', monto: 300 }),
+      mov({ tipo: 'gasto', monto: 20, moneda: 'USD' }),
+    ])
+    expect(t.ARS).toEqual({ gastos: 400, ingresos: 1000, pendiente: 50 })
+    expect(t.USD).toEqual({ gastos: 20, ingresos: 0, pendiente: 0 })
   })
 })

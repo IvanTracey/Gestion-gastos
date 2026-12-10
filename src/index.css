@@ -400,3 +400,92 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
 }
+
+/* ---------- Movimientos ---------- */
+.selector-mes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.selector-mes-nombre { font-weight: 600; }
+.boton-icono {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.totales-mes {
+  margin: 0 0 8px;
+  padding: 4px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.totales-fila {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.totales-fila:last-child { border-bottom: 0; }
+.totales-mes.con-usd .totales-fila { grid-template-columns: 1fr auto auto; }
+.totales-fila dt { color: var(--texto-suave); }
+.totales-fila dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.totales-fila dd.positivo { color: var(--exito); }
+.totales-fila dd.alerta { color: var(--alerta); }
+
+.vacio { margin-top: 24px; text-align: center; }
+
+.grupo-dia { margin-top: 16px; }
+.grupo-dia-titulo { font-size: 0.85rem; font-weight: 600; color: var(--texto-suave); margin-bottom: 2px; }
+
+.fila-mov {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: transparent;
+  text-align: left;
+}
+.fila-mov-punto { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.fila-mov-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fila-mov-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-mov-detalle { font-size: 0.8rem; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-mov-monto { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fila-mov-monto.positivo { color: var(--exito); }
+.fila-mov-monto.pendiente { color: var(--alerta); }
+.etiqueta-pendiente { font-size: 0.75rem; color: var(--alerta); }
+
+/* ---------- Detalle de un movimiento ---------- */
+.detalle-mov { display: flex; flex-direction: column; gap: 16px; }
+.detalle-monto { font-size: 2rem; font-weight: 600; }
+.detalle-datos { margin: 0; display: flex; flex-direction: column; }
+.detalle-datos div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.detalle-datos dt { color: var(--texto-suave); }
+.detalle-datos dd { margin: 0; text-align: right; }
+.detalle-confirmar { display: flex; flex-direction: column; gap: 12px; }
+.boton-peligro {
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--peligro);
+  color: #1a0f0d;
+  font-weight: 600;
+  padding: 12px;
+  min-height: 48px;
+}

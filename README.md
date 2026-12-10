@@ -45,6 +45,8 @@ src/
     CrearMedioPago.jsx   Crear un medio de pago sin salir del formulario
     Opciones.jsx         Chips, control segmentado y bloques del formulario
     Toast.jsx            Aviso flotante ("Gasto guardado · Deshacer")
+    FilaMovimiento.jsx   Una fila de la lista de movimientos
+    DetalleMovimiento.jsx  Detalle de un movimiento, con borrar
     RutaProtegida.jsx    Manda al login si no hay sesión
     SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG
@@ -52,6 +54,7 @@ src/
   context/               Datos compartidos con toda la app:
                            AuthProvider + useAuth   → la sesión
                            DatosProvider + useDatos → categorías, medios de pago y perfil, en vivo
+                           AvisosProvider + useAvisos → avisos flotantes en cualquier pantalla
   firebase/config.js     Conexión con Firebase (lee el .env) y emuladores
   services/
     authService.js       Login, registro, recuperar contraseña y cerrar sesión
@@ -60,6 +63,7 @@ src/
     formato.js           Montos ("12.500,50") y fechas al estilo argentino
     opciones.js          Orden de las opciones del formulario y detección de duplicados
     sugeridos.js         Categorías y medio de pago que se crean al entrar por primera vez
+    presentacion.js      Cómo se muestra un movimiento (título, detalle, signo del monto)
     *.test.js            Tests de las funciones puras
 tests/reglas.test.js     Tests de las reglas de seguridad (con emuladores)
 firestore.rules          Reglas de seguridad: cada usuario accede solo a sus datos

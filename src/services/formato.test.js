@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fechaAInput, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
+import { etiquetaDia, fechaAInput, inicioDeMes, nombreMes, sumarMeses, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
 
 describe('formatearEntradaMonto', () => {
   it('agrega los puntos de miles mientras se tipea', () => {
@@ -50,5 +50,22 @@ describe('fechas de los inputs', () => {
     const fecha = fechaDesdeInput('2026-12-09')
     expect(fecha.getDate()).toBe(9)
     expect(fechaAInput(fecha)).toBe('2026-12-09')
+  })
+})
+
+describe('meses y días', () => {
+  const hoy = new Date(2026, 11, 10, 15)
+
+  it('navega entre meses, también al cambiar de año', () => {
+    expect(inicioDeMes(hoy)).toEqual(new Date(2026, 11, 1))
+    expect(sumarMeses(hoy, 1)).toEqual(new Date(2027, 0, 1))
+    expect(sumarMeses(hoy, -12)).toEqual(new Date(2025, 11, 1))
+    expect(nombreMes(hoy)).toBe('Diciembre 2026')
+  })
+
+  it('nombra los días como en una conversación', () => {
+    expect(etiquetaDia(new Date(2026, 11, 10, 8), hoy)).toBe('Hoy')
+    expect(etiquetaDia(new Date(2026, 11, 9, 23), hoy)).toBe('Ayer')
+    expect(etiquetaDia(new Date(2026, 11, 3, 12), hoy)).toBe('Jueves 3 de diciembre')
   })
 })

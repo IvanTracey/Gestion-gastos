@@ -180,14 +180,17 @@ export function crearMovimiento(uid, datos, { medio = null } = {}) {
   return { id, listo: lote.commit() }
 }
 
-// "Deshacer" justo después de guardar: borra el movimiento y descuenta el uso
-// de la categoría.
-export async function deshacerMovimiento(uid, id, categoriaId) {
+// Borrar un movimiento (también lo usa "Deshacer" justo después de guardar).
+// Descuenta 1 al uso de la categoría, para que el orden del formulario siga
+// reflejando lo que de verdad usás.
+export async function borrarMovimiento(uid, id, categoriaId = null) {
   const lote = writeBatch(db)
   lote.delete(docRef(uid, 'movimientos', id))
   if (categoriaId) lote.update(docRef(uid, 'categorias', categoriaId), { usos: increment(-1) })
   await lote.commit()
 }
+
+export const deshacerMovimiento = borrarMovimiento
 
 // Editar: recibe el movimiento original completo y los cambios, porque el
 // impactoSaldo se recalcula con el resultado final.
@@ -199,12 +202,6 @@ export async function actualizarMovimiento(uid, original, cambios, { medio = nul
   delete final.creadoEn
   delete final.impactoSaldo
   await updateDoc(docRef(uid, 'movimientos', original.id), aDocumento(final, medio))
-}
-
-export async function borrarMovimiento(uid, id) {
-  const lote = writeBatch(db)
-  lote.delete(docRef(uid, 'movimientos', id))
-  await lote.commit()
 }
 
 // Marcar un pendiente como pagado, confirmando el monto real.
