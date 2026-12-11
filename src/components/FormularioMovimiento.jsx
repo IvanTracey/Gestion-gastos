@@ -74,7 +74,10 @@ export default function FormularioMovimiento({ onGuardado }) {
   const categoria = categorias.find((c) => c.id === categoriaId)
   const subcategorias = (categoria?.subcategorias ?? []).filter((s) => !s.archivada)
   const medios = mediosDisponibles(mediosPago, tipo)
-  const esPendiente = tipo === 'gasto' && !pagado
+  // Con tarjeta de crédito no se pregunta "¿Ya lo pagaste?": la compra ya se hizo
+  // y se paga con el resumen. Se guarda como pagada (con impacto 0 en el saldo).
+  const conCredito = mediosPago.find((m) => m.id === medioPagoId)?.tipo === 'credito'
+  const esPendiente = tipo === 'gasto' && !pagado && !conCredito
 
   const avisar = (bloque, texto) => setNotas((n) => ({ ...n, [bloque]: texto }))
   // Si el servidor rechaza una creación, lo mostramos abajo del formulario.
@@ -322,7 +325,7 @@ export default function FormularioMovimiento({ onGuardado }) {
         )}
       </Bloque>
 
-      {tipo === 'gasto' && (
+      {tipo === 'gasto' && !conCredito && (
         <Bloque titulo="¿Ya lo pagaste?">
           <Segmentado
             className="ancho-completo"

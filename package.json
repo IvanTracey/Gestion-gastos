@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:reglas": "firebase emulators:exec --only firestore,auth --project demo-gastos \"vitest run --dir tests\"",
     "emuladores": "firebase emulators:start --only firestore,auth --project demo-gastos",
-    "deploy:reglas": "firebase deploy --only firestore:rules"
+    "deploy:reglas": "firebase deploy --only firestore:rules",
+    "deploy:indices": "firebase deploy --only firestore:indexes"
   },
   "dependencies": {
     "firebase": "^13.4.0",
