@@ -103,3 +103,20 @@ export function etiquetaDia(fecha, hoy = new Date()) {
 export function fechaCorta(fecha) {
   return fecha.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
 }
+
+// ¿La fecha es posterior a hoy? (sirve para no aceptar pagos "en el futuro")
+export function esFutura(fecha, hoy = new Date()) {
+  const finDeHoy = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 23, 59, 59, 999)
+  return fecha > finDeHoy
+}
+
+// Pasa la elección de fecha del formulario (Hoy | Ayer | Otra + "2026-12-09")
+// a un Date. Tira un error si falta o si es futura (lo pagado ya pasó).
+export function resolverFecha(cuando, fechaOtra, hoy = new Date()) {
+  if (cuando === 'hoy') return new Date(hoy)
+  if (cuando === 'ayer') return ayer(hoy)
+  if (!fechaOtra) throw new Error('Elegí la fecha.')
+  const fecha = fechaDesdeInput(fechaOtra)
+  if (esFutura(fecha, hoy)) throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
+  return fecha
+}

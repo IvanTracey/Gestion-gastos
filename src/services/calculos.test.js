@@ -8,6 +8,7 @@ import {
   calcularSaldo,
   sumarImpactos,
   totalPendiente,
+  totalPorCobrar,
   totalPorCategoria,
   totalComprasCredito,
   totalesPorMoneda,
@@ -92,9 +93,11 @@ describe('totalPendiente y calcularLibre', () => {
       mov({ tipo: 'pagoResumen', monto: 120, estado: 'pendiente' }),
       mov({ tipo: 'gasto', monto: 9, estado: 'pendiente', moneda: 'USD' }),
       mov({ tipo: 'gasto', monto: 500, medioPagoId: 'efectivo' }),
+      mov({ tipo: 'ingreso', monto: 700, estado: 'pendiente' }),
     ]
     const pendiente = totalPendiente(movimientos, 'ARS')
     expect(pendiente).toBe(200)
+    expect(totalPorCobrar(movimientos, 'ARS')).toBe(700)
     expect(calcularLibre(1000, pendiente)).toBe(800)
   })
 })
@@ -157,6 +160,11 @@ describe('agruparPorDia', () => {
 })
 
 describe('totalesPorMoneda', () => {
+  it('separa lo que falta cobrar de lo que falta pagar', () => {
+    const t = totalesPorMoneda([mov({ tipo: 'ingreso', monto: 300, estado: 'pendiente' })])
+    expect(t.ARS).toEqual({ gastos: 0, ingresos: 0, aPagar: 0, aCobrar: 300 })
+  })
+
   it('separa gastos, ingresos y pendientes, y no cuenta ajustes ni pagos de resumen', () => {
     const t = totalesPorMoneda([
       mov({ tipo: 'gasto', monto: 100 }),
@@ -167,8 +175,8 @@ describe('totalesPorMoneda', () => {
       mov({ tipo: 'pagoResumen', monto: 300 }),
       mov({ tipo: 'gasto', monto: 20, moneda: 'USD' }),
     ])
-    expect(t.ARS).toEqual({ gastos: 400, ingresos: 1000, pendiente: 50 })
-    expect(t.USD).toEqual({ gastos: 20, ingresos: 0, pendiente: 0 })
+    expect(t.ARS).toEqual({ gastos: 400, ingresos: 1000, aPagar: 50, aCobrar: 0 })
+    expect(t.USD).toEqual({ gastos: 20, ingresos: 0, aPagar: 0, aCobrar: 0 })
   })
 })
 

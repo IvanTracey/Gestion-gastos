@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { etiquetaDia, fechaAInput, inicioDeMes, nombreMes, sumarMeses, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
+import { esFutura, etiquetaDia, resolverFecha, fechaAInput, inicioDeMes, nombreMes, sumarMeses, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
 
 describe('formatearEntradaMonto', () => {
   it('agrega los puntos de miles mientras se tipea', () => {
@@ -73,5 +73,22 @@ describe('meses y días', () => {
     expect(etiquetaDia(new Date(2026, 11, 10, 8), hoy)).toBe('Hoy')
     expect(etiquetaDia(new Date(2026, 11, 9, 23), hoy)).toBe('Ayer')
     expect(etiquetaDia(new Date(2026, 11, 3, 12), hoy)).toBe('Jueves 3 de diciembre')
+  })
+})
+
+describe('esFutura y resolverFecha', () => {
+  const hoy = new Date(2026, 11, 11, 10)
+
+  it('hoy (a cualquier hora) no es futuro; mañana sí', () => {
+    expect(esFutura(new Date(2026, 11, 11, 23, 30), hoy)).toBe(false)
+    expect(esFutura(new Date(2026, 11, 10), hoy)).toBe(false)
+    expect(esFutura(new Date(2026, 11, 12, 0, 5), hoy)).toBe(true)
+  })
+
+  it('resuelve Hoy, Ayer y Otra, y rechaza fechas futuras', () => {
+    expect(resolverFecha('ayer', '', hoy).getDate()).toBe(10)
+    expect(resolverFecha('otra', '2026-12-01', hoy).getDate()).toBe(1)
+    expect(() => resolverFecha('otra', '2026-12-20', hoy)).toThrow('no puede ser futura')
+    expect(() => resolverFecha('otra', '', hoy)).toThrow('Elegí la fecha')
   })
 })

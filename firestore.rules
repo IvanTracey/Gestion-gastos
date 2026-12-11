@@ -54,6 +54,9 @@ service cloud.firestore {
         && d.estado in ['pagado', 'pendiente']
         && d.fecha is timestamp
         && (d.estado == 'pagado' || d.fechaVto is timestamp)
+        // Lo pagado no puede tener fecha futura (lo futuro se agenda como pendiente).
+        // Un día de margen: el "hoy" del celular puede ir adelantado respecto del servidor.
+        && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd'))
         && impactoCorrecto(uid, d);
     }
 

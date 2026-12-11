@@ -69,3 +69,13 @@ export function textoEstado(mov, hoy = new Date()) {
 function inicioDelDia(fecha) {
   return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())
 }
+
+// Qué significa la fecha de un movimiento pagado, según qué es y con qué se pagó:
+// - ingreso → el día que entró la plata
+// - crédito → el día de la compra, que decide en qué resumen entra
+// - efectivo o cuenta → el día que salió la plata
+export function textosFecha(tipo, medio) {
+  if (tipo === 'ingreso') return { titulo: 'Fecha de cobro' }
+  if (medio?.tipo === 'credito') return { titulo: 'Fecha de compra', ayuda: 'Define en qué resumen de la tarjeta entra.' }
+  return { titulo: 'Fecha de pago' }
+}

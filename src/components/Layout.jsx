@@ -8,7 +8,10 @@ import { useDatos } from '../context/useDatos.js'
 import { firebaseConfigurado } from '../firebase/config.js'
 import { deshacerMovimiento } from '../services/gastosService.js'
 
-const TEXTO_GUARDADO = { gasto: 'Gasto guardado', ingreso: 'Ingreso guardado', pendiente: 'Pendiente guardado' }
+const TEXTO_GUARDADO = {
+  gasto: { pagado: 'Gasto guardado', pendiente: 'Pago agendado' },
+  ingreso: { pagado: 'Ingreso guardado', pendiente: 'Cobro agendado' },
+}
 
 // Estructura común a todas las pantallas.
 // <Outlet /> es el "hueco" donde React Router dibuja la pantalla activa.
@@ -25,7 +28,7 @@ export default function Layout() {
   function alGuardar({ id, tipo, estado, categoriaId, listo }) {
     setCargaAbierta(false)
     mostrarAviso({
-      mensaje: TEXTO_GUARDADO[estado === 'pendiente' ? 'pendiente' : tipo],
+      mensaje: TEXTO_GUARDADO[tipo][estado],
       accion: {
         texto: 'Deshacer',
         alTocar: () => {

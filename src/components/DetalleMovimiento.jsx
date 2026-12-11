@@ -7,8 +7,8 @@ const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso', ajuste: 'Ajuste de sal
 
 // Detalle de un movimiento, dentro del panel que sube desde abajo.
 // Borrar pide confirmación en dos pasos (sin ventanas del navegador).
-// Editar y "marcar como pagado" llegan en un próximo paso.
-export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, onBorrar }) {
+// Si está pendiente, ofrece marcarlo como pagado (o cobrado). Editar llega en un próximo paso.
+export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, onBorrar, onMarcarPagado }) {
   const [confirmando, setConfirmando] = useState(false)
   const d = describir(mov, categoriasPorId, mediosPorId)
 
@@ -37,6 +37,12 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
           </div>
         ))}
       </dl>
+
+      {mov.estado === 'pendiente' && !confirmando && (
+        <button type="button" className="boton-primario" onClick={() => onMarcarPagado(mov)}>
+          {mov.tipo === 'ingreso' ? 'Marcar como cobrado' : 'Marcar como pagado'}
+        </button>
+      )}
 
       {confirmando ? (
         <div className="detalle-confirmar" role="alert">

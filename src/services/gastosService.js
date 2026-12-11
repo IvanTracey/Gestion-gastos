@@ -35,6 +35,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
 import { calcularImpactoSaldo } from './calculos.js'
+import { esFutura } from './formato.js'
 import { NOMBRE_MAX, normalizarDia } from './opciones.js'
 import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
 
@@ -111,6 +112,8 @@ function validarMovimiento(m) {
   if (!ESTADOS.includes(m.estado)) throw new Error('Estado inválido')
   if (m.estado === 'pendiente' && !m.fechaVto) throw new Error('Un pendiente necesita fecha de vencimiento')
   if (m.tipo === 'gasto' && m.estado === 'pagado' && !m.medioPagoId) throw new Error('Elegí con qué pagaste')
+  // Lo pagado (o cobrado) ya pasó: hoy o antes. Lo que es a futuro se agenda como pendiente.
+  if (m.estado === 'pagado' && esFutura(m.fecha)) throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
 }
 
 // Arma el documento tal como se guarda: fechas como Timestamp e impactoSaldo
@@ -201,7 +204,11 @@ export function crearMovimiento(uid, datos, { medio = null } = {}) {
           tipo: movimiento.tipo,
           moneda: movimiento.moneda,
           porTipo: {
-            [movimiento.tipo]: { categoriaId: movimiento.categoriaId, medioPagoId: movimiento.medioPagoId },
+            // Un movimiento agendado no tiene medio de pago: en ese caso no
+            // pisamos el último medio usado (merge conserva lo que no se manda).
+            [movimiento.tipo]: movimiento.medioPagoId
+              ? { categoriaId: movimiento.categoriaId, medioPagoId: movimiento.medioPagoId }
+              : { categoriaId: movimiento.categoriaId },
           },
         },
       },
@@ -235,14 +242,18 @@ export async function actualizarMovimiento(uid, original, cambios, { medio = nul
   await updateDoc(docRef(uid, 'movimientos', original.id), aDocumento(final, medio))
 }
 
-// Marcar un pendiente como pagado, confirmando el monto real.
-export async function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio }) {
-  await actualizarMovimiento(
-    uid,
-    movimiento,
-    { estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? movimiento.medioPagoId },
-    { medio },
-  )
+// Marcar un pendiente como pagado (o cobrado): se confirma el monto real, el
+// medio de pago y la fecha, que pasa a ser la del pago. La fecha de
+// vencimiento se conserva como dato histórico.
+// Escritura optimista: devuelve la promesa sin esperarla (ver arriba).
+// Los datos se validan antes de devolverla, así un error se ve al instante.
+export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio }) {
+  const final = { ...movimiento, estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? null }
+  delete final.id
+  delete final.creadoEn
+  delete final.impactoSaldo
+  const documento = aDocumento(final, medio) // valida (tira el error si algo está mal)
+  return updateDoc(docRef(uid, 'movimientos', movimiento.id), documento)
 }
 
 // ---------------------------------------------------------------------------

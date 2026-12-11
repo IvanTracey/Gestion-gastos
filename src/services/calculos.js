@@ -52,9 +52,17 @@ export function totalPorCategoria(movimientos, moneda) {
 }
 
 // Suma de lo que falta pagar (gastos pendientes y pagos de resumen pendientes).
+// Los ingresos pendientes no cuentan acá: son plata por cobrar, no deudas.
 export function totalPendiente(movimientos, moneda) {
   return movimientos
-    .filter((m) => m.estado === 'pendiente' && m.moneda === moneda)
+    .filter((m) => m.estado === 'pendiente' && m.moneda === moneda && m.tipo !== 'ingreso')
+    .reduce((suma, m) => suma + m.monto, 0)
+}
+
+// Suma de lo que falta cobrar (ingresos agendados).
+export function totalPorCobrar(movimientos, moneda) {
+  return movimientos
+    .filter((m) => m.estado === 'pendiente' && m.moneda === moneda && m.tipo === 'ingreso')
     .reduce((suma, m) => suma + m.monto, 0)
 }
 
@@ -78,19 +86,19 @@ export function agruparPorDia(movimientos) {
   return grupos
 }
 
-// Totales de una lista de movimientos, por moneda:
-// gastos pagados (incluye compras con crédito), ingresos y pendientes.
+// Totales de una lista de movimientos, por moneda: gastos pagados (incluye
+// compras con crédito), ingresos cobrados, lo que falta pagar y lo que falta cobrar.
 // Los ajustes y los pagos de resumen no cuentan: no son gastos ni ingresos.
 export function totalesPorMoneda(movimientos) {
-  const totales = {
-    ARS: { gastos: 0, ingresos: 0, pendiente: 0 },
-    USD: { gastos: 0, ingresos: 0, pendiente: 0 },
-  }
+  const vacio = () => ({ gastos: 0, ingresos: 0, aPagar: 0, aCobrar: 0 })
+  const totales = { ARS: vacio(), USD: vacio() }
   for (const mov of movimientos) {
     const t = totales[mov.moneda]
     if (!t) continue
-    if (mov.estado === 'pendiente') t.pendiente += mov.monto
-    else if (mov.tipo === 'gasto') t.gastos += mov.monto
+    if (mov.estado === 'pendiente') {
+      if (mov.tipo === 'ingreso') t.aCobrar += mov.monto
+      else t.aPagar += mov.monto
+    } else if (mov.tipo === 'gasto') t.gastos += mov.monto
     else if (mov.tipo === 'ingreso') t.ingresos += mov.monto
   }
   return totales

@@ -48,6 +48,9 @@ src/
     FilaMovimiento.jsx   Una fila de la lista de movimientos
     DetalleMovimiento.jsx  Detalle de un movimiento, con borrar
     EditarMedioPago.jsx  Editar nombre y fechas de cierre/vencimiento de un medio
+    ElegirFecha.jsx      Hoy | Ayer | Otra (sin fechas futuras)
+    MarcarPagado.jsx     Confirmar el pago o cobro de algo agendado
+    FilaPendiente.jsx    Una fila de "A pagar"
     RutaProtegida.jsx    Manda al login si no hay sesión
     SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG

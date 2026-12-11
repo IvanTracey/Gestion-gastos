@@ -158,6 +158,20 @@ describe('Validación de movimientos', () => {
   })
 })
 
+describe('Fechas', () => {
+  const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), ...datos })
+  const enDias = (n) => Timestamp.fromMillis(Date.now() + n * 24 * 60 * 60 * 1000)
+
+  it('un movimiento pagado no puede tener fecha futura', async () => {
+    await esperarDenegado(crear({ fecha: enDias(3) }))
+  })
+
+  it('un pendiente sí puede vencer en el futuro, y no necesita medio de pago', async () => {
+    const agendado = { estado: 'pendiente', fecha: Timestamp.now(), fechaVto: enDias(20), medioPagoId: null, impactoSaldo: 0 }
+    await expect(crear(agendado)).resolves.toBeDefined()
+  })
+})
+
 describe('impactoSaldo', () => {
   const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), ...datos })
 

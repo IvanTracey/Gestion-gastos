@@ -10,7 +10,7 @@ import {
   reactivarMedioPago,
   reactivarSubcategoria,
 } from '../services/gastosService.js'
-import { ayer, fechaAInput, fechaDesdeInput, formatearEntradaMonto, parsearMonto } from '../services/formato.js'
+import { fechaAInput, fechaDesdeInput, formatearEntradaMonto, parsearMonto, resolverFecha } from '../services/formato.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -18,9 +18,11 @@ import {
   opcionesVisibles,
   ordenarCategorias,
 } from '../services/opciones.js'
+import { textosFecha } from '../services/presentacion.js'
 import CrearMedioPago from './CrearMedioPago.jsx'
 import CrearOpcion from './CrearOpcion.jsx'
-import { Bloque, Chip, Segmentado } from './Opciones.jsx'
+import ElegirFecha from './ElegirFecha.jsx'
+import { Bloque, Chip, Interruptor, Segmentado } from './Opciones.jsx'
 
 // Cuántas categorías se ven antes de tocar "Más".
 const CATEGORIAS_A_LA_VISTA = 7
@@ -57,10 +59,14 @@ export default function FormularioMovimiento({ onGuardado }) {
   const [subcategoriaId, setSubcategoriaId] = useState(null)
   const [concepto, setConcepto] = useState('')
   const [medioPagoId, setMedioPagoId] = useState(inicial.medioPagoId)
-  const [pagado, setPagado] = useState(true)
+  // "Lo pago/cobro más adelante": se agenda como pendiente, sin medio de pago
+  // (se elige al marcarlo como pagado, en "A pagar").
+  const [agendar, setAgendar] = useState(false)
   const [fechaVto, setFechaVto] = useState('')
   const [cuando, setCuando] = useState('hoy') // 'hoy' | 'ayer' | 'otra'
-  const [fechaOtra, setFechaOtra] = useState(() => fechaAInput(new Date()))
+  // "Hoy" en formato de calendario, calculado una vez al abrir el panel.
+  const [hoyTexto] = useState(() => fechaAInput(new Date()))
+  const [fechaOtra, setFechaOtra] = useState(hoyTexto)
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -74,10 +80,9 @@ export default function FormularioMovimiento({ onGuardado }) {
   const categoria = categorias.find((c) => c.id === categoriaId)
   const subcategorias = (categoria?.subcategorias ?? []).filter((s) => !s.archivada)
   const medios = mediosDisponibles(mediosPago, tipo)
-  // Con tarjeta de crédito no se pregunta "¿Ya lo pagaste?": la compra ya se hizo
-  // y se paga con el resumen. Se guarda como pagada (con impacto 0 en el saldo).
-  const conCredito = mediosPago.find((m) => m.id === medioPagoId)?.tipo === 'credito'
-  const esPendiente = tipo === 'gasto' && !pagado && !conCredito
+  const medioElegido = mediosPago.find((m) => m.id === medioPagoId)
+  const esPendiente = agendar
+  const fechaTextos = textosFecha(tipo, medioElegido)
 
   const avisar = (bloque, texto) => setNotas((n) => ({ ...n, [bloque]: texto }))
   // Si el servidor rechaza una creación, lo mostramos abajo del formulario.
@@ -166,17 +171,16 @@ export default function FormularioMovimiento({ onGuardado }) {
     const monto = parsearMonto(montoTexto)
     if (!(monto > 0)) return setError('Ingresá el monto.')
     if (!categoriaId) return setError('Elegí una categoría.')
-    if (!medioPagoId) return setError(tipo === 'gasto' ? 'Elegí con qué pagaste.' : 'Elegí dónde entró la plata.')
-    if (esPendiente && !fechaVto) return setError('Indicá cuándo vence.')
-    if (!esPendiente && cuando === 'otra' && !fechaOtra) return setError('Elegí la fecha.')
-
-    // Un pendiente lleva la fecha de hoy; al marcarlo como pagado se reemplaza
-    // por la fecha del pago.
-    const fecha =
-      esPendiente || cuando === 'hoy' ? new Date() : cuando === 'ayer' ? ayer() : fechaDesdeInput(fechaOtra)
+    if (!esPendiente && !medioPagoId) {
+      return setError(tipo === 'gasto' ? 'Elegí con qué pagaste.' : 'Elegí dónde entró la plata.')
+    }
+    if (esPendiente && !fechaVto)
+      return setError(tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.')
 
     try {
-      const medio = mediosPago.find((m) => m.id === medioPagoId)
+      // Un agendado lleva la fecha de hoy (día en que se cargó); al marcarlo como
+      // pagado se reemplaza por la fecha del pago.
+      const fecha = esPendiente ? new Date() : resolverFecha(cuando, fechaOtra)
       const estado = esPendiente ? 'pendiente' : 'pagado'
       const { id, listo } = crearMovimiento(
         uid,
@@ -188,11 +192,11 @@ export default function FormularioMovimiento({ onGuardado }) {
           concepto: concepto.trim(),
           categoriaId,
           subcategoriaId,
-          medioPagoId,
+          medioPagoId: esPendiente ? null : medioPagoId,
           estado,
           fechaVto: esPendiente ? fechaDesdeInput(fechaVto) : null,
         },
-        { medio },
+        { medio: esPendiente ? null : medioElegido },
       )
       onGuardado({ id, tipo, estado, categoriaId, listo })
     } catch (err) {
@@ -302,72 +306,60 @@ export default function FormularioMovimiento({ onGuardado }) {
         />
       </label>
 
-      <Bloque titulo={tipo === 'gasto' ? 'Medio de pago' : '¿Dónde entró la plata?'} nota={notas.medio}>
-        <div className="chips">
-          {medios.map((m) => (
-            <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
-              {m.nombre}
-              {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
-            </Chip>
-          ))}
-          {creando !== 'medio' && (
-            <Chip className="chip-nueva" onClick={() => setCreando('medio')}>
-              + Nuevo
-            </Chip>
-          )}
-        </div>
-        {creando === 'medio' && (
-          <CrearMedioPago
-            permitirCredito={tipo === 'gasto'}
-            onCrear={nuevoMedio}
-            onCancelar={() => setCreando(null)}
-          />
-        )}
-      </Bloque>
-
-      {tipo === 'gasto' && !conCredito && (
-        <Bloque titulo="¿Ya lo pagaste?">
-          <Segmentado
-            className="ancho-completo"
-            etiqueta="¿Ya lo pagaste?"
-            valor={pagado ? 'si' : 'no'}
-            onCambiar={(v) => setPagado(v === 'si')}
-            opciones={[
-              { valor: 'si', texto: 'Sí' },
-              { valor: 'no', texto: 'No, queda pendiente' },
-            ]}
-          />
-        </Bloque>
-      )}
+      {/* Las opciones se despliegan según esta elección: si se agenda, solo
+          hace falta la fecha; si ya se pagó, el medio y la fecha. */}
+      <Interruptor
+        activo={agendar}
+        onCambiar={setAgendar}
+        texto={tipo === 'gasto' ? 'Lo pago más adelante' : 'Lo cobro más adelante'}
+        detalle={agendar ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en “A pagar”.' : null}
+      />
 
       {esPendiente ? (
         <label className="campo">
-          <span>Vence el</span>
+          <span>{tipo === 'gasto' ? 'Vence el' : 'Lo cobrás el'}</span>
           <input type="date" value={fechaVto} onChange={(e) => setFechaVto(e.target.value)} />
+          {fechaVto && fechaVto < hoyTexto && (
+            <span className="campo-ayuda alerta">
+              Esa fecha ya pasó: va a quedar como {tipo === 'gasto' ? 'vencido' : 'atrasado'}.
+            </span>
+          )}
         </label>
       ) : (
-        <Bloque titulo="Fecha">
-          <div className="chips">
-            <Chip activo={cuando === 'hoy'} onClick={() => setCuando('hoy')}>
-              Hoy
-            </Chip>
-            <Chip activo={cuando === 'ayer'} onClick={() => setCuando('ayer')}>
-              Ayer
-            </Chip>
-            <Chip activo={cuando === 'otra'} onClick={() => setCuando('otra')}>
-              Otra
-            </Chip>
-          </div>
-          {cuando === 'otra' && (
-            <input
-              type="date"
-              className="input-fecha"
-              aria-label="Fecha"
-              value={fechaOtra}
-              onChange={(e) => setFechaOtra(e.target.value)}
-            />
-          )}
-        </Bloque>
+        <>
+          <Bloque titulo={tipo === 'gasto' ? 'Medio de pago' : '¿Dónde entró la plata?'} nota={notas.medio}>
+            <div className="chips">
+              {medios.map((m) => (
+                <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
+                  {m.nombre}
+                  {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+                </Chip>
+              ))}
+              {creando !== 'medio' && (
+                <Chip className="chip-nueva" onClick={() => setCreando('medio')}>
+                  + Nuevo
+                </Chip>
+              )}
+            </div>
+            {creando === 'medio' && (
+              <CrearMedioPago
+                permitirCredito={tipo === 'gasto'}
+                onCrear={nuevoMedio}
+                onCancelar={() => setCreando(null)}
+              />
+            )}
+          </Bloque>
+
+          <ElegirFecha
+            titulo={fechaTextos.titulo}
+            ayuda={fechaTextos.ayuda}
+            cuando={cuando}
+            onCuando={setCuando}
+            fechaOtra={fechaOtra}
+            onFechaOtra={setFechaOtra}
+            maximo={hoyTexto}
+          />
+        </>
       )}
 
       {error && (
@@ -377,7 +369,13 @@ export default function FormularioMovimiento({ onGuardado }) {
       )}
 
       <button type="submit" className="boton-primario">
-        {esPendiente ? 'Guardar pendiente' : tipo === 'gasto' ? 'Guardar gasto' : 'Guardar ingreso'}
+        {esPendiente
+          ? tipo === 'gasto'
+            ? 'Agendar pago'
+            : 'Agendar cobro'
+          : tipo === 'gasto'
+            ? 'Guardar gasto'
+            : 'Guardar ingreso'}
       </button>
     </form>
   )

@@ -1,0 +1,99 @@
+import { useState } from 'react'
+import { useDatos } from '../context/useDatos.js'
+import { marcarPagado } from '../services/gastosService.js'
+import { fechaAInput, formatearEntradaMonto, parsearMonto, resolverFecha } from '../services/formato.js'
+import { mediosDisponibles } from '../services/opciones.js'
+import { describir, textosFecha } from '../services/presentacion.js'
+import ElegirFecha from './ElegirFecha.jsx'
+import { Bloque, Chip } from './Opciones.jsx'
+
+// 1500.5 → "1.500,5" para precargar el campo del monto.
+const montoAInput = (monto) => formatearEntradaMonto(String(monto).replace('.', ','))
+
+// Confirmar el pago (o el cobro) de algo agendado: acá se elige cómo se pagó,
+// porque recién ahora se sabe con certeza. Monto precargado con el estimado.
+// `onListo(listo)` recibe la promesa de la escritura (escritura optimista).
+export default function MarcarPagado({ mov, onListo }) {
+  const { uid, categorias, mediosPago, perfil } = useDatos()
+  const esIngreso = mov.tipo === 'ingreso'
+  const medios = mediosDisponibles(mediosPago, mov.tipo)
+  const ultimoMedio = perfil.ultimaCarga?.porTipo?.[mov.tipo]?.medioPagoId
+
+  const [hoyTexto] = useState(() => fechaAInput(new Date()))
+  const [montoTexto, setMontoTexto] = useState(() => montoAInput(mov.monto))
+  const [medioPagoId, setMedioPagoId] = useState(() =>
+    medios.some((m) => m.id === ultimoMedio) ? ultimoMedio : (medios[0]?.id ?? null),
+  )
+  const [cuando, setCuando] = useState('hoy')
+  const [fechaOtra, setFechaOtra] = useState(hoyTexto)
+  const [error, setError] = useState('')
+
+  const medio = mediosPago.find((m) => m.id === medioPagoId)
+  const fechaTextos = textosFecha(mov.tipo, medio)
+  const { titulo } = describir(mov, Object.fromEntries(categorias.map((c) => [c.id, c])), {})
+
+  function confirmar(e) {
+    e.preventDefault()
+    setError('')
+    const monto = parsearMonto(montoTexto)
+    if (!(monto > 0)) return setError('Ingresá el monto.')
+    if (!medio) return setError(esIngreso ? 'Elegí dónde entró la plata.' : 'Elegí con qué lo pagaste.')
+    try {
+      const fecha = resolverFecha(cuando, fechaOtra)
+      onListo(marcarPagado(uid, mov, { monto, fecha, medio }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <form className="form-carga" onSubmit={confirmar} noValidate>
+      <p className="texto-suave">{titulo}</p>
+
+      <label className="campo">
+        <span>{esIngreso ? 'Monto cobrado' : 'Monto pagado'}</span>
+        <input
+          className="monto-input chico"
+          inputMode="decimal"
+          autoComplete="off"
+          value={montoTexto}
+          onChange={(e) => setMontoTexto(formatearEntradaMonto(e.target.value, montoTexto))}
+        />
+        <span className="campo-ayuda">Si cambió respecto de lo que agendaste, corregilo. Moneda: {mov.moneda}.</span>
+      </label>
+
+      <Bloque titulo={esIngreso ? '¿Dónde entró la plata?' : '¿Con qué lo pagaste?'}>
+        <div className="chips">
+          {medios.map((m) => (
+            <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
+              {m.nombre}
+              {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+            </Chip>
+          ))}
+        </div>
+        {medios.length === 0 && (
+          <p className="campo-ayuda">No tenés medios de pago. Agregá uno desde el formulario de carga (“+ Nuevo”).</p>
+        )}
+      </Bloque>
+
+      <ElegirFecha
+        titulo={fechaTextos.titulo}
+        ayuda={fechaTextos.ayuda}
+        cuando={cuando}
+        onCuando={setCuando}
+        fechaOtra={fechaOtra}
+        onFechaOtra={setFechaOtra}
+        maximo={hoyTexto}
+      />
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="boton-primario">
+        {esIngreso ? 'Confirmar cobro' : 'Confirmar pago'}
+      </button>
+    </form>
+  )
+}

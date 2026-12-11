@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import BottomSheet from '../components/BottomSheet.jsx'
 import DetalleMovimiento from '../components/DetalleMovimiento.jsx'
 import FilaMovimiento from '../components/FilaMovimiento.jsx'
+import MarcarPagado from '../components/MarcarPagado.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { agruparPorDia, totalesPorMoneda } from '../services/calculos.js'
@@ -23,6 +24,7 @@ export default function Movimientos() {
   const [resultado, setResultado] = useState({ mes: null, movimientos: [] })
   const [error, setError] = useState('')
   const [elegido, setElegido] = useState(null)
+  const [pagando, setPagando] = useState(false) // en el panel: detalle o "marcar como pagado"
 
   // Escucha en vivo el mes elegido: lo que cargues con el "+" aparece solo.
   useEffect(() => {
@@ -52,7 +54,17 @@ export default function Movimientos() {
   const hayUsd = movimientos.some((m) => m.moneda === 'USD')
   const esMesActual = mes.getTime() === mesActual.getTime()
 
-  const cerrarDetalle = useCallback(() => setElegido(null), [])
+  const cerrarDetalle = useCallback(() => {
+    setElegido(null)
+    setPagando(false)
+  }, [])
+
+  function alConfirmarPago(listo) {
+    const esIngreso = elegido.tipo === 'ingreso'
+    cerrarDetalle()
+    mostrarAviso({ mensaje: esIngreso ? 'Marcado como cobrado' : 'Marcado como pagado' })
+    listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
+  }
 
   function borrar(mov) {
     setElegido(null)
@@ -69,7 +81,12 @@ export default function Movimientos() {
       </header>
 
       <div className="selector-mes">
-        <button type="button" className="boton-icono" aria-label="Mes anterior" onClick={() => setMes((m) => sumarMeses(m, -1))}>
+        <button
+          type="button"
+          className="boton-icono"
+          aria-label="Mes anterior"
+          onClick={() => setMes((m) => sumarMeses(m, -1))}
+        >
           ‹
         </button>
         <span className="selector-mes-nombre">{nombreMes(mes)}</span>
@@ -96,7 +113,9 @@ export default function Movimientos() {
           {[
             ['Gastos', 'gastos', ''],
             ['Ingresos', 'ingresos', 'positivo'],
-            ['Pendiente', 'pendiente', 'alerta'],
+            ['A pagar', 'aPagar', 'alerta'],
+            // "A cobrar" solo aparece si hay ingresos agendados este mes.
+            ...(totales.ARS.aCobrar || totales.USD.aCobrar ? [['A cobrar', 'aCobrar', 'positivo']] : []),
           ].map(([etiqueta, clave, clase]) => (
             <div key={clave} className="totales-fila">
               <dt>{etiqueta}</dt>
@@ -111,8 +130,7 @@ export default function Movimientos() {
         <p className="texto-suave">Cargando…</p>
       ) : movimientos.length === 0 ? (
         <p className="texto-suave vacio">
-          No hay movimientos en {nombreMes(mes).toLowerCase()}.
-          {esMesActual && ' Tocá el + para cargar el primero.'}
+          No hay movimientos en {nombreMes(mes).toLowerCase()}.{esMesActual && ' Tocá el + para cargar el primero.'}
         </p>
       ) : (
         grupos.map((g) => (
@@ -133,15 +151,23 @@ export default function Movimientos() {
         ))
       )}
 
-      <BottomSheet abierto={Boolean(elegido)} onCerrar={cerrarDetalle} titulo="Movimiento">
-        {elegido && (
-          <DetalleMovimiento
-            mov={elegido}
-            categoriasPorId={categoriasPorId}
-            mediosPorId={mediosPorId}
-            onBorrar={borrar}
-          />
-        )}
+      <BottomSheet
+        abierto={Boolean(elegido)}
+        onCerrar={cerrarDetalle}
+        titulo={pagando ? (elegido?.tipo === 'ingreso' ? 'Marcar como cobrado' : 'Marcar como pagado') : 'Movimiento'}
+      >
+        {elegido &&
+          (pagando ? (
+            <MarcarPagado mov={elegido} onListo={alConfirmarPago} />
+          ) : (
+            <DetalleMovimiento
+              mov={elegido}
+              categoriasPorId={categoriasPorId}
+              mediosPorId={mediosPorId}
+              onBorrar={borrar}
+              onMarcarPagado={() => setPagando(true)}
+            />
+          ))}
       </BottomSheet>
     </section>
   )

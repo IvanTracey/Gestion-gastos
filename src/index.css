@@ -508,3 +508,55 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .categoria-mes-porcentaje { width: 3.2em; text-align: right; color: var(--texto-suave); font-size: 0.85rem; }
 .barra { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--borde); overflow: hidden; }
 .barra-relleno { height: 100%; border-radius: 3px; }
+
+/* ---------- Agendar y pagar ---------- */
+.interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  text-align: left;
+  font-size: 0.95rem;
+}
+.interruptor-textos { display: flex; flex-direction: column; gap: 2px; }
+.interruptor-pista {
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--borde);
+  position: relative;
+  transition: background 0.15s;
+}
+.interruptor-pista.activo { background: var(--acento-fuerte); }
+.interruptor-bolita {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.15s;
+}
+.interruptor-pista.activo .interruptor-bolita { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) {
+  .interruptor-pista, .interruptor-bolita { transition: none; }
+}
+
+.campo-ayuda.alerta { color: var(--alerta); }
+.etiqueta-vencido { font-size: 0.8rem; color: var(--peligro); font-weight: 600; }
+.seccion-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.seccion-titulo .subtitulo { margin-top: 0; }
+.seccion-total { font-weight: 600; font-variant-numeric: tabular-nums; }
+.seccion-total.alerta { color: var(--alerta); }
+.seccion-total.positivo, .valor.positivo { color: var(--exito); }
+.fila-dato { flex-direction: row; justify-content: space-between; align-items: center; }
+.monto-input.chico { font-size: 1.6rem; border-bottom: 2px solid var(--borde); }

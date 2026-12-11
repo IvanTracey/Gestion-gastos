@@ -6,12 +6,19 @@
 //   (obtenerSaldos). Se vuelve a pedir cada vez que el servidor confirma un cambio.
 // - Gastado y "En qué gastaste": los movimientos de este mes, en vivo.
 // - Pendiente: todos los pendientes, de cualquier mes, en vivo.
+// - Por cobrar: ingresos agendados (no suman a "libre": todavía no entraron).
 // - Te queda libre: disponible − pendiente.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Segmentado } from '../components/Opciones.jsx'
 import { useDatos } from '../context/useDatos.js'
-import { calcularLibre, totalComprasCredito, totalesPorMoneda, totalPendiente } from '../services/calculos.js'
+import {
+  calcularLibre,
+  totalComprasCredito,
+  totalesPorMoneda,
+  totalPendiente,
+  totalPorCobrar,
+} from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 import { faltanFechas } from '../services/opciones.js'
@@ -83,6 +90,7 @@ export default function Inicio() {
   const gastado = useMemo(() => totalesPorMoneda(delMes)[moneda].gastos, [delMes, moneda])
   const conTarjeta = useMemo(() => totalComprasCredito(delMes, mediosPago, moneda), [delMes, mediosPago, moneda])
   const pendiente = useMemo(() => totalPendiente(pendientes, moneda), [pendientes, moneda])
+  const porCobrar = useMemo(() => totalPorCobrar(pendientes, moneda), [pendientes, moneda])
   const porCategoria = useMemo(
     () => resumenPorCategoria(delMes, moneda, categoriasPorId),
     [delMes, moneda, categoriasPorId],
@@ -141,11 +149,20 @@ export default function Inicio() {
           <span className="etiqueta">Gastado este mes</span>
           <span className="valor">{movimientos === null ? '—' : plata(gastado)}</span>
         </div>
-        <Link to="/movimientos" className="tarjeta-dato tarjeta-enlace">
+        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace">
           <span className="etiqueta">Pendiente</span>
           <span className="valor alerta">{plata(pendiente)}</span>
         </Link>
       </div>
+
+      {/* Versión inicial: aparece solo si hay cobros agendados. El diseño
+          definitivo de "Por cobrar" en el inicio queda para revisar juntos. */}
+      {porCobrar > 0 && (
+        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace fila-dato">
+          <span className="etiqueta">Por cobrar</span>
+          <span className="valor positivo">{plata(porCobrar)}</span>
+        </Link>
+      )}
 
       <div className="tarjeta-dato libre">
         <span className="etiqueta">Te queda libre</span>
@@ -159,7 +176,7 @@ export default function Inicio() {
         )}
       </div>
 
-      <h2 className="subtitulo">En qué gastaste</h2>
+      <h2 className="subtitulo">En qué gastaste en {nombreMes(mes).split(' ')[0].toLowerCase()}</h2>
       {movimientos === null ? (
         <p className="texto-suave">Cargando…</p>
       ) : porCategoria.length === 0 ? (

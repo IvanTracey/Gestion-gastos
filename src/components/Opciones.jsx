@@ -49,3 +49,24 @@ export function Bloque({ titulo, children, nota }) {
     </fieldset>
   )
 }
+
+// Interruptor de sí/no (role="switch"): más cómodo que un checkbox en el celular.
+export function Interruptor({ activo, onCambiar, texto, detalle }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={activo}
+      className="interruptor"
+      onClick={() => onCambiar(!activo)}
+    >
+      <span className="interruptor-textos">
+        <span>{texto}</span>
+        {detalle && <span className="campo-ayuda">{detalle}</span>}
+      </span>
+      <span className={`interruptor-pista ${activo ? 'activo' : ''}`} aria-hidden="true">
+        <span className="interruptor-bolita" />
+      </span>
+    </button>
+  )
+}
