@@ -4,13 +4,13 @@
 // De dónde sale cada número:
 // - Disponible: el servidor suma el impactoSaldo de TODOS tus movimientos
 //   (obtenerSaldos). Se vuelve a pedir cada vez que el servidor confirma un cambio.
-// - Gastado y "En qué gastaste": los movimientos de este mes, en vivo.
+// - "En qué gastaste" y su total (gastado): los movimientos de este mes, en vivo.
 // - Pendiente: todos los pendientes, de cualquier mes, en vivo.
 // - Por cobrar: ingresos agendados (no suman a "libre": todavía no entraron).
 // - Te queda libre: disponible − pendiente.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Segmentado } from '../components/Opciones.jsx'
+import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
 import { useDatos } from '../context/useDatos.js'
 import {
   calcularLibre,
@@ -40,6 +40,9 @@ export default function Inicio() {
   // Sube cada vez que el servidor confirma un cambio: es la señal para pedir el saldo de nuevo.
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
+  // Qué explicación "i" está abierta: null | 'disponible' | 'libre'
+  const [info, setInfo] = useState(null)
+  const alternarInfo = (cual) => (abrir) => setInfo(abrir ? cual : null)
 
   // Movimientos del mes, en vivo.
   useEffect(() => {
@@ -131,7 +134,14 @@ export default function Inicio() {
       )}
 
       <div className="tarjeta-dato destacada">
-        <span className="etiqueta">Disponible</span>
+        <div className="tarjeta-encabezado">
+          <span className="etiqueta">Disponible</span>
+          <BotonInfo
+            abierto={info === 'disponible'}
+            onCambiar={alternarInfo('disponible')}
+            etiqueta="Cómo se calcula el disponible"
+          />
+        </div>
         <span className={`valor grande ${saldo !== null && saldo < 0 ? 'negativo' : ''}`}>{plata(saldo)}</span>
         {problemaSaldo && (
           <span className="etiqueta">
@@ -142,41 +152,68 @@ export default function Inicio() {
                 : 'Sin conexión: es el último saldo que pudimos calcular.'}
           </span>
         )}
+        {info === 'disponible' && (
+          <div className="info-texto">
+            <p>
+              Todo lo que cobraste y los ajustes de saldo, menos lo que pagaste en efectivo o desde una cuenta y los
+              resúmenes de tarjeta pagados.
+            </p>
+            <p>
+              Lo agendado no cuenta hasta que lo marcás como pagado o cobrado. Las compras con tarjeta se descuentan
+              cuando pagás el resumen
+              {conTarjeta > 0 && (
+                <>
+                  {' '}
+                  (este mes compraste <span className="sin-corte">{plata(conTarjeta)}</span> con tarjeta)
+                </>
+              )}
+              .
+            </p>
+          </div>
+        )}
       </div>
 
+      {/* Lo que sale y lo que entra, lado a lado. Los dos llevan a "A pagar". */}
       <div className="grilla-2">
-        <div className="tarjeta-dato">
-          <span className="etiqueta">Gastado este mes</span>
-          <span className="valor">{movimientos === null ? '—' : plata(gastado)}</span>
-        </div>
         <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace">
           <span className="etiqueta">Pendiente</span>
           <span className="valor alerta">{plata(pendiente)}</span>
         </Link>
-      </div>
-
-      {/* Versión inicial: aparece solo si hay cobros agendados. El diseño
-          definitivo de "Por cobrar" en el inicio queda para revisar juntos. */}
-      {porCobrar > 0 && (
-        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace fila-dato">
+        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace">
           <span className="etiqueta">Por cobrar</span>
           <span className="valor positivo">{plata(porCobrar)}</span>
         </Link>
-      )}
+      </div>
 
       <div className="tarjeta-dato libre">
-        <span className="etiqueta">Te queda libre</span>
+        <div className="tarjeta-encabezado">
+          <span className="etiqueta">Te queda libre</span>
+          <BotonInfo abierto={info === 'libre'} onCambiar={alternarInfo('libre')} etiqueta="Cómo se calcula lo libre" />
+        </div>
         <span className={`valor ${saldo !== null && calcularLibre(saldo, pendiente) < 0 ? 'negativo' : ''}`}>
           {saldo === null ? '—' : plata(calcularLibre(saldo, pendiente))}
         </span>
-        {conTarjeta > 0 && (
-          <span className="etiqueta">
-            Este mes también gastaste {plata(conTarjeta)} con tarjeta: se descuenta cuando pagues el resumen.
-          </span>
+        {info === 'libre' && (
+          <div className="info-texto">
+            {saldo === null ? (
+              <p>Disponible − Pendiente.</p>
+            ) : (
+              <p>
+                Disponible <span className="sin-corte">{plata(saldo)}</span> − Pendiente{' '}
+                <span className="sin-corte">{plata(pendiente)}</span> ={' '}
+                <span className="sin-corte">{plata(calcularLibre(saldo, pendiente))}</span>.
+              </p>
+            )}
+            <p>No incluye lo que tenés por cobrar: cuenta recién cuando lo cobrás.</p>
+          </div>
         )}
       </div>
 
-      <h2 className="subtitulo">En qué gastaste en {nombreMes(mes).split(' ')[0].toLowerCase()}</h2>
+      {/* "Gastado" va con su detalle: es el total de esta lista, no parte de la cuenta del saldo. */}
+      <div className="seccion-titulo">
+        <h2 className="subtitulo">En qué gastaste en {nombreMes(mes).split(' ')[0].toLowerCase()}</h2>
+        {movimientos !== null && gastado > 0 && <span className="seccion-total">{plata(gastado)}</span>}
+      </div>
       {movimientos === null ? (
         <p className="texto-suave">Cargando…</p>
       ) : porCategoria.length === 0 ? (

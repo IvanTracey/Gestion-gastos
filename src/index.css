@@ -560,3 +560,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seccion-total.positivo, .valor.positivo { color: var(--exito); }
 .fila-dato { flex-direction: row; justify-content: space-between; align-items: center; }
 .monto-input.chico { font-size: 1.6rem; border-bottom: 2px solid var(--borde); }
+
+/* ---------- Botón "i" de información ---------- */
+.tarjeta-encabezado { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.boton-info {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: transparent;
+  color: var(--texto-suave);
+  font: italic 600 0.9rem/1 Georgia, serif;
+  /* El área tocable es más grande que el círculo dibujado */
+  position: relative;
+}
+.boton-info::after { content: ''; position: absolute; inset: -8px; }
+.boton-info.activo { background: var(--acento-fuerte); border-color: var(--acento-fuerte); color: white; }
+.info-texto {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--texto-suave);
+}
+.sin-corte { white-space: nowrap; }

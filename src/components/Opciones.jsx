@@ -70,3 +70,18 @@ export function Interruptor({ activo, onCambiar, texto, detalle }) {
     </button>
   )
 }
+
+// Botón "i" de información. Abre o cierra una explicación dentro de la misma card.
+export function BotonInfo({ abierto, onCambiar, etiqueta }) {
+  return (
+    <button
+      type="button"
+      className={`boton-info ${abierto ? 'activo' : ''}`}
+      aria-expanded={abierto}
+      aria-label={abierto ? `Ocultar: ${etiqueta}` : etiqueta}
+      onClick={() => onCambiar(!abierto)}
+    >
+      i
+    </button>
+  )
+}
