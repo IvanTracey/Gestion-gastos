@@ -39,9 +39,15 @@ describe('parsearMonto', () => {
 })
 
 describe('formatearMoneda', () => {
-  it('muestra el símbolo según la moneda', () => {
-    expect(formatearMoneda(12500.5, 'ARS')).toBe('$ 12.500,50')
-    expect(formatearMoneda(30, 'USD')).toBe('US$ 30,00')
+  it('los pesos van sin decimales, redondeados', () => {
+    expect(formatearMoneda(12500.5, 'ARS')).toBe('$ 12.501')
+    expect(formatearMoneda(1250000, 'ARS')).toBe('$ 1.250.000')
+  })
+
+  it('los dólares muestran centavos solo si los hay', () => {
+    expect(formatearMoneda(30, 'USD')).toBe('US$ 30')
+    expect(formatearMoneda(9.99, 'USD')).toBe('US$ 9,99')
+    expect(formatearMoneda(1234.5, 'USD')).toBe('US$ 1.234,50')
   })
 })
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { etiquetaDia, fechaCorta } from '../services/formato.js'
 import { NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
-import { describir, montoConSigno } from '../services/presentacion.js'
+import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
 
 const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso', ajuste: 'Ajuste de saldo', pagoResumen: 'Pago de resumen' }
 
@@ -20,9 +20,10 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
       mov.tipo === 'ingreso' ? 'Entró en' : 'Medio de pago',
       d.medio ? `${d.medio.nombre} (${NOMBRES_TIPO_MEDIO[d.medio.tipo].toLowerCase()})` : null,
     ],
-    ['Estado', mov.estado === 'pendiente' ? 'Pendiente' : 'Pagado'],
+    // Un gasto se "paga" y un ingreso se "cobra"; el ajuste no tiene estado (fila omitida).
+    ['Estado', textoEstado(mov)],
     [mov.estado === 'pendiente' ? 'Cargado' : 'Fecha', etiquetaDia(mov.fecha)],
-    ['Vence', mov.fechaVto ? fechaCorta(mov.fechaVto) : null],
+    [mov.tipo === 'ingreso' ? 'Esperado' : 'Vence', mov.fechaVto ? fechaCorta(mov.fechaVto) : null],
   ].filter(([, valor]) => valor)
 
   return (
