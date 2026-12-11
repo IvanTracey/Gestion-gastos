@@ -37,9 +37,15 @@ export function parsearMonto(texto) {
   return Number(limpio)
 }
 
-// 12500.5 → "$ 12.500,50" (o "US$ 12.500,50").
+// Cómo se muestra un monto (se guarda siempre el valor exacto):
+// - Pesos: sin decimales, redondeado → "$ 12.501".
+// - Dólares: con centavos solo si los hay → "US$ 30", "US$ 9,99".
 export function formatearMoneda(monto, moneda = 'ARS') {
-  const numero = monto.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const conCentavos = moneda === 'USD' && Math.round(monto * 100) % 100 !== 0
+  const numero = monto.toLocaleString('es-AR', {
+    minimumFractionDigits: conCentavos ? 2 : 0,
+    maximumFractionDigits: conCentavos ? 2 : 0,
+  })
   return `${moneda === 'USD' ? 'US$' : '$'} ${numero}`
 }
 

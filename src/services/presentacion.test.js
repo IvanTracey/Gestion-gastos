@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describir, montoConSigno } from './presentacion.js'
+import { describir, montoConSigno, textoEstado } from './presentacion.js'
 
 const categorias = {
   serv: { id: 'serv', nombre: 'Servicios', color: '#fff', subcategorias: [{ id: 'luz', nombre: 'Luz' }] },
@@ -29,8 +29,34 @@ describe('describir', () => {
 
 describe('montoConSigno', () => {
   it('los ingresos suman y los gastos restan', () => {
-    expect(montoConSigno(mov({ tipo: 'ingreso', monto: 1500 }))).toBe('+$ 1.500,00')
-    expect(montoConSigno(mov({}))).toBe('−$ 100,00')
-    expect(montoConSigno(mov({ tipo: 'ajuste', monto: -50 }))).toBe('−$ 50,00')
+    expect(montoConSigno(mov({ tipo: 'ingreso', monto: 1500 }))).toBe('+$ 1.500')
+    expect(montoConSigno(mov({}))).toBe('−$ 100')
+    expect(montoConSigno(mov({ tipo: 'ajuste', monto: -50 }))).toBe('−$ 50')
+  })
+})
+
+describe('textoEstado', () => {
+  const hoy = new Date(2026, 11, 11, 15)
+  const ayer = new Date(2026, 11, 10, 12)
+  const manana = new Date(2026, 11, 12, 12)
+
+  it('un gasto se paga y un ingreso se cobra', () => {
+    expect(textoEstado(mov({ estado: 'pagado' }), hoy)).toBe('Pagado')
+    expect(textoEstado(mov({ tipo: 'ingreso', estado: 'pagado' }), hoy)).toBe('Cobrado')
+  })
+
+  it('pendientes: a tiempo o pasados de fecha', () => {
+    expect(textoEstado(mov({ estado: 'pendiente', fechaVto: manana }), hoy)).toBe('Pendiente')
+    expect(textoEstado(mov({ estado: 'pendiente', fechaVto: ayer }), hoy)).toBe('Vencido')
+    expect(textoEstado(mov({ tipo: 'ingreso', estado: 'pendiente', fechaVto: manana }), hoy)).toBe('Por cobrar')
+    expect(textoEstado(mov({ tipo: 'ingreso', estado: 'pendiente', fechaVto: ayer }), hoy)).toBe('Atrasado')
+  })
+
+  it('vence hoy todavía no está vencido', () => {
+    expect(textoEstado(mov({ estado: 'pendiente', fechaVto: new Date(2026, 11, 11, 12) }), hoy)).toBe('Pendiente')
+  })
+
+  it('un ajuste no tiene estado', () => {
+    expect(textoEstado(mov({ tipo: 'ajuste', estado: 'pagado' }), hoy)).toBeNull()
   })
 })

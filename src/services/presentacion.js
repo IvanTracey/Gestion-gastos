@@ -36,3 +36,19 @@ export function esPositivo(mov) {
 export function montoConSigno(mov) {
   return `${esPositivo(mov) ? '+' : '−'}${formatearMoneda(Math.abs(mov.monto), mov.moneda)}`
 }
+
+// Estado de un movimiento, con las palabras que corresponden a cada tipo:
+// un gasto se "paga" y un ingreso se "cobra". Un ajuste no tiene estado (null).
+// Si ya pasó la fecha y sigue pendiente: "Vencido" (gasto) o "Atrasado" (ingreso).
+export function textoEstado(mov, hoy = new Date()) {
+  if (mov.tipo === 'ajuste') return null
+  const esIngreso = mov.tipo === 'ingreso'
+  if (mov.estado === 'pagado') return esIngreso ? 'Cobrado' : 'Pagado'
+  const paso = mov.fechaVto && mov.fechaVto < inicioDelDia(hoy)
+  if (esIngreso) return paso ? 'Atrasado' : 'Por cobrar'
+  return paso ? 'Vencido' : 'Pendiente'
+}
+
+function inicioDelDia(fecha) {
+  return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())
+}

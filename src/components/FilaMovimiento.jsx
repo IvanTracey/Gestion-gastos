@@ -1,4 +1,4 @@
-import { describir, esPositivo, montoConSigno } from '../services/presentacion.js'
+import { describir, esPositivo, montoConSigno, textoEstado } from '../services/presentacion.js'
 import { fechaCorta } from '../services/formato.js'
 
 // Una fila de la lista. Es un botón: al tocarla se abre el detalle.
@@ -15,7 +15,8 @@ export default function FilaMovimiento({ mov, categoriasPorId, mediosPorId, onTo
           {d.detalle && <span className="fila-mov-detalle">{d.detalle}</span>}
           {mov.estado === 'pendiente' && (
             <span className="etiqueta-pendiente">
-              Pendiente{mov.fechaVto ? ` · vence ${fechaCorta(mov.fechaVto)}` : ''}
+              {textoEstado(mov)}
+              {mov.fechaVto ? ` · ${mov.tipo === 'ingreso' ? 'esperado' : 'vence'} ${fechaCorta(mov.fechaVto)}` : ''}
             </span>
           )}
         </span>
