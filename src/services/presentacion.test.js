@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describir, montoConSigno } from './presentacion.js'
+import { describir, montoConSigno, resumenPorCategoria } from './presentacion.js'
 
 const categorias = {
   serv: { id: 'serv', nombre: 'Servicios', color: '#fff', subcategorias: [{ id: 'luz', nombre: 'Luz' }] },
@@ -32,5 +32,20 @@ describe('montoConSigno', () => {
     expect(montoConSigno(mov({ tipo: 'ingreso', monto: 1500 }))).toBe('+$ 1.500,00')
     expect(montoConSigno(mov({}))).toBe('−$ 100,00')
     expect(montoConSigno(mov({ tipo: 'ajuste', monto: -50 }))).toBe('−$ 50,00')
+  })
+})
+
+describe('resumenPorCategoria', () => {
+  it('ordena de mayor a menor, con porcentaje, y no se rompe con categorías borradas', () => {
+    const movs = [
+      mov({ monto: 100, estado: 'pagado' }),
+      mov({ monto: 200, estado: 'pagado' }),
+      mov({ monto: 100, estado: 'pagado', categoriaId: 'borrada' }),
+      mov({ monto: 999, estado: 'pendiente' }),
+    ]
+    expect(resumenPorCategoria(movs, 'ARS', categorias)).toEqual([
+      { id: 'serv', nombre: 'Servicios', color: '#fff', monto: 300, porcentaje: 75 },
+      { id: 'borrada', nombre: 'Sin categoría', color: undefined, monto: 100, porcentaje: 25 },
+    ])
   })
 })

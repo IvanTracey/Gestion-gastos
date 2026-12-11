@@ -19,6 +19,7 @@ import {
   arrayUnion,
   collection,
   doc,
+  getAggregateFromServer,
   getDoc,
   increment,
   onSnapshot,
@@ -26,6 +27,7 @@ import {
   query,
   setDoc,
   serverTimestamp,
+  sum,
   Timestamp,
   updateDoc,
   where,
@@ -33,7 +35,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
 import { calcularImpactoSaldo } from './calculos.js'
-import { NOMBRE_MAX } from './opciones.js'
+import { NOMBRE_MAX, normalizarDia } from './opciones.js'
 import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
 
 export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
@@ -125,6 +127,9 @@ function aDocumento(movimiento, medio) {
 
 // Escucha los movimientos de un rango de fechas. onSnapshot avisa cada vez
 // que algo cambia, así la pantalla se actualiza sola.
+// `alCambiar(movimientos, { confirmado })`: confirmado es true cuando el
+// servidor ya tiene todos los cambios (no quedan escrituras esperando en el
+// celular). Inicio lo usa para saber cuándo volver a pedir el saldo.
 // Devuelve una función para dejar de escuchar (se llama al salir de la pantalla).
 export function escucharMovimientos(uid, { desde, hasta }, alCambiar, alFallar) {
   const q = query(
@@ -133,7 +138,33 @@ export function escucharMovimientos(uid, { desde, hasta }, alCambiar, alFallar) 
     where('fecha', '<', Timestamp.fromDate(hasta)),
     orderBy('fecha', 'desc'),
   )
+  // includeMetadataChanges: también avisa cuando una escritura pasa de
+  // "guardada en el celular" a "confirmada por el servidor".
+  return onSnapshot(
+    q,
+    { includeMetadataChanges: true },
+    (snap) => alCambiar(snap.docs.map(aObjeto), { confirmado: !snap.metadata.hasPendingWrites }),
+    alFallar,
+  )
+}
+
+// Todos los pendientes, de cualquier mes: así no se pierden los vencidos.
+export function escucharPendientes(uid, alCambiar, alFallar) {
+  const q = query(col(uid, 'movimientos'), where('estado', '==', 'pendiente'))
   return onSnapshot(q, (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
+}
+
+// Saldo por moneda: Firestore suma el impactoSaldo de todos los movimientos
+// en el servidor, sin descargarlos (cuesta 1 lectura cada 1000 movimientos).
+// No funciona sin conexión: en ese caso la promesa falla.
+export async function obtenerSaldos(uid) {
+  const saldoDe = async (moneda) => {
+    const q = query(col(uid, 'movimientos'), where('moneda', '==', moneda))
+    const snap = await getAggregateFromServer(q, { saldo: sum('impactoSaldo') })
+    return snap.data().saldo ?? 0
+  }
+  const [ARS, USD] = await Promise.all([saldoDe('ARS'), saldoDe('USD')])
+  return { ARS, USD }
 }
 
 // Guarda un movimiento. En el mismo lote:
@@ -278,33 +309,34 @@ export function escucharMediosPago(uid, alCambiar, alFallar) {
   return onSnapshot(col(uid, 'mediosPago'), (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
 }
 
-const diaValido = (d) => Number.isInteger(d) && d >= 1 && d <= 31
-
+// En las tarjetas de crédito, el día de cierre y el de vencimiento son
+// opcionales al crearlas: se pueden completar después en Ajustes.
+// Hacen falta recién para armar los períodos de la tarjeta.
 export function crearMedioPago(uid, { nombre, tipo, diaCierre = null, diaVencimiento = null }) {
   if (!TIPOS_MEDIO_PAGO.includes(tipo)) throw new Error('Tipo de medio de pago inválido')
-  if (tipo === 'credito' && !(diaValido(diaCierre) && diaValido(diaVencimiento))) {
-    throw new Error('Indicá el día de cierre y de vencimiento (del 1 al 31)')
-  }
-  const id = nuevoId(uid, 'mediosPago')
-  const listo = setDoc(docRef(uid, 'mediosPago', id), {
+  const esCredito = tipo === 'credito'
+  const datos = {
     nombre: validarNombre(nombre),
     tipo,
     archivado: false,
     // Cierre y vencimiento solo tienen sentido en las tarjetas de crédito.
-    diaCierre: tipo === 'credito' ? diaCierre : null,
-    diaVencimiento: tipo === 'credito' ? diaVencimiento : null,
-  })
-  return { id, listo }
+    diaCierre: esCredito ? normalizarDia(diaCierre, 'El día de cierre') : null,
+    diaVencimiento: esCredito ? normalizarDia(diaVencimiento, 'El día de vencimiento') : null,
+  }
+  const id = nuevoId(uid, 'mediosPago')
+  return { id, listo: setDoc(docRef(uid, 'mediosPago', id), datos) }
 }
 
 // El tipo no se puede cambiar (cambiaría el saldo de todo el historial):
-// solo se edita el nombre y las fechas. Las reglas de Firestore también lo impiden.
-export async function actualizarMedioPago(uid, id, { nombre, diaCierre, diaVencimiento }) {
-  const cambios = {}
-  if (nombre !== undefined) cambios.nombre = validarNombre(nombre)
-  if (diaCierre !== undefined) cambios.diaCierre = diaCierre
-  if (diaVencimiento !== undefined) cambios.diaVencimiento = diaVencimiento
-  await updateDoc(docRef(uid, 'mediosPago', id), cambios)
+// solo se edita el nombre y, en las tarjetas, las fechas. Las reglas de
+// Firestore también lo impiden.
+export function actualizarMedioPago(uid, medio, { nombre, diaCierre, diaVencimiento }) {
+  const cambios = { nombre: validarNombre(nombre) }
+  if (medio.tipo === 'credito') {
+    cambios.diaCierre = normalizarDia(diaCierre, 'El día de cierre')
+    cambios.diaVencimiento = normalizarDia(diaVencimiento, 'El día de vencimiento')
+  }
+  return updateDoc(docRef(uid, 'mediosPago', medio.id), cambios)
 }
 
 export async function archivarMedioPago(uid, id) {

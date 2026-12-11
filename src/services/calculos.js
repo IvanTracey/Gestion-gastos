@@ -95,3 +95,12 @@ export function totalesPorMoneda(movimientos) {
   }
   return totales
 }
+
+// Compras con tarjeta de crédito ya hechas: todavía no bajaron el saldo
+// (lo hace el pago del resumen), pero esa plata ya está comprometida.
+export function totalComprasCredito(movimientos, mediosPago, moneda) {
+  const esCredito = new Set(mediosPago.filter((m) => m.tipo === 'credito').map((m) => m.id))
+  return movimientos
+    .filter((m) => m.tipo === 'gasto' && m.estado === 'pagado' && m.moneda === moneda && esCredito.has(m.medioPagoId))
+    .reduce((suma, m) => suma + m.monto, 0)
+}

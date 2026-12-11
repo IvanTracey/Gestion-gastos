@@ -6,6 +6,7 @@ import { DatosProvider } from './context/DatosProvider.jsx'
 import Ajustes from './pages/Ajustes.jsx'
 import APagar from './pages/APagar.jsx'
 import Ingresar from './pages/Ingresar.jsx'
+import MediosPago from './pages/MediosPago.jsx'
 import Inicio from './pages/Inicio.jsx'
 import Movimientos from './pages/Movimientos.jsx'
 import RecuperarContrasena from './pages/RecuperarContrasena.jsx'
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/movimientos" element={<Movimientos />} />
           <Route path="/a-pagar" element={<APagar />} />
           <Route path="/ajustes" element={<Ajustes />} />
+          <Route path="/ajustes/medios" element={<MediosPago />} />
         </Route>
       </Route>
 

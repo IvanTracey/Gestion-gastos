@@ -216,9 +216,15 @@ describe('Categorías y medios de pago', () => {
     await esperarDenegado(deleteDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo')))
   })
 
-  it('una tarjeta de crédito necesita días de cierre y vencimiento válidos', async () => {
-    await esperarDenegado(addDoc(medios(), medio('Master', 'credito')))
+  it('una tarjeta puede crearse sin fechas, pero si las tiene deben ser válidas', async () => {
+    const ref = await addDoc(medios(), medio('Master', 'credito'))
+    await expect(updateDoc(ref, { diaCierre: 3, diaVencimiento: 12 })).resolves.toBeUndefined()
     await esperarDenegado(addDoc(medios(), medio('Master', 'credito', 0, 40)))
+    await esperarDenegado(addDoc(medios(), medio('Master', 'credito', 2.5, 10)))
+  })
+
+  it('el efectivo y la cuenta no llevan días de cierre', async () => {
+    await esperarDenegado(addDoc(medios(), medio('Banco', 'cuenta', 5, 15)))
   })
 
   it('no se puede cambiar el tipo de un medio de pago', async () => {

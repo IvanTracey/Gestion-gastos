@@ -489,3 +489,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 12px;
   min-height: 48px;
 }
+
+/* ---------- Ajustes ---------- */
+.volver { display: inline-block; color: var(--acento); text-decoration: none; font-size: 0.9rem; margin-bottom: 4px; }
+.lista-enlace { color: inherit; text-decoration: none; }
+.lista-item.deshabilitado > span:first-child { color: var(--texto-suave); }
+
+/* ---------- Inicio ---------- */
+.tarjeta-dato .valor.negativo { color: var(--peligro); }
+.tarjeta-dato .etiqueta { line-height: 1.4; }
+.tarjeta-enlace, .aviso-enlace { color: inherit; text-decoration: none; }
+.aviso-enlace { display: block; color: var(--alerta); }
+
+.categoria-mes { padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.categoria-mes-fila { display: flex; align-items: center; gap: 10px; }
+.categoria-mes-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.categoria-mes-monto { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.categoria-mes-porcentaje { width: 3.2em; text-align: right; color: var(--texto-suave); font-size: 0.85rem; }
+.barra { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--borde); overflow: hidden; }
+.barra-relleno { height: 100%; border-radius: 3px; }

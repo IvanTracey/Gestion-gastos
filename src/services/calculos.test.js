@@ -9,6 +9,7 @@ import {
   sumarImpactos,
   totalPendiente,
   totalPorCategoria,
+  totalComprasCredito,
   totalesPorMoneda,
 } from './calculos.js'
 
@@ -168,5 +169,18 @@ describe('totalesPorMoneda', () => {
     ])
     expect(t.ARS).toEqual({ gastos: 400, ingresos: 1000, pendiente: 50 })
     expect(t.USD).toEqual({ gastos: 20, ingresos: 0, pendiente: 0 })
+  })
+})
+
+describe('totalComprasCredito', () => {
+  it('suma solo los gastos pagados con tarjeta de crédito, en la moneda pedida', () => {
+    const movimientos = [
+      mov({ tipo: 'gasto', monto: 300, medioPagoId: 'visa' }),
+      mov({ tipo: 'gasto', monto: 100, medioPagoId: 'efectivo' }),
+      mov({ tipo: 'gasto', monto: 50, medioPagoId: 'visa', moneda: 'USD' }),
+      mov({ tipo: 'gasto', monto: 70, medioPagoId: 'visa', estado: 'pendiente' }),
+    ]
+    expect(totalComprasCredito(movimientos, medios, 'ARS')).toBe(300)
+    expect(totalComprasCredito(movimientos, medios, 'USD')).toBe(50)
   })
 })

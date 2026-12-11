@@ -19,8 +19,8 @@ export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito })
       onCrear({
         nombre,
         tipo,
-        diaCierre: tipo === 'credito' ? Number(diaCierre) : null,
-        diaVencimiento: tipo === 'credito' ? Number(diaVencimiento) : null,
+        diaCierre: tipo === 'credito' ? diaCierre : null,
+        diaVencimiento: tipo === 'credito' ? diaVencimiento : null,
       })
     } catch (err) {
       setError(err.message)
@@ -57,7 +57,7 @@ export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito })
       {tipo === 'credito' && (
         <div className="grilla-2">
           <label className="campo">
-            <span>Día de cierre</span>
+            <span>Día de cierre (opcional)</span>
             <input
               type="number"
               inputMode="numeric"
@@ -68,7 +68,7 @@ export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito })
             />
           </label>
           <label className="campo">
-            <span>Día de vencimiento</span>
+            <span>Día de vencimiento (opcional)</span>
             <input
               type="number"
               inputMode="numeric"
@@ -79,6 +79,10 @@ export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito })
             />
           </label>
         </div>
+      )}
+
+      {tipo === 'credito' && (
+        <p className="campo-ayuda">Si no las sabés ahora, completalas después en Ajustes → Medios de pago.</p>
       )}
 
       {error && <p className="error chico">{error}</p>}

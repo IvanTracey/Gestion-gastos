@@ -1,5 +1,6 @@
 // Cómo se muestra un movimiento en pantalla (textos y signo del monto).
 // Funciones puras, probadas en presentacion.test.js.
+import { totalPorCategoria } from './calculos.js'
 import { formatearMoneda } from './formato.js'
 
 // Textos que describen un movimiento, a partir de sus ids.
@@ -35,4 +36,20 @@ export function esPositivo(mov) {
 
 export function montoConSigno(mov) {
   return `${esPositivo(mov) ? '+' : '−'}${formatearMoneda(Math.abs(mov.monto), mov.moneda)}`
+}
+
+// Gastos del mes por categoría, de mayor a menor, con nombre, color y
+// porcentaje del total. Para la lista "En qué gastaste" del inicio.
+export function resumenPorCategoria(movimientos, moneda, categoriasPorId) {
+  const totales = totalPorCategoria(movimientos, moneda)
+  const total = Object.values(totales).reduce((a, b) => a + b, 0)
+  return Object.entries(totales)
+    .map(([id, monto]) => ({
+      id,
+      nombre: categoriasPorId[id]?.nombre ?? 'Sin categoría',
+      color: categoriasPorId[id]?.color,
+      monto,
+      porcentaje: total ? Math.round((monto / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.monto - a.monto)
 }

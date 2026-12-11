@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { useDatos } from '../context/useDatos.js'
+import { actualizarMedioPago } from '../services/gastosService.js'
+import { NOMBRE_MAX, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+
+// Editar un medio de pago: el nombre y, en las tarjetas, el día de cierre y
+// el de vencimiento. El tipo no se puede cambiar (lo explicamos en pantalla).
+export default function EditarMedioPago({ medio, onGuardado }) {
+  const { uid } = useDatos()
+  const [nombre, setNombre] = useState(medio.nombre)
+  const [diaCierre, setDiaCierre] = useState(medio.diaCierre ?? '')
+  const [diaVencimiento, setDiaVencimiento] = useState(medio.diaVencimiento ?? '')
+  const [error, setError] = useState('')
+  const esCredito = medio.tipo === 'credito'
+
+  function guardar(e) {
+    e.preventDefault()
+    setError('')
+    try {
+      // Escritura optimista: cerramos enseguida y avisamos si el servidor la rechaza.
+      const listo = actualizarMedioPago(uid, medio, { nombre, diaCierre, diaVencimiento })
+      onGuardado(listo)
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <form className="form-carga" onSubmit={guardar} noValidate>
+      <label className="campo">
+        <span>Nombre</span>
+        <input value={nombre} maxLength={NOMBRE_MAX} onChange={(e) => setNombre(e.target.value)} />
+      </label>
+
+      <p className="campo-ayuda">
+        Tipo: {NOMBRES_TIPO_MEDIO[medio.tipo]}. No se puede cambiar porque cambiaría el saldo de tus movimientos
+        anteriores. Si te equivocaste, creá otro medio de pago.
+      </p>
+
+      {esCredito && (
+        <>
+          <div className="grilla-2">
+            <label className="campo">
+              <span>Día de cierre</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="31"
+                placeholder="Ej.: 25"
+                value={diaCierre}
+                onChange={(e) => setDiaCierre(e.target.value)}
+              />
+            </label>
+            <label className="campo">
+              <span>Día de vencimiento</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="31"
+                placeholder="Ej.: 7"
+                value={diaVencimiento}
+                onChange={(e) => setDiaVencimiento(e.target.value)}
+              />
+            </label>
+          </div>
+          <p className="campo-ayuda">
+            Son los días habituales de tu resumen. Se usan para agrupar las compras por período; si un mes cambian,
+            después se van a poder corregir para ese período.
+          </p>
+        </>
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="boton-primario">
+        Guardar
+      </button>
+    </form>
+  )
+}

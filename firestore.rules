@@ -80,8 +80,11 @@ service cloud.firestore {
         && nombreValido(d.nombre)
         && d.tipo in ['efectivo', 'cuenta', 'credito']
         && d.archivado is bool
+        // En crédito, los días pueden quedar vacíos (se completan después);
+        // si están, tienen que ser válidos. Los demás tipos no llevan días.
         && (d.tipo == 'credito'
-              ? diaValido(d.diaCierre) && diaValido(d.diaVencimiento)
+              ? (d.diaCierre == null || diaValido(d.diaCierre))
+                && (d.diaVencimiento == null || diaValido(d.diaVencimiento))
               : d.diaCierre == null && d.diaVencimiento == null);
     }
 

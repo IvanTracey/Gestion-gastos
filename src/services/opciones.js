@@ -65,3 +65,17 @@ export const NOMBRES_TIPO_MEDIO = {
   cuenta: 'Dinero en cuenta',
   credito: 'Crédito',
 }
+
+// Día de cierre o vencimiento de una tarjeta: vacío → null (se completa
+// después); si no, un número entero del 1 al 31.
+export function normalizarDia(valor, nombre = 'El día') {
+  if (valor === '' || valor === null || valor === undefined) return null
+  const dia = Number(valor)
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) throw new Error(`${nombre} tiene que ser un número del 1 al 31`)
+  return dia
+}
+
+// ¿A esta tarjeta le faltan las fechas? (sin ellas no se pueden armar los períodos)
+export function faltanFechas(medio) {
+  return medio.tipo === 'credito' && (medio.diaCierre == null || medio.diaVencimiento == null)
+}
