@@ -10,7 +10,13 @@ import {
   reactivarMedioPago,
   reactivarSubcategoria,
 } from '../services/gastosService.js'
-import { fechaAInput, fechaDesdeInput, formatearEntradaMonto, parsearMonto, resolverFecha } from '../services/formato.js'
+import {
+  fechaAInput,
+  fechaDesdeInput,
+  formatearEntradaMonto,
+  parsearMonto,
+  resolverFecha,
+} from '../services/formato.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -312,7 +318,13 @@ export default function FormularioMovimiento({ onGuardado }) {
         activo={agendar}
         onCambiar={setAgendar}
         texto={tipo === 'gasto' ? 'Lo pago más adelante' : 'Lo cobro más adelante'}
-        detalle={agendar ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en “A pagar”.' : null}
+        detalle={
+          agendar
+            ? tipo === 'gasto'
+              ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en “A pagar”.'
+              : 'Elegís dónde entró la plata cuando lo marques como cobrado, en “A pagar”.'
+            : null
+        }
       />
 
       {esPendiente ? (
