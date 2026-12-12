@@ -155,16 +155,14 @@ export default function Inicio() {
         {info === 'disponible' && (
           <div className="info-texto">
             <p>
-              Todo lo que cobraste y los ajustes de saldo, menos lo que pagaste en efectivo o desde una cuenta y los
-              resúmenes de tarjeta pagados.
+              Este saldo se calcula a partir de lo que cobraste y los ajustes de saldo, menos lo que ya has pagado.
             </p>
             <p>
-              Lo agendado no cuenta hasta que lo marcás como pagado o cobrado. Las compras con tarjeta se descuentan
-              cuando pagás el resumen
+              Lo agendado no cuenta hasta que lo marcás como pagado o cobrado. Y las compras con tarjeta se descuentan cuando pagás el resumen
               {conTarjeta > 0 && (
                 <>
                   {' '}
-                  (este mes compraste <span className="sin-corte">{plata(conTarjeta)}</span> con tarjeta)
+                  (Por ejemplo: este mes compraste <span className="sin-corte">{plata(conTarjeta)}</span> con tarjeta)
                 </>
               )}
               .
