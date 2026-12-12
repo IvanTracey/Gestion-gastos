@@ -4,7 +4,7 @@ import FilaPendiente from '../components/FilaPendiente.jsx'
 import MarcarPagado from '../components/MarcarPagado.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
-import { totalPendiente, totalPorCobrar } from '../services/calculos.js'
+import { totalACobrar, totalAPagar } from '../services/calculos.js'
 import { formatearMoneda } from '../services/formato.js'
 import { escucharPendientes } from '../services/gastosService.js'
 
@@ -18,9 +18,9 @@ function totalTexto(movs, sumar) {
 // Ordenados por vencimiento: lo más urgente (o ya vencido) primero.
 const porVencimiento = (a, b) => a.fechaVto - b.fechaVto
 
-// "A pagar": tarjetas (llega con el PR de tarjetas), otros pendientes y lo que
-// falta cobrar. Tocar uno abre "Marcar como pagado/cobrado".
-export default function APagar() {
+// "Agenda": lo agendado para pagar y para cobrar (y, con el PR de tarjetas, los
+// resúmenes). Tocar uno abre "Marcar como pagado/cobrado".
+export default function Agenda() {
   const { uid, categorias } = useDatos()
   const { mostrarAviso } = useAvisos()
   const [pendientes, setPendientes] = useState(null) // null = cargando
@@ -55,15 +55,12 @@ export default function APagar() {
   return (
     <section>
       <header className="pantalla-header">
-        <h1>A pagar</h1>
+        <h1>Agenda</h1>
       </header>
 
-      <h2 className="subtitulo">Tarjetas</h2>
-      <p className="texto-suave">Cierre, vencimiento y total de cada tarjeta. Próximamente.</p>
-
       <div className="seccion-titulo">
-        <h2 className="subtitulo">Otros pendientes</h2>
-        {aPagar.length > 0 && <span className="seccion-total alerta">{totalTexto(aPagar, totalPendiente)}</span>}
+        <h2 className="subtitulo">A pagar</h2>
+        {aPagar.length > 0 && <span className="seccion-total alerta">{totalTexto(aPagar, totalAPagar)}</span>}
       </div>
       {pendientes === null ? (
         <p className="texto-suave">Cargando…</p>
@@ -80,8 +77,8 @@ export default function APagar() {
       )}
 
       <div className="seccion-titulo">
-        <h2 className="subtitulo">Por cobrar</h2>
-        {aCobrar.length > 0 && <span className="seccion-total positivo">{totalTexto(aCobrar, totalPorCobrar)}</span>}
+        <h2 className="subtitulo">A cobrar</h2>
+        {aCobrar.length > 0 && <span className="seccion-total positivo">{totalTexto(aCobrar, totalACobrar)}</span>}
       </div>
       {pendientes !== null && aCobrar.length === 0 ? (
         <p className="texto-suave">No tenés cobros agendados.</p>
@@ -92,6 +89,9 @@ export default function APagar() {
           ))}
         </ul>
       )}
+
+      <h2 className="subtitulo">Tarjetas</h2>
+      <p className="texto-suave">Cierre, vencimiento y total de cada tarjeta. Próximamente.</p>
 
       <BottomSheet
         abierto={Boolean(elegido)}

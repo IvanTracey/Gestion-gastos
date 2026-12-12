@@ -20,7 +20,7 @@ export const IconMovimientos = () => (
   <svg {...base}><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
 )
 
-export const IconAPagar = () => (
+export const IconAgenda = () => (
   <svg {...base}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>
 )
 

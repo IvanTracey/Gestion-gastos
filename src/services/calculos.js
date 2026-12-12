@@ -53,14 +53,14 @@ export function totalPorCategoria(movimientos, moneda) {
 
 // Suma de lo que falta pagar (gastos pendientes y pagos de resumen pendientes).
 // Los ingresos pendientes no cuentan acá: son plata por cobrar, no deudas.
-export function totalPendiente(movimientos, moneda) {
+export function totalAPagar(movimientos, moneda) {
   return movimientos
     .filter((m) => m.estado === 'pendiente' && m.moneda === moneda && m.tipo !== 'ingreso')
     .reduce((suma, m) => suma + m.monto, 0)
 }
 
 // Suma de lo que falta cobrar (ingresos agendados).
-export function totalPorCobrar(movimientos, moneda) {
+export function totalACobrar(movimientos, moneda) {
   return movimientos
     .filter((m) => m.estado === 'pendiente' && m.moneda === moneda && m.tipo === 'ingreso')
     .reduce((suma, m) => suma + m.monto, 0)

@@ -3,8 +3,8 @@ import Layout from './components/Layout.jsx'
 import RutaProtegida from './components/RutaProtegida.jsx'
 import SoloInvitados from './components/SoloInvitados.jsx'
 import { DatosProvider } from './context/DatosProvider.jsx'
+import Agenda from './pages/Agenda.jsx'
 import Ajustes from './pages/Ajustes.jsx'
-import APagar from './pages/APagar.jsx'
 import Ingresar from './pages/Ingresar.jsx'
 import MediosPago from './pages/MediosPago.jsx'
 import Inicio from './pages/Inicio.jsx'
@@ -35,7 +35,7 @@ export default function App() {
         >
           <Route path="/" element={<Inicio />} />
           <Route path="/movimientos" element={<Movimientos />} />
-          <Route path="/a-pagar" element={<APagar />} />
+          <Route path="/agenda" element={<Agenda />} />
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="/ajustes/medios" element={<MediosPago />} />
         </Route>

@@ -172,6 +172,12 @@ describe('Fechas', () => {
   })
 })
 
+describe('Campos', () => {
+  it('ya no se acepta el campo comentario (se usa concepto)', async () => {
+    await esperarDenegado(addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), comentario: 'x' }))
+  })
+})
+
 describe('impactoSaldo', () => {
   const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), ...datos })
 

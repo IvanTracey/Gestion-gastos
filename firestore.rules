@@ -45,7 +45,7 @@ service cloud.firestore {
     // Misma validación que gastosService.js, pero del lado del servidor.
     function movimientoValido(uid, d) {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
-      return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto', 'comentario',
+      return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
         && d.moneda in ['ARS', 'USD']

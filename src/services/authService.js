@@ -10,7 +10,14 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth'
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
+import {
+  clearIndexedDbPersistence,
+  doc,
+  serverTimestamp,
+  setDoc,
+  terminate,
+  waitForPendingWrites,
+} from 'firebase/firestore'
 import { auth, db } from '../firebase/config.js'
 
 function exigirConfiguracion() {
@@ -54,9 +61,26 @@ export async function iniciarSesion({ email, contrasena }) {
   return user
 }
 
+const ESPERA_SUBIDA_MS = 3000
+
+// Cerrar sesión también borra la copia local de los datos (ver firebase/config.js):
+// en un celular compartido, la próxima persona no tiene que poder verlos.
 export async function cerrarSesion() {
   exigirConfiguracion()
+  // Primero esperamos (como mucho 3 segundos) a que se suba lo que quedó
+  // guardado solo en el celular, así no se pierde nada si hay señal.
+  await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, ESPERA_SUBIDA_MS))])
   await signOut(auth)
+  try {
+    // Para borrar la copia local hay que cerrar la base primero.
+    await terminate(db)
+    await clearIndexedDbPersistence(db)
+  } catch (err) {
+    // Puede fallar si la app está abierta en otra pestaña: no impide cerrar sesión.
+    console.warn('No se pudo borrar la copia local de los datos', err)
+  }
+  // La base quedó cerrada: recargamos para empezar de cero en el login.
+  window.location.assign('/ingresar')
 }
 
 export async function recuperarContrasena(email) {

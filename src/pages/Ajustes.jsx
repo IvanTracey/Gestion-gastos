@@ -17,8 +17,7 @@ export default function Ajustes() {
   const { usuario } = useAuth()
   const [error, setError] = useState('')
 
-  // No hace falta navegar al login: al cerrar sesión, RutaProtegida lo detecta
-  // y redirige sola.
+  // cerrarSesion borra la copia local de los datos y recarga la app en el login.
   async function salir() {
     try {
       await cerrarSesion()

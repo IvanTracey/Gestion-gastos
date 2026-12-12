@@ -5,9 +5,9 @@
 // - Disponible: el servidor suma el impactoSaldo de TODOS tus movimientos
 //   (obtenerSaldos). Se vuelve a pedir cada vez que el servidor confirma un cambio.
 // - "En qué gastaste" y su total (gastado): los movimientos de este mes, en vivo.
-// - Pendiente: todos los pendientes, de cualquier mes, en vivo.
-// - Por cobrar: ingresos agendados (no suman a "libre": todavía no entraron).
-// - Te queda libre: disponible − pendiente.
+// - A pagar: lo agendado para pagar, de cualquier mes, en vivo.
+// - A cobrar: ingresos agendados (no suman a "libre": todavía no entraron).
+// - Te queda libre: disponible − a pagar.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
@@ -16,8 +16,8 @@ import {
   calcularLibre,
   totalComprasCredito,
   totalesPorMoneda,
-  totalPendiente,
-  totalPorCobrar,
+  totalACobrar,
+  totalAPagar,
 } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
@@ -67,6 +67,17 @@ export default function Inicio() {
     }
   }, [uid, mes])
 
+  // Al volver a la app (por ejemplo, después de cargar algo desde otro
+  // dispositivo), pedimos el saldo de nuevo: puede haber cambiado algo que no
+  // es de este mes y que los listeners de esta pantalla no ven.
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') setVersion((v) => v + 1)
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  }, [])
+
   // Saldo: se pide al servidor cada vez que cambia `version`.
   useEffect(() => {
     if (!uid || version === 0) return
@@ -92,8 +103,8 @@ export default function Inicio() {
   const delMes = movimientos ?? VACIO
   const gastado = useMemo(() => totalesPorMoneda(delMes)[moneda].gastos, [delMes, moneda])
   const conTarjeta = useMemo(() => totalComprasCredito(delMes, mediosPago, moneda), [delMes, mediosPago, moneda])
-  const pendiente = useMemo(() => totalPendiente(pendientes, moneda), [pendientes, moneda])
-  const porCobrar = useMemo(() => totalPorCobrar(pendientes, moneda), [pendientes, moneda])
+  const pendiente = useMemo(() => totalAPagar(pendientes, moneda), [pendientes, moneda])
+  const porCobrar = useMemo(() => totalACobrar(pendientes, moneda), [pendientes, moneda])
   const porCategoria = useMemo(
     () => resumenPorCategoria(delMes, moneda, categoriasPorId),
     [delMes, moneda, categoriasPorId],
@@ -154,11 +165,10 @@ export default function Inicio() {
         )}
         {info === 'disponible' && (
           <div className="info-texto">
+            <p>Este saldo se calcula a partir de lo que cobraste y los ajustes de saldo, menos lo que ya has pagado.</p>
             <p>
-              Este saldo se calcula a partir de lo que cobraste y los ajustes de saldo, menos lo que ya has pagado.
-            </p>
-            <p>
-              Lo agendado no cuenta hasta que lo marcás como pagado o cobrado. Y las compras con tarjeta se descuentan cuando pagás el resumen
+              Lo agendado no cuenta hasta que lo marcás como pagado o cobrado. Y las compras con tarjeta se descuentan
+              cuando pagás el resumen
               {conTarjeta > 0 && (
                 <>
                   {' '}
@@ -171,14 +181,14 @@ export default function Inicio() {
         )}
       </div>
 
-      {/* Lo que sale y lo que entra, lado a lado. Los dos llevan a "A pagar". */}
+      {/* Lo que sale y lo que entra, lado a lado. Los dos llevan a la Agenda. */}
       <div className="grilla-2">
-        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace">
-          <span className="etiqueta">Pendiente</span>
+        <Link to="/agenda" className="tarjeta-dato tarjeta-enlace">
+          <span className="etiqueta">A pagar</span>
           <span className="valor alerta">{plata(pendiente)}</span>
         </Link>
-        <Link to="/a-pagar" className="tarjeta-dato tarjeta-enlace">
-          <span className="etiqueta">Por cobrar</span>
+        <Link to="/agenda" className="tarjeta-dato tarjeta-enlace">
+          <span className="etiqueta">A cobrar</span>
           <span className="valor positivo">{plata(porCobrar)}</span>
         </Link>
       </div>
@@ -194,15 +204,15 @@ export default function Inicio() {
         {info === 'libre' && (
           <div className="info-texto">
             {saldo === null ? (
-              <p>Disponible − Pendiente.</p>
+              <p>Disponible − A pagar.</p>
             ) : (
               <p>
-                Disponible <span className="sin-corte">{plata(saldo)}</span> − Pendiente{' '}
+                Disponible <span className="sin-corte">{plata(saldo)}</span> − A pagar{' '}
                 <span className="sin-corte">{plata(pendiente)}</span> ={' '}
                 <span className="sin-corte">{plata(calcularLibre(saldo, pendiente))}</span>.
               </p>
             )}
-            <p>No incluye lo que tenés por cobrar: cuenta recién cuando lo cobrás.</p>
+            <p>No incluye lo que tenés a cobrar: cuenta recién cuando lo cobrás.</p>
           </div>
         )}
       </div>

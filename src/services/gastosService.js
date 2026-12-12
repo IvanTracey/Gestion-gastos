@@ -18,6 +18,7 @@
 import {
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getAggregateFromServer,
   getDoc,
@@ -113,7 +114,8 @@ function validarMovimiento(m) {
   if (m.estado === 'pendiente' && !m.fechaVto) throw new Error('Un pendiente necesita fecha de vencimiento')
   if (m.tipo === 'gasto' && m.estado === 'pagado' && !m.medioPagoId) throw new Error('Elegí con qué pagaste')
   // Lo pagado (o cobrado) ya pasó: hoy o antes. Lo que es a futuro se agenda como pendiente.
-  if (m.estado === 'pagado' && esFutura(m.fecha)) throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
+  if (m.estado === 'pagado' && esFutura(m.fecha))
+    throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
 }
 
 // Arma el documento tal como se guarda: fechas como Timestamp e impactoSaldo
@@ -126,6 +128,19 @@ function aDocumento(movimiento, medio) {
     fechaVto: movimiento.fechaVto ? Timestamp.fromDate(movimiento.fechaVto) : null,
     impactoSaldo: calcularImpactoSaldo(movimiento, medio),
   }
+}
+
+// Datos para actualizar un movimiento existente: el documento final (validado
+// y con el impactoSaldo recalculado) sin los campos que no se reescriben.
+// `comentario` existió en las primeras versiones; al editar se borra (las
+// reglas ya no lo aceptan).
+function aActualizacion(movimiento, medio) {
+  const final = { ...movimiento }
+  delete final.id // es la dirección del documento
+  delete final.creadoEn // queda como estaba
+  delete final.impactoSaldo // se vuelve a calcular
+  delete final.comentario
+  return { ...aDocumento(final, medio), comentario: deleteField() }
 }
 
 // Escucha los movimientos de un rango de fechas. onSnapshot avisa cada vez
@@ -178,7 +193,6 @@ export async function obtenerSaldos(uid) {
 export function crearMovimiento(uid, datos, { medio = null } = {}) {
   const movimiento = {
     concepto: '',
-    comentario: '',
     categoriaId: null,
     subcategoriaId: null,
     medioPagoId: null,
@@ -233,13 +247,7 @@ export const deshacerMovimiento = borrarMovimiento
 // Editar: recibe el movimiento original completo y los cambios, porque el
 // impactoSaldo se recalcula con el resultado final.
 export async function actualizarMovimiento(uid, original, cambios, { medio = null } = {}) {
-  const final = { ...original, ...cambios }
-  // Estos campos no se reescriben: el id es la dirección del documento,
-  // creadoEn queda como estaba y impactoSaldo se vuelve a calcular.
-  delete final.id
-  delete final.creadoEn
-  delete final.impactoSaldo
-  await updateDoc(docRef(uid, 'movimientos', original.id), aDocumento(final, medio))
+  await updateDoc(docRef(uid, 'movimientos', original.id), aActualizacion({ ...original, ...cambios }, medio))
 }
 
 // Marcar un pendiente como pagado (o cobrado): se confirma el monto real, el
@@ -249,11 +257,8 @@ export async function actualizarMovimiento(uid, original, cambios, { medio = nul
 // Los datos se validan antes de devolverla, así un error se ve al instante.
 export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio }) {
   const final = { ...movimiento, estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? null }
-  delete final.id
-  delete final.creadoEn
-  delete final.impactoSaldo
-  const documento = aDocumento(final, medio) // valida (tira el error si algo está mal)
-  return updateDoc(docRef(uid, 'movimientos', movimiento.id), documento)
+  const datos = aActualizacion(final, medio) // valida: si algo está mal, el error sale acá mismo
+  return updateDoc(docRef(uid, 'movimientos', movimiento.id), datos)
 }
 
 // ---------------------------------------------------------------------------
@@ -306,9 +311,7 @@ export function crearSubcategoria(uid, categoriaId, nombre) {
 
 // Para cambiar un elemento de la lista hay que reescribirla entera.
 export function reactivarSubcategoria(uid, categoria, subcategoriaId) {
-  const subcategorias = categoria.subcategorias.map((s) =>
-    s.id === subcategoriaId ? { ...s, archivada: false } : s,
-  )
+  const subcategorias = categoria.subcategorias.map((s) => (s.id === subcategoriaId ? { ...s, archivada: false } : s))
   return updateDoc(docRef(uid, 'categorias', categoria.id), { subcategorias })
 }
 

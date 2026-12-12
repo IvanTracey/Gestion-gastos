@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { IconAjustes, IconAPagar, IconInicio, IconMas, IconMovimientos } from './Icons.jsx'
+import { IconAjustes, IconAgenda, IconInicio, IconMas, IconMovimientos } from './Icons.jsx'
 
 // Barra de navegación inferior: el patrón estándar de las apps de celular,
 // porque queda al alcance del pulgar.
@@ -22,9 +22,9 @@ export default function BottomNav({ onAgregar }) {
         <IconMas />
       </button>
 
-      <NavLink to="/a-pagar" className="nav-item">
-        <IconAPagar />
-        <span>A pagar</span>
+      <NavLink to="/agenda" className="nav-item">
+        <IconAgenda />
+        <span>Agenda</span>
       </NavLink>
       <NavLink to="/ajustes" className="nav-item">
         <IconAjustes />

@@ -66,7 +66,7 @@ export default function FormularioMovimiento({ onGuardado }) {
   const [concepto, setConcepto] = useState('')
   const [medioPagoId, setMedioPagoId] = useState(inicial.medioPagoId)
   // "Lo pago/cobro más adelante": se agenda como pendiente, sin medio de pago
-  // (se elige al marcarlo como pagado, en "A pagar").
+  // (se elige al marcarlo como pagado, en la Agenda).
   const [agendar, setAgendar] = useState(false)
   const [fechaVto, setFechaVto] = useState('')
   const [cuando, setCuando] = useState('hoy') // 'hoy' | 'ayer' | 'otra'
@@ -321,8 +321,8 @@ export default function FormularioMovimiento({ onGuardado }) {
         detalle={
           agendar
             ? tipo === 'gasto'
-              ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en “A pagar”.'
-              : 'Elegís dónde entró la plata cuando lo marques como cobrado, en “A pagar”.'
+              ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en la Agenda.'
+              : 'Elegís dónde entró la plata cuando lo marques como cobrado, en la Agenda.'
             : null
         }
       />

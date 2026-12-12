@@ -7,8 +7,8 @@ import {
   calcularLibre,
   calcularSaldo,
   sumarImpactos,
-  totalPendiente,
-  totalPorCobrar,
+  totalACobrar,
+  totalAPagar,
   totalPorCategoria,
   totalComprasCredito,
   totalesPorMoneda,
@@ -86,7 +86,7 @@ describe('totalPorCategoria', () => {
   })
 })
 
-describe('totalPendiente y calcularLibre', () => {
+describe('totalAPagar, totalACobrar y calcularLibre', () => {
   it('suma solo lo pendiente de la moneda pedida y lo resta del saldo', () => {
     const movimientos = [
       mov({ tipo: 'gasto', monto: 80, estado: 'pendiente' }),
@@ -95,9 +95,9 @@ describe('totalPendiente y calcularLibre', () => {
       mov({ tipo: 'gasto', monto: 500, medioPagoId: 'efectivo' }),
       mov({ tipo: 'ingreso', monto: 700, estado: 'pendiente' }),
     ]
-    const pendiente = totalPendiente(movimientos, 'ARS')
+    const pendiente = totalAPagar(movimientos, 'ARS')
     expect(pendiente).toBe(200)
-    expect(totalPorCobrar(movimientos, 'ARS')).toBe(700)
+    expect(totalACobrar(movimientos, 'ARS')).toBe(700)
     expect(calcularLibre(1000, pendiente)).toBe(800)
   })
 })

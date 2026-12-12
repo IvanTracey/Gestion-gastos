@@ -1,7 +1,7 @@
 import { fechaCorta } from '../services/formato.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
 
-// Una fila de "A pagar": qué es, cuándo vence y cuánto. Si ya venció, en rojo.
+// Una fila de la Agenda: qué es, cuándo vence y cuánto. Si ya venció, en rojo.
 export default function FilaPendiente({ mov, categoriasPorId, onTocar }) {
   const d = describir(mov, categoriasPorId, {})
   const estado = textoEstado(mov)

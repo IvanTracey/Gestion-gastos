@@ -1,6 +1,11 @@
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
+import {
+  connectFirestoreEmulator,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore'
 
 // Conexión con Firebase. Los datos salen del archivo .env (ver .env.example),
 // así no quedan escritos en el código.
@@ -24,7 +29,14 @@ export const firebaseConfigurado = Boolean(firebaseConfig.apiKey && firebaseConf
 const app = firebaseConfigurado ? initializeApp(firebaseConfig) : null
 
 export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
+// Copia local persistente (IndexedDB): lo que cargás sin señal queda guardado
+// en el celular aunque cierres la app, y se sube solo cuando vuelve la conexión.
+// persistentMultipleTabManager permite tener la app abierta en varias pestañas.
+// Al cerrar sesión, esta copia se borra (ver cerrarSesion en authService.js).
+// Si el navegador no tiene IndexedDB, Firebase usa memoria y sigue funcionando.
+export const db = app
+  ? initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  : null
 
 // Los mails que manda Firebase (recuperar contraseña, verificación) salen en español.
 if (auth) auth.languageCode = 'es'
