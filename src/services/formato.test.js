@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { esFutura, etiquetaDia, resolverFecha, fechaAInput, inicioDeMes, nombreMes, sumarMeses, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
+import { montoATexto, opcionDeFecha, esFutura, etiquetaDia, resolverFecha, fechaAInput, inicioDeMes, nombreMes, sumarMeses, fechaDesdeInput, formatearEntradaMonto, formatearMoneda, parsearMonto } from './formato.js'
 
 describe('formatearEntradaMonto', () => {
   it('agrega los puntos de miles mientras se tipea', () => {
@@ -90,5 +90,19 @@ describe('esFutura y resolverFecha', () => {
     expect(resolverFecha('otra', '2026-12-01', hoy).getDate()).toBe(1)
     expect(() => resolverFecha('otra', '2026-12-20', hoy)).toThrow('no puede ser futura')
     expect(() => resolverFecha('otra', '', hoy)).toThrow('Elegí la fecha')
+  })
+})
+
+describe('para editar', () => {
+  it('montoATexto pasa un monto guardado al formato del campo', () => {
+    expect(montoATexto(1500.5)).toBe('1.500,5')
+    expect(montoATexto(450000)).toBe('450.000')
+  })
+
+  it('opcionDeFecha elige Hoy, Ayer u Otra', () => {
+    const hoy = new Date(2026, 11, 11, 10)
+    expect(opcionDeFecha(new Date(2026, 11, 11, 22), hoy).cuando).toBe('hoy')
+    expect(opcionDeFecha(new Date(2026, 11, 10, 8), hoy).cuando).toBe('ayer')
+    expect(opcionDeFecha(new Date(2026, 11, 2, 12), hoy)).toEqual({ cuando: 'otra', fechaOtra: '2026-12-02' })
   })
 })

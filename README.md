@@ -40,7 +40,7 @@ src/
     Layout.jsx           Estructura común: contenido + barra inferior + panel de carga + aviso "Deshacer"
     BottomNav.jsx        Barra inferior con el botón "+"
     BottomSheet.jsx      Panel que sube desde abajo
-    FormularioMovimiento.jsx  Carga rápida de gastos e ingresos
+    FormularioMovimiento.jsx  Carga rápida de gastos e ingresos (y edición, con `original`)
     CrearOpcion.jsx      Crear una categoría o subcategoría sin salir del formulario
     CrearMedioPago.jsx   Crear un medio de pago sin salir del formulario
     Opciones.jsx         Chips, control segmentado y bloques del formulario
@@ -51,6 +51,7 @@ src/
     ElegirFecha.jsx      Hoy | Ayer | Otra (sin fechas futuras)
     MarcarPagado.jsx     Confirmar el pago o cobro de algo agendado
     FilaPendiente.jsx    Una fila de la Agenda
+    Filtros.jsx          Panel de filtros de Movimientos (tipo, categoría, medio)
     RutaProtegida.jsx    Manda al login si no hay sesión
     SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG

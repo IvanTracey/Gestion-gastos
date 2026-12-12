@@ -220,7 +220,12 @@ export default function Inicio() {
       {/* "Gastado" va con su detalle: es el total de esta lista, no parte de la cuenta del saldo. */}
       <div className="seccion-titulo">
         <h2 className="subtitulo">En qué gastaste en {nombreMes(mes).split(' ')[0].toLowerCase()}</h2>
-        {movimientos !== null && gastado > 0 && <span className="seccion-total">{plata(gastado)}</span>}
+        {/* Tocar el total abre Movimientos con los gastos del mes */}
+        {movimientos !== null && gastado > 0 && (
+          <Link to="/movimientos?tipo=gasto" className="seccion-total enlace-total">
+            {plata(gastado)} ›
+          </Link>
+        )}
       </div>
       {movimientos === null ? (
         <p className="texto-suave">Cargando…</p>
@@ -232,23 +237,30 @@ export default function Inicio() {
       ) : (
         <ul className="lista categorias-mes">
           {porCategoria.map((c) => (
-            <li key={c.id} className="categoria-mes">
-              <div className="categoria-mes-fila">
-                <span className="fila-mov-punto" style={{ background: c.color ?? 'var(--borde)' }} aria-hidden="true" />
-                <span className="categoria-mes-nombre">{c.nombre}</span>
-                <span className="categoria-mes-monto">{plata(c.monto)}</span>
-                <span className="categoria-mes-porcentaje">{c.porcentaje}%</span>
-              </div>
-              {/* La barra muestra qué parte del total del mes se fue en esta categoría */}
-              <div className="barra" aria-hidden="true">
-                <div
-                  className="barra-relleno"
-                  style={{
-                    width: `${c.porcentaje}%`,
-                    background: c.color ?? 'var(--acento)',
-                  }}
-                />
-              </div>
+            <li key={c.id}>
+              {/* Cada categoría lleva a sus gastos del mes en Movimientos */}
+              <Link to={`/movimientos?tipo=gasto&categoria=${c.id}`} className="categoria-mes">
+                <div className="categoria-mes-fila">
+                  <span
+                    className="fila-mov-punto"
+                    style={{ background: c.color ?? 'var(--borde)' }}
+                    aria-hidden="true"
+                  />
+                  <span className="categoria-mes-nombre">{c.nombre}</span>
+                  <span className="categoria-mes-monto">{plata(c.monto)}</span>
+                  <span className="categoria-mes-porcentaje">{c.porcentaje}%</span>
+                </div>
+                {/* La barra muestra qué parte del total del mes se fue en esta categoría */}
+                <div className="barra" aria-hidden="true">
+                  <div
+                    className="barra-relleno"
+                    style={{
+                      width: `${c.porcentaje}%`,
+                      background: c.color ?? 'var(--acento)',
+                    }}
+                  />
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

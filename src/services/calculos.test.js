@@ -6,6 +6,7 @@ import {
   calcularImpactoSaldo,
   calcularLibre,
   calcularSaldo,
+  filtrarMovimientos,
   sumarImpactos,
   totalACobrar,
   totalAPagar,
@@ -190,5 +191,30 @@ describe('totalComprasCredito', () => {
     ]
     expect(totalComprasCredito(movimientos, medios, 'ARS')).toBe(300)
     expect(totalComprasCredito(movimientos, medios, 'USD')).toBe(50)
+  })
+})
+
+describe('filtrarMovimientos', () => {
+  const movimientos = [
+    mov({ id: 'a', tipo: 'gasto', categoriaId: 'super', medioPagoId: 'efectivo' }),
+    mov({ id: 'b', tipo: 'gasto', categoriaId: 'casa', medioPagoId: 'visa' }),
+    mov({ id: 'c', tipo: 'gasto', categoriaId: 'casa', estado: 'pendiente', medioPagoId: null }),
+    mov({ id: 'd', tipo: 'ingreso', categoriaId: 'sueldo', medioPagoId: 'debito' }),
+  ]
+  const ids = (filtros) => filtrarMovimientos(movimientos, filtros).map((m) => m.id)
+
+  it('sin filtros devuelve todo', () => {
+    expect(ids({})).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('por tipo, incluido "agendado" (lo pendiente)', () => {
+    expect(ids({ tipo: 'gasto' })).toEqual(['a', 'b', 'c'])
+    expect(ids({ tipo: 'ingreso' })).toEqual(['d'])
+    expect(ids({ tipo: 'agendado' })).toEqual(['c'])
+  })
+
+  it('los filtros se combinan', () => {
+    expect(ids({ categoriaId: 'casa' })).toEqual(['b', 'c'])
+    expect(ids({ categoriaId: 'casa', medioPagoId: 'visa' })).toEqual(['b'])
   })
 })

@@ -589,3 +589,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--texto-suave);
 }
 .sin-corte { white-space: nowrap; }
+
+/* ---------- Filtros y enlaces ---------- */
+.barra-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.filtro-activo span { margin-left: 4px; font-size: 0.8rem; }
+.enlace-total { color: inherit; text-decoration: none; }
+a.categoria-mes { display: block; color: inherit; text-decoration: none; }

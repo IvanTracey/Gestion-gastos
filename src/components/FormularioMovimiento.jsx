@@ -3,6 +3,7 @@ import { useDatos } from '../context/useDatos.js'
 import {
   crearCategoria,
   crearMedioPago,
+  actualizarMovimiento,
   crearMovimiento,
   crearSubcategoria,
   MONEDAS,
@@ -14,6 +15,8 @@ import {
   fechaAInput,
   fechaDesdeInput,
   formatearEntradaMonto,
+  montoATexto,
+  opcionDeFecha,
   parsearMonto,
   resolverFecha,
 } from '../services/formato.js'
@@ -45,34 +48,52 @@ function preferidos(perfil, categorias, medios, tipo) {
   }
 }
 
-// Formulario de carga rápida de gastos e ingresos.
+// Valores iniciales para editar un movimiento existente.
+function valoresDe(mov) {
+  return {
+    tipo: mov.tipo,
+    moneda: mov.moneda,
+    montoTexto: montoATexto(mov.monto),
+    categoriaId: mov.categoriaId,
+    subcategoriaId: mov.subcategoriaId ?? null,
+    concepto: mov.concepto ?? '',
+    medioPagoId: mov.medioPagoId,
+    agendar: mov.estado === 'pendiente',
+    fechaVto: mov.fechaVto ? fechaAInput(mov.fechaVto) : '',
+    ...opcionDeFecha(mov.fecha),
+  }
+}
+
+// Formulario de carga rápida de gastos e ingresos. Sirve también para editar:
+// con `original` (un movimiento existente) arranca precargado con sus datos.
 // Se monta cada vez que se abre el panel, así arranca limpio con los últimos
-// valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo }.
-export default function FormularioMovimiento({ onGuardado }) {
+// valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo, editado }.
+export default function FormularioMovimiento({ onGuardado, original = null }) {
   const { uid, categorias, mediosPago, perfil } = useDatos()
 
   // Valores iniciales: se calculan una sola vez, al abrir el panel.
   const [inicial] = useState(() => {
+    if (original) return valoresDe(original)
     const tipo = perfil.ultimaCarga?.tipo === 'ingreso' ? 'ingreso' : 'gasto'
     const moneda = MONEDAS.includes(perfil.ultimaCarga?.moneda) ? perfil.ultimaCarga.moneda : 'ARS'
     return { tipo, moneda, ...preferidos(perfil, categorias, mediosPago, tipo) }
   })
 
   const [tipo, setTipo] = useState(inicial.tipo)
-  const [montoTexto, setMontoTexto] = useState('')
+  const [montoTexto, setMontoTexto] = useState(inicial.montoTexto ?? '')
   const [moneda, setMoneda] = useState(inicial.moneda)
   const [categoriaId, setCategoriaId] = useState(inicial.categoriaId)
-  const [subcategoriaId, setSubcategoriaId] = useState(null)
-  const [concepto, setConcepto] = useState('')
+  const [subcategoriaId, setSubcategoriaId] = useState(inicial.subcategoriaId ?? null)
+  const [concepto, setConcepto] = useState(inicial.concepto ?? '')
   const [medioPagoId, setMedioPagoId] = useState(inicial.medioPagoId)
   // "Lo pago/cobro más adelante": se agenda como pendiente, sin medio de pago
   // (se elige al marcarlo como pagado, en la Agenda).
-  const [agendar, setAgendar] = useState(false)
-  const [fechaVto, setFechaVto] = useState('')
-  const [cuando, setCuando] = useState('hoy') // 'hoy' | 'ayer' | 'otra'
+  const [agendar, setAgendar] = useState(inicial.agendar ?? false)
+  const [fechaVto, setFechaVto] = useState(inicial.fechaVto ?? '')
+  const [cuando, setCuando] = useState(inicial.cuando ?? 'hoy') // 'hoy' | 'ayer' | 'otra'
   // "Hoy" en formato de calendario, calculado una vez al abrir el panel.
   const [hoyTexto] = useState(() => fechaAInput(new Date()))
-  const [fechaOtra, setFechaOtra] = useState(hoyTexto)
+  const [fechaOtra, setFechaOtra] = useState(inicial.fechaOtra ?? hoyTexto)
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -170,6 +191,18 @@ export default function FormularioMovimiento({ onGuardado }) {
   }
 
   // ----- Guardar -----
+  // La fecha que se guarda:
+  // - Agendado: el día en que se cargó (al marcarlo como pagado pasa a ser la del pago).
+  // - Al editar, si no se tocó el día, se conserva la fecha original (con su hora),
+  //   así el movimiento no cambia de lugar dentro del día.
+  function calcularFecha() {
+    if (esPendiente) return original?.fecha ?? new Date()
+    const fecha = resolverFecha(cuando, fechaOtra) // valida (no futura, no vacía)
+    if (original && fechaAInput(fecha) === fechaAInput(original.fecha)) return original.fecha
+    return fecha
+  }
+
+
   function guardar(e) {
     e.preventDefault()
     setError('')
@@ -184,27 +217,27 @@ export default function FormularioMovimiento({ onGuardado }) {
       return setError(tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.')
 
     try {
-      // Un agendado lleva la fecha de hoy (día en que se cargó); al marcarlo como
-      // pagado se reemplaza por la fecha del pago.
-      const fecha = esPendiente ? new Date() : resolverFecha(cuando, fechaOtra)
       const estado = esPendiente ? 'pendiente' : 'pagado'
-      const { id, listo } = crearMovimiento(
-        uid,
-        {
-          tipo,
-          monto,
-          moneda,
-          fecha,
-          concepto: concepto.trim(),
-          categoriaId,
-          subcategoriaId,
-          medioPagoId: esPendiente ? null : medioPagoId,
-          estado,
-          fechaVto: esPendiente ? fechaDesdeInput(fechaVto) : null,
-        },
-        { medio: esPendiente ? null : medioElegido },
-      )
-      onGuardado({ id, tipo, estado, categoriaId, listo })
+      const datos = {
+        tipo,
+        monto,
+        moneda,
+        fecha: calcularFecha(),
+        concepto: concepto.trim(),
+        categoriaId,
+        subcategoriaId,
+        medioPagoId: esPendiente ? null : medioPagoId,
+        estado,
+        fechaVto: esPendiente ? fechaDesdeInput(fechaVto) : null,
+      }
+      const medio = esPendiente ? null : medioElegido
+      if (original) {
+        const listo = actualizarMovimiento(uid, original, datos, { medio })
+        onGuardado({ id: original.id, tipo, estado, categoriaId, listo, editado: true })
+      } else {
+        const { id, listo } = crearMovimiento(uid, datos, { medio })
+        onGuardado({ id, tipo, estado, categoriaId, listo })
+      }
     } catch (err) {
       setError(err.message)
     }
@@ -232,7 +265,7 @@ export default function FormularioMovimiento({ onGuardado }) {
           className="monto-input"
           inputMode="decimal"
           autoComplete="off"
-          autoFocus
+          autoFocus={!original}
           placeholder="0"
           aria-label="Monto"
           value={montoTexto}
@@ -381,13 +414,15 @@ export default function FormularioMovimiento({ onGuardado }) {
       )}
 
       <button type="submit" className="boton-primario">
-        {esPendiente
-          ? tipo === 'gasto'
-            ? 'Agendar pago'
-            : 'Agendar cobro'
-          : tipo === 'gasto'
-            ? 'Guardar gasto'
-            : 'Guardar ingreso'}
+        {original
+          ? 'Guardar cambios'
+          : esPendiente
+            ? tipo === 'gasto'
+              ? 'Agendar pago'
+              : 'Agendar cobro'
+            : tipo === 'gasto'
+              ? 'Guardar gasto'
+              : 'Guardar ingreso'}
       </button>
     </form>
   )

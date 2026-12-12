@@ -1,26 +1,23 @@
 import { useState } from 'react'
 import { useDatos } from '../context/useDatos.js'
 import { marcarPagado } from '../services/gastosService.js'
-import { fechaAInput, formatearEntradaMonto, parsearMonto, resolverFecha } from '../services/formato.js'
+import { fechaAInput, formatearEntradaMonto, montoATexto, parsearMonto, resolverFecha } from '../services/formato.js'
 import { mediosDisponibles } from '../services/opciones.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import ElegirFecha from './ElegirFecha.jsx'
 import { Bloque, Chip } from './Opciones.jsx'
 
-// 1500.5 → "1.500,5" para precargar el campo del monto.
-const montoAInput = (monto) => formatearEntradaMonto(String(monto).replace('.', ','))
-
 // Confirmar el pago (o el cobro) de algo agendado: acá se elige cómo se pagó,
 // porque recién ahora se sabe con certeza. Monto precargado con el estimado.
 // `onListo(listo)` recibe la promesa de la escritura (escritura optimista).
-export default function MarcarPagado({ mov, onListo }) {
+export default function MarcarPagado({ mov, onListo, onEditar }) {
   const { uid, categorias, mediosPago, perfil } = useDatos()
   const esIngreso = mov.tipo === 'ingreso'
   const medios = mediosDisponibles(mediosPago, mov.tipo)
   const ultimoMedio = perfil.ultimaCarga?.porTipo?.[mov.tipo]?.medioPagoId
 
   const [hoyTexto] = useState(() => fechaAInput(new Date()))
-  const [montoTexto, setMontoTexto] = useState(() => montoAInput(mov.monto))
+  const [montoTexto, setMontoTexto] = useState(() => montoATexto(mov.monto))
   const [medioPagoId, setMedioPagoId] = useState(() =>
     medios.some((m) => m.id === ultimoMedio) ? ultimoMedio : (medios[0]?.id ?? null),
   )
@@ -94,6 +91,12 @@ export default function MarcarPagado({ mov, onListo }) {
       <button type="submit" className="boton-primario">
         {esIngreso ? 'Confirmar cobro' : 'Confirmar pago'}
       </button>
+      {/* Si lo agendado tenía algún dato mal (monto estimado, fecha, categoría), se corrige acá. */}
+      {onEditar && (
+        <button type="button" className="boton-texto" onClick={onEditar}>
+          Editar lo agendado
+        </button>
+      )}
     </form>
   )
 }

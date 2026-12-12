@@ -112,3 +112,16 @@ export function totalComprasCredito(movimientos, mediosPago, moneda) {
     .filter((m) => m.tipo === 'gasto' && m.estado === 'pagado' && m.moneda === moneda && esCredito.has(m.medioPagoId))
     .reduce((suma, m) => suma + m.monto, 0)
 }
+
+// Filtros de la lista de movimientos. Cada filtro vacío (null) no filtra.
+// tipo: 'gasto' | 'ingreso' | 'agendado' (lo pendiente de pagar o cobrar).
+export const TIPOS_FILTRO = ['gasto', 'ingreso', 'agendado']
+
+export function filtrarMovimientos(movimientos, { tipo = null, categoriaId = null, medioPagoId = null } = {}) {
+  return movimientos.filter(
+    (m) =>
+      (!tipo || (tipo === 'agendado' ? m.estado === 'pendiente' : m.tipo === tipo)) &&
+      (!categoriaId || m.categoriaId === categoriaId) &&
+      (!medioPagoId || m.medioPagoId === medioPagoId),
+  )
+}

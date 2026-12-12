@@ -245,9 +245,23 @@ export async function borrarMovimiento(uid, id, categoriaId = null) {
 export const deshacerMovimiento = borrarMovimiento
 
 // Editar: recibe el movimiento original completo y los cambios, porque el
-// impactoSaldo se recalcula con el resultado final.
-export async function actualizarMovimiento(uid, original, cambios, { medio = null } = {}) {
-  await updateDoc(docRef(uid, 'movimientos', original.id), aActualizacion({ ...original, ...cambios }, medio))
+// impactoSaldo se recalcula con el resultado final. Todo se puede cambiar,
+// incluso el tipo (gasto ↔ ingreso).
+// En el mismo lote, si cambió la categoría, se pasa el "uso" de la vieja a la
+// nueva (el contador que ordena las más usadas en el formulario).
+// Escritura optimista: devuelve la promesa sin esperarla; los datos se validan
+// antes, así un error se ve al instante.
+export function actualizarMovimiento(uid, original, cambios, { medio = null } = {}) {
+  const datos = aActualizacion({ ...original, ...cambios }, medio)
+  const lote = writeBatch(db)
+  lote.update(docRef(uid, 'movimientos', original.id), datos)
+  const antes = original.categoriaId
+  const despues = datos.categoriaId
+  if (antes !== despues) {
+    if (antes) lote.update(docRef(uid, 'categorias', antes), { usos: increment(-1) })
+    if (despues) lote.update(docRef(uid, 'categorias', despues), { usos: increment(1) })
+  }
+  return lote.commit()
 }
 
 // Marcar un pendiente como pagado (o cobrado): se confirma el monto real, el

@@ -120,3 +120,16 @@ export function resolverFecha(cuando, fechaOtra, hoy = new Date()) {
   if (esFutura(fecha, hoy)) throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
   return fecha
 }
+
+// 1500.5 → "1.500,5": un monto guardado, en el formato del campo del monto.
+export function montoATexto(monto) {
+  return formatearEntradaMonto(String(monto).replace('.', ','))
+}
+
+// Para editar: qué opción de fecha (Hoy | Ayer | Otra) corresponde a una fecha guardada.
+export function opcionDeFecha(fecha, hoy = new Date()) {
+  const texto = fechaAInput(fecha)
+  if (texto === fechaAInput(hoy)) return { cuando: 'hoy', fechaOtra: texto }
+  if (texto === fechaAInput(ayer(hoy))) return { cuando: 'ayer', fechaOtra: texto }
+  return { cuando: 'otra', fechaOtra: texto }
+}

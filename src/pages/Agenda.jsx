@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import BottomSheet from '../components/BottomSheet.jsx'
 import FilaPendiente from '../components/FilaPendiente.jsx'
+import FormularioMovimiento from '../components/FormularioMovimiento.jsx'
 import MarcarPagado from '../components/MarcarPagado.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
@@ -25,6 +26,7 @@ export default function Agenda() {
   const { mostrarAviso } = useAvisos()
   const [pendientes, setPendientes] = useState(null) // null = cargando
   const [elegido, setElegido] = useState(null)
+  const [editando, setEditando] = useState(false) // en el panel: marcar como pagado o editar
 
   useEffect(() => {
     if (!uid) return
@@ -43,11 +45,20 @@ export default function Agenda() {
     () => (pendientes ?? []).filter((m) => m.tipo === 'ingreso').sort(porVencimiento),
     [pendientes],
   )
-  const cerrar = useCallback(() => setElegido(null), [])
+  const cerrar = useCallback(() => {
+    setElegido(null)
+    setEditando(false)
+  }, [])
+
+  function alEditar({ listo }) {
+    cerrar()
+    mostrarAviso({ mensaje: 'Cambios guardados' })
+    listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
+  }
 
   function alConfirmar(listo) {
     const esIngreso = elegido.tipo === 'ingreso'
-    setElegido(null)
+    cerrar()
     mostrarAviso({ mensaje: esIngreso ? 'Marcado como cobrado' : 'Marcado como pagado' })
     listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
   }
@@ -96,9 +107,14 @@ export default function Agenda() {
       <BottomSheet
         abierto={Boolean(elegido)}
         onCerrar={cerrar}
-        titulo={elegido?.tipo === 'ingreso' ? 'Marcar como cobrado' : 'Marcar como pagado'}
+        titulo={
+          editando ? 'Editar movimiento' : elegido?.tipo === 'ingreso' ? 'Marcar como cobrado' : 'Marcar como pagado'
+        }
       >
-        {elegido && <MarcarPagado mov={elegido} onListo={alConfirmar} />}
+        {elegido && editando && <FormularioMovimiento original={elegido} onGuardado={alEditar} />}
+        {elegido && !editando && (
+          <MarcarPagado mov={elegido} onListo={alConfirmar} onEditar={() => setEditando(true)} />
+        )}
       </BottomSheet>
     </section>
   )
