@@ -52,10 +52,13 @@ src/
     MarcarPagado.jsx     Confirmar el pago o cobro de algo agendado
     FilaPendiente.jsx    Una fila de la Agenda
     Filtros.jsx          Panel de filtros de Movimientos (tipo, categoría, medio)
+    EditarCategoria.jsx  Renombrar, color, subcategorías y quitar una categoría
+    ElegirSugeridas.jsx  Marcar/desmarcar las categorías sugeridas
+    QuitarOpcion.jsx     "Quitar": cuenta usos y borra (sin usos) o archiva (con usos)
     RutaProtegida.jsx    Manda al login si no hay sesión
     SoloInvitados.jsx    Login y registro: si ya hay sesión, manda a la app
     Icons.jsx            Íconos SVG
-  pages/                 Una pantalla por archivo (Inicio, Movimientos, Agenda, Ajustes, MediosPago, Ingresar, Registro...)
+  pages/                 Una pantalla por archivo (Inicio, Movimientos, Agenda, Ajustes, Categorias, MediosPago, ElegirCategorias, Ingresar, Registro...)
   context/               Datos compartidos con toda la app:
                            AuthProvider + useAuth   → la sesión
                            DatosProvider + useDatos → categorías, medios de pago y perfil, en vivo

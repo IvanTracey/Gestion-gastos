@@ -595,3 +595,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .filtro-activo span { margin-left: 4px; font-size: 0.8rem; }
 .enlace-total { color: inherit; text-decoration: none; }
 a.categoria-mes { display: block; color: inherit; text-decoration: none; }
+
+/* ---------- Categorías y archivados ---------- */
+.pantalla-bienvenida { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
+.pantalla-bienvenida h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 8px; }
+.muestra-color {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  outline: 1px solid var(--borde);
+}
+.muestra-color.activo { border-color: var(--fondo); outline: 2px solid var(--texto); }
+.seccion-plegable { align-self: flex-start; padding: 8px 0; color: var(--texto-suave); }
+.fila-archivada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--borde);
+}
+.fila-archivada .fila-mov-titulo { color: var(--texto-suave); }
+button:disabled { opacity: 0.6; }

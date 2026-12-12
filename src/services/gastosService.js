@@ -18,9 +18,11 @@
 import {
   arrayUnion,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getAggregateFromServer,
+  getCountFromServer,
   getDoc,
   increment,
   onSnapshot,
@@ -37,7 +39,7 @@ import {
 import { db } from '../firebase/config.js'
 import { calcularImpactoSaldo } from './calculos.js'
 import { esFutura } from './formato.js'
-import { NOMBRE_MAX, normalizarDia } from './opciones.js'
+import { buscarPorNombre, NOMBRE_MAX, normalizarDia } from './opciones.js'
 import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
 
 export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
@@ -71,22 +73,55 @@ function validarNombre(nombre) {
 }
 
 // ---------------------------------------------------------------------------
-// Primera vez: categorías sugeridas y "Efectivo"
+// Primera vez: lo mínimo para usar la app; las categorías las elige el usuario
 // ---------------------------------------------------------------------------
 
 // Se llama cada vez que se abre la app, pero solo escribe la primera vez
 // (queda marcado con `inicializado` en el documento del usuario).
-// Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna:
-// nunca queda la mitad de las categorías creadas.
+// Crea las categorías protegidas ("Otros" y "Otros ingresos") y "Efectivo", y
+// deja `eligioCategorias: false`: la app muestra entonces "¿En qué gastás?"
+// para que el usuario elija sus categorías (ver elegirCategoriasIniciales).
+// Las cuentas creadas antes de este paso no tienen ese campo: ya tienen sus
+// categorías y no ven la pantalla.
+// Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna.
 export async function inicializarCuenta(uid) {
   const snap = await getDoc(docUsuario(uid))
   if (snap.exists() && snap.data().inicializado) return
 
   const lote = writeBatch(db)
-  for (const { id, datos } of CATEGORIAS_SUGERIDAS) lote.set(docRef(uid, 'categorias', id), datos)
+  for (const { id, datos } of CATEGORIAS_SUGERIDAS.filter((c) => c.datos.protegida)) {
+    lote.set(docRef(uid, 'categorias', id), datos)
+  }
   for (const { id, datos } of MEDIOS_SUGERIDOS) lote.set(docRef(uid, 'mediosPago', id), datos)
-  lote.set(docUsuario(uid), { inicializado: true }, { merge: true })
+  lote.set(docUsuario(uid), { inicializado: true, eligioCategorias: false }, { merge: true })
   await lote.commit()
+}
+
+// "¿En qué gastás?": crea las sugeridas elegidas (con su id fijo, así no se
+// duplican si se repite) y marca que ya eligió.
+export function elegirCategoriasIniciales(uid, idsElegidos) {
+  const lote = writeBatch(db)
+  for (const { id, datos } of CATEGORIAS_SUGERIDAS) {
+    if (idsElegidos.has(id)) lote.set(docRef(uid, 'categorias', id), datos)
+  }
+  lote.set(docUsuario(uid), { eligioCategorias: true }, { merge: true })
+  return lote.commit()
+}
+
+// "Revisar sugeridas": aplica un plan de opciones.js (planSugeridas).
+// Lo que se quita se borra si nunca se usó o se archiva si se usó.
+// Necesita conexión (para contar los usos en el servidor).
+export async function aplicarSugeridas(uid, plan) {
+  const lote = writeBatch(db)
+  for (const { id, datos } of plan.crear) lote.set(docRef(uid, 'categorias', id), datos)
+  for (const c of plan.reactivar) lote.update(docRef(uid, 'categorias', c.id), { archivada: false })
+  const usos = await Promise.all(plan.quitar.map((c) => contarUsos(uid, 'categoriaId', c.id)))
+  plan.quitar.forEach((c, i) => {
+    if (usos[i] > 0) lote.update(docRef(uid, 'categorias', c.id), { archivada: true })
+    else lote.delete(docRef(uid, 'categorias', c.id))
+  })
+  await lote.commit()
+  return { archivadas: usos.filter((n) => n > 0).length, borradas: usos.filter((n) => n === 0).length }
 }
 
 // ---------------------------------------------------------------------------
@@ -300,12 +335,28 @@ export function crearCategoria(uid, { nombre, tipo, color, icono = null, orden =
   return { id, listo }
 }
 
-export async function actualizarCategoria(uid, id, cambios) {
-  await updateDoc(docRef(uid, 'categorias', id), cambios)
+// Cuántos movimientos usan una categoría, subcategoría o medio de pago.
+// Lo cuenta el servidor sin descargar los movimientos (1 lectura cada 1000).
+// `campo`: 'categoriaId' | 'subcategoriaId' | 'medioPagoId'. Necesita conexión.
+export async function contarUsos(uid, campo, id) {
+  const snap = await getCountFromServer(query(col(uid, 'movimientos'), where(campo, '==', id)))
+  return snap.data().count
 }
 
-export async function archivarCategoria(uid, id) {
-  await updateDoc(docRef(uid, 'categorias', id), { archivada: true })
+// Renombrar y cambiar el color. No se permiten dos activas del mismo tipo con el mismo nombre.
+export function editarCategoria(uid, categoria, { nombre, color }, todas = []) {
+  const limpio = validarNombre(nombre)
+  const otra = buscarPorNombre(todas, limpio, (c) => c.id !== categoria.id && c.tipo === categoria.tipo && !c.archivada)
+  if (otra) throw new Error(`Ya tenés una categoría llamada "${otra.nombre}"`)
+  return updateDoc(docRef(uid, 'categorias', categoria.id), { nombre: limpio, color })
+}
+
+// Quitar: si nunca se usó (usos === 0) se borra; si se usó, se archiva.
+// "Otros" (protegida) no se puede quitar: es la red de seguridad.
+export function quitarCategoria(uid, categoria, usos) {
+  if (categoria.protegida) throw new Error(`"${categoria.nombre}" no se puede quitar, solo renombrar`)
+  const ref = docRef(uid, 'categorias', categoria.id)
+  return usos > 0 ? updateDoc(ref, { archivada: true }) : deleteDoc(ref)
 }
 
 export function reactivarCategoria(uid, id) {
@@ -324,9 +375,32 @@ export function crearSubcategoria(uid, categoriaId, nombre) {
 }
 
 // Para cambiar un elemento de la lista hay que reescribirla entera.
+function cambiarSubcategorias(uid, categoria, cambiar) {
+  return updateDoc(docRef(uid, 'categorias', categoria.id), { subcategorias: cambiar(categoria.subcategorias ?? []) })
+}
+
 export function reactivarSubcategoria(uid, categoria, subcategoriaId) {
-  const subcategorias = categoria.subcategorias.map((s) => (s.id === subcategoriaId ? { ...s, archivada: false } : s))
-  return updateDoc(docRef(uid, 'categorias', categoria.id), { subcategorias })
+  return cambiarSubcategorias(uid, categoria, (lista) =>
+    lista.map((s) => (s.id === subcategoriaId ? { ...s, archivada: false } : s)),
+  )
+}
+
+export function renombrarSubcategoria(uid, categoria, subcategoriaId, nombre) {
+  const limpio = validarNombre(nombre)
+  const otra = buscarPorNombre(categoria.subcategorias ?? [], limpio, (s) => s.id !== subcategoriaId && !s.archivada)
+  if (otra) throw new Error(`Ya tenés una subcategoría llamada "${otra.nombre}"`)
+  return cambiarSubcategorias(uid, categoria, (lista) =>
+    lista.map((s) => (s.id === subcategoriaId ? { ...s, nombre: limpio } : s)),
+  )
+}
+
+// Igual que las categorías: si nunca se usó se saca de la lista; si se usó, se archiva.
+export function quitarSubcategoria(uid, categoria, subcategoriaId, usos) {
+  return cambiarSubcategorias(uid, categoria, (lista) =>
+    usos > 0
+      ? lista.map((s) => (s.id === subcategoriaId ? { ...s, archivada: true } : s))
+      : lista.filter((s) => s.id !== subcategoriaId),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -367,8 +441,10 @@ export function actualizarMedioPago(uid, medio, { nombre, diaCierre, diaVencimie
   return updateDoc(docRef(uid, 'mediosPago', medio.id), cambios)
 }
 
-export async function archivarMedioPago(uid, id) {
-  await updateDoc(docRef(uid, 'mediosPago', id), { archivado: true })
+// Quitar: si nunca se usó se borra; si se usó, se archiva.
+export function quitarMedioPago(uid, medio, usos) {
+  const ref = docRef(uid, 'mediosPago', medio.id)
+  return usos > 0 ? updateDoc(ref, { archivado: true }) : deleteDoc(ref)
 }
 
 export function reactivarMedioPago(uid, id) {

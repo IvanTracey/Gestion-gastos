@@ -79,3 +79,55 @@ export function normalizarDia(valor, nombre = 'El día') {
 export function faltanFechas(medio) {
   return medio.tipo === 'credito' && (medio.diaCierre == null || medio.diaVencimiento == null)
 }
+
+// ---------------------------------------------------------------------------
+// Categorías sugeridas: elegir cuáles tener ("¿En qué gastás?" y "Revisar sugeridas")
+// ---------------------------------------------------------------------------
+
+// La categoría del usuario que corresponde a una sugerida: la que tiene el
+// mismo id (se creó desde la sugerida) o, si no, una del mismo tipo con el
+// mismo nombre (la creó a mano).
+function correspondiente(sugerida, actuales) {
+  return (
+    actuales.find((c) => c.id === sugerida.id) ??
+    buscarPorNombre(actuales, sugerida.datos.nombre, (c) => c.tipo === sugerida.datos.tipo)
+  )
+}
+
+// Sugeridas que se pueden elegir (las protegidas, como "Otros", están siempre).
+export const elegibles = (sugeridas) => sugeridas.filter((s) => !s.datos.protegida)
+
+// Qué sugeridas aparecen marcadas al abrir la selección: las que el usuario ya tiene activas.
+// Sin categorías (cuenta nueva), van todas marcadas.
+export function marcadasIniciales(sugeridas, actuales) {
+  const lista = elegibles(sugeridas)
+  if (actuales.every((c) => c.protegida)) return new Set(lista.map((s) => s.id))
+  return new Set(lista.filter((s) => correspondiente(s, actuales)?.archivada === false).map((s) => s.id))
+}
+
+// Qué hay que hacer para que las categorías del usuario coincidan con lo marcado.
+// Solo toca las sugeridas: las categorías creadas a mano no se mueven.
+// → { crear: [sugeridas], reactivar: [categorías], quitar: [categorías] }
+export function planSugeridas(sugeridas, actuales, marcadas) {
+  const plan = { crear: [], reactivar: [], quitar: [] }
+  for (const s of elegibles(sugeridas)) {
+    const existente = correspondiente(s, actuales)
+    if (marcadas.has(s.id)) {
+      if (!existente) plan.crear.push(s)
+      else if (existente.archivada) plan.reactivar.push(existente)
+    } else if (existente && !existente.archivada && !existente.protegida) {
+      plan.quitar.push(existente)
+    }
+  }
+  return plan
+}
+
+// Qué pasa al quitar algo, según cuántos movimientos lo usan.
+// `que`: { nombre: 'la categoría', femenino: true } o { nombre: 'el medio de pago', femenino: false }
+export function textoAlQuitar(usos, que = { nombre: 'la categoría', femenino: true }) {
+  const lo = que.femenino ? 'la' : 'lo'
+  if (usos === 0) return `Nunca ${lo} usaste: ${que.nombre} se borra.`
+  const movs = usos === 1 ? '1 movimiento' : `${usos} movimientos`
+  const seccion = que.femenino ? 'Archivadas' : 'Archivados'
+  return `Tiene ${movs}: ${lo} ocultamos de la carga, pero tus movimientos ${lo} conservan. Podés reactivar${lo} desde "${seccion}".`
+}

@@ -4,6 +4,9 @@ import {
   colorSiguiente,
   COLORES,
   faltanFechas,
+  marcadasIniciales,
+  planSugeridas,
+  textoAlQuitar,
   normalizarDia,
   mediosDisponibles,
   normalizar,
@@ -103,5 +106,49 @@ describe('faltanFechas', () => {
     expect(faltanFechas({ tipo: 'credito', diaCierre: 5, diaVencimiento: null })).toBe(true)
     expect(faltanFechas({ tipo: 'credito', diaCierre: 5, diaVencimiento: 15 })).toBe(false)
     expect(faltanFechas({ tipo: 'efectivo', diaCierre: null, diaVencimiento: null })).toBe(false)
+  })
+})
+
+describe('categorías sugeridas', () => {
+  const sug = (id, nombre, tipo = 'gasto', protegida = false) => ({ id, datos: { nombre, tipo, protegida } })
+  const sugeridas = [sug('g-super', 'Supermercado'), sug('g-casa', 'Casa'), sug('g-viajes', 'Viajes'), sug('g-otros', 'Otros', 'gasto', true)]
+  const cat = (id, nombre, extra = {}) => ({ id, nombre, tipo: 'gasto', archivada: false, protegida: false, ...extra })
+
+  it('en una cuenta nueva (solo "Otros") van todas marcadas', () => {
+    const marcadas = marcadasIniciales(sugeridas, [cat('g-otros', 'Otros', { protegida: true })])
+    expect([...marcadas]).toEqual(['g-super', 'g-casa', 'g-viajes'])
+  })
+
+  it('en una cuenta con categorías, se marcan las que ya tiene activas', () => {
+    const actuales = [cat('g-super', 'Supermercado'), cat('g-casa', 'Casa', { archivada: true }), cat('mia', 'viajes')]
+    expect([...marcadasIniciales(sugeridas, actuales)]).toEqual(['g-super', 'g-viajes'])
+  })
+
+  it('el plan crea, reactiva y quita solo lo necesario', () => {
+    const actuales = [
+      cat('g-super', 'Supermercado'),
+      cat('g-casa', 'Casa', { archivada: true }),
+      cat('g-otros', 'Otros', { protegida: true }),
+      cat('mia', 'Fútbol'),
+    ]
+    const plan = planSugeridas(sugeridas, actuales, new Set(['g-casa', 'g-viajes']))
+    expect(plan.crear.map((s) => s.id)).toEqual(['g-viajes'])
+    expect(plan.reactivar.map((c) => c.id)).toEqual(['g-casa'])
+    expect(plan.quitar.map((c) => c.id)).toEqual(['g-super']) // "Fútbol" (creada a mano) y "Otros" no se tocan
+  })
+
+  it('si el usuario creó a mano una con el mismo nombre, no se duplica', () => {
+    const plan = planSugeridas(sugeridas, [cat('mia', 'VIAJES')], new Set(['g-viajes']))
+    expect(plan.crear).toEqual([])
+  })
+})
+
+describe('textoAlQuitar', () => {
+  it('explica si se borra o se archiva', () => {
+    expect(textoAlQuitar(0)).toBe('Nunca la usaste: la categoría se borra.')
+    expect(textoAlQuitar(12)).toContain('Tiene 12 movimientos')
+    expect(textoAlQuitar(12)).toContain('"Archivadas"')
+    expect(textoAlQuitar(1)).toContain('Tiene 1 movimiento:')
+    expect(textoAlQuitar(0, { nombre: 'el medio de pago', femenino: false })).toBe('Nunca lo usaste: el medio de pago se borra.')
   })
 })

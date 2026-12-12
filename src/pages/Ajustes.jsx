@@ -6,8 +6,16 @@ import { cerrarSesion, mensajeDeError } from '../services/authService.js'
 // Ajustes: categorías, medios de pago, ajuste de saldo y cuenta del usuario.
 // Las opciones con `ruta` ya tienen pantalla; las demás llegan más adelante.
 const opciones = [
-  { titulo: 'Categorías de gastos', detalle: 'Agregá, renombrá o archivá categorías y subcategorías' },
-  { titulo: 'Categorías de ingresos', detalle: 'Sueldo, ventas, reintegros...' },
+  {
+    titulo: 'Categorías de gastos',
+    detalle: 'Elegí, renombrá o quitá categorías y subcategorías',
+    ruta: '/ajustes/categorias?tipo=gasto',
+  },
+  {
+    titulo: 'Categorías de ingresos',
+    detalle: 'Sueldo, ventas, reintegros...',
+    ruta: '/ajustes/categorias?tipo=ingreso',
+  },
   { titulo: 'Medios de pago', detalle: 'Efectivo, dinero en cuenta o crédito', ruta: '/ajustes/medios' },
   { titulo: 'Ajuste de saldo', detalle: 'Corregí tu saldo con el dinero que tenés realmente' },
   { titulo: 'Exportar a Excel', detalle: 'Descargá tus movimientos como respaldo' },

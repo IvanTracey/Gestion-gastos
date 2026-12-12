@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useDatos } from '../context/useDatos.js'
-import { actualizarMedioPago } from '../services/gastosService.js'
+import { actualizarMedioPago, contarUsos, quitarMedioPago } from '../services/gastosService.js'
 import { NOMBRE_MAX, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import QuitarOpcion from './QuitarOpcion.jsx'
 
 // Editar un medio de pago: el nombre y, en las tarjetas, el día de cierre y
 // el de vencimiento. El tipo no se puede cambiar (lo explicamos en pantalla).
-export default function EditarMedioPago({ medio, onGuardado }) {
+// `onQuitado(mensaje, listo)` se llama al quitarlo (borrado o archivado).
+export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
   const { uid } = useDatos()
   const [nombre, setNombre] = useState(medio.nombre)
   const [diaCierre, setDiaCierre] = useState(medio.diaCierre ?? '')
@@ -80,6 +82,15 @@ export default function EditarMedioPago({ medio, onGuardado }) {
       <button type="submit" className="boton-primario">
         Guardar
       </button>
+
+      <QuitarOpcion
+        texto="Quitar medio de pago"
+        que={{ nombre: 'el medio de pago', femenino: false }}
+        contar={() => contarUsos(uid, 'medioPagoId', medio.id)}
+        onQuitar={(usos) =>
+          onQuitado(usos > 0 ? 'Medio de pago archivado' : 'Medio de pago borrado', quitarMedioPago(uid, medio, usos))
+        }
+      />
     </form>
   )
 }

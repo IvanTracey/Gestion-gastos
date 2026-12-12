@@ -100,8 +100,9 @@ service cloud.firestore {
         allow create, update: if esDueno(uid) && movimientoValido(uid, request.resource.data);
       }
 
-      // Las categorías y los medios se archivan, nunca se borran: los
-      // movimientos viejos los siguen usando.
+      // Categorías y medios: la app los borra solo si ningún movimiento los usa
+      // (si se usaron, los archiva). Las reglas no pueden buscar en los
+      // movimientos, así que ese control lo hace la app (ver contarUsos).
       match /categorias/{id} {
         allow read: if esDueno(uid);
         allow create: if esDueno(uid) && categoriaValida(request.resource.data);
@@ -109,6 +110,8 @@ service cloud.firestore {
         allow update: if esDueno(uid) && categoriaValida(request.resource.data)
           && request.resource.data.tipo == resource.data.tipo
           && request.resource.data.protegida == resource.data.protegida;
+        // "Otros" (protegida) no se puede borrar: es la red de seguridad.
+        allow delete: if esDueno(uid) && !resource.data.protegida;
       }
 
       match /mediosPago/{id} {
@@ -118,6 +121,7 @@ service cloud.firestore {
         // viejos se calculó con ese tipo.
         allow update: if esDueno(uid) && medioValido(request.resource.data)
           && request.resource.data.tipo == resource.data.tipo;
+        allow delete: if esDueno(uid);
       }
 
       // Paso 2 del MVP (conciliación de tarjetas). Se valida cuando se construya.

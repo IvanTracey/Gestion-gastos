@@ -230,10 +230,13 @@ describe('Categorías y medios de pago', () => {
     await expect(updateDoc(ref, { nombre: 'Varios' })).resolves.toBeUndefined()
   })
 
-  it('las categorías y los medios no se borran (se archivan)', async () => {
-    const ref = await addDoc(categorias(), categoria())
-    await esperarDenegado(deleteDoc(ref))
-    await esperarDenegado(deleteDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo')))
+  it('una categoría común y un medio de pago se pueden borrar; "Otros" no', async () => {
+    const comun = await addDoc(categorias(), categoria())
+    await expect(deleteDoc(comun)).resolves.toBeUndefined()
+    const otros = await addDoc(categorias(), categoria({ nombre: 'Otros', protegida: true }))
+    await esperarDenegado(deleteDoc(otros))
+    const medioNuevo = await addDoc(medios(), medio('Billetera vieja', 'efectivo'))
+    await expect(deleteDoc(medioNuevo)).resolves.toBeUndefined()
   })
 
   it('una tarjeta puede crearse sin fechas, pero si las tiene deben ser válidas', async () => {
