@@ -17,7 +17,7 @@ const TEXTO_GUARDADO = {
 // Estructura común a todas las pantallas.
 // <Outlet /> es el "hueco" donde React Router dibuja la pantalla activa.
 export default function Layout() {
-  const { uid, cargando, error, reintentar } = useDatos()
+  const { uid, cargando, error, reintentar, perfil } = useDatos()
   const [cargaAbierta, setCargaAbierta] = useState(false)
   const { mostrarAviso } = useAvisos()
 
