@@ -73,7 +73,7 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
             </label>
           </div>
           <p className="campo-ayuda">
-            Cargá los días que figuran en el resumen, así los gastos que cargues entran en el período real de la
+            Ingresá los días que figuran en el resumen, así los gastos que cargues entran en el período real de la
             tarjeta. Si un mes cambian, las podés modificar de nuevo.
           </p>
         </>
