@@ -18,6 +18,8 @@ export default function Registro() {
 
   async function alEnviar(e) {
     e.preventDefault()
+    // Cierra el teclado del celular: la siguiente pantalla (bienvenida) no lo necesita.
+    document.activeElement?.blur()
     setError('')
 
     // Validamos antes de llamar a Firebase: respuesta inmediata y mensajes claros.
@@ -89,7 +91,10 @@ export default function Registro() {
       </button>
 
       <p className="texto-suave centrado">
-        ¿Ya tenés cuenta? <Link to="/ingresar" className="enlace">Iniciá sesión</Link>
+        ¿Ya tenés cuenta?{' '}
+        <Link to="/ingresar" className="enlace">
+          Iniciá sesión
+        </Link>
       </p>
     </form>
   )

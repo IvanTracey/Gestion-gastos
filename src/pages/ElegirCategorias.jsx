@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ElegirSugeridas from '../components/ElegirSugeridas.jsx'
 import { useDatos } from '../context/useDatos.js'
 import { elegirCategoriasIniciales } from '../services/gastosService.js'
@@ -10,6 +10,10 @@ import { CATEGORIAS_SUGERIDAS } from '../services/sugeridos.js'
 // el usuario desmarca las que no van.
 export default function ElegirCategorias() {
   const { uid } = useDatos()
+  // Si quedó un campo con foco (el teclado del registro), lo soltamos.
+  useEffect(() => {
+    document.activeElement?.blur()
+  }, [])
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,13 +35,14 @@ export default function ElegirCategorias() {
       <header>
         <h1>¿En qué gastás?</h1>
         <p className="texto-suave">
-          Desmarcá las categorías que no vas a usar. Las podés cambiar cuando quieras en Ajustes → Categorías.
+          Estas son las categorías sugeridas: desmarcá las que no vas a usar. Podés modificarlas o agregar nuevas cuando
+          quieras en Ajustes → Categorías.
         </p>
       </header>
       <ElegirSugeridas
         iniciales={elegibles(CATEGORIAS_SUGERIDAS).map((s) => s.id)}
         onConfirmar={confirmar}
-        textoBoton="Empezar"
+        textoBoton="Continuar"
         ocupado={ocupado}
         error={error}
       />

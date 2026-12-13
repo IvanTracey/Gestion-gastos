@@ -73,8 +73,8 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
             </label>
           </div>
           <p className="campo-ayuda">
-            Son los días habituales de tu resumen. Se usan para agrupar las compras por período; si un mes cambian,
-            después se van a poder corregir para ese período.
+            Cargá los días que figuran en el resumen, así los gastos que cargues entran en el período real de la
+            tarjeta. Si un mes cambian, las podés modificar de nuevo.
           </p>
         </>
       )}
