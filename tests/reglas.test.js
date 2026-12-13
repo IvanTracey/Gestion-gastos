@@ -144,6 +144,11 @@ describe('Validación de movimientos', () => {
     await expect(crear({ ...movimientoValido(), ...ajuste })).resolves.toBeDefined()
   })
 
+  it('un ajuste mueve el saldo exactamente en su monto', async () => {
+    const ajuste = { tipo: 'ajuste', monto: -3200, impactoSaldo: 0, medioPagoId: null }
+    await esperarDenegado(crear({ ...movimientoValido(), ...ajuste }))
+  })
+
   it('rechaza un pendiente sin fecha de vencimiento', async () => {
     await esperarDenegado(crear({ ...movimientoValido(), estado: 'pendiente' }))
   })

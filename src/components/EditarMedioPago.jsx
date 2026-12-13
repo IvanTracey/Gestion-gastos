@@ -33,6 +33,11 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
         <span>Nombre</span>
         <input value={nombre} maxLength={NOMBRE_MAX} onChange={(e) => setNombre(e.target.value)} />
       </label>
+      {/* Renombrar cambia el nombre también en los movimientos viejos (guardan el id). */}
+      <p className="campo-ayuda">
+        Si dejaste de usar este medio, no le cambies el nombre: quitalo y creá uno nuevo. Así tus movimientos anteriores
+        siguen mostrando dónde pagaste.
+      </p>
 
       <p className="campo-ayuda">
         Tipo: {NOMBRES_TIPO_MEDIO[medio.tipo]}. No se puede cambiar porque cambiaría el saldo de tus movimientos

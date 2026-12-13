@@ -62,5 +62,27 @@ export const CATEGORIAS_SUGERIDAS = [...armar(gasto, 'gasto', 'g'), ...armar(ing
 // El resto de los medios (cuenta, billeteras, tarjetas) se agregan en el
 // primer ingreso o desde el formulario con "+ Nuevo".
 export const MEDIOS_SUGERIDOS = [
-  { id: 'efectivo', datos: { nombre: 'Efectivo', tipo: 'efectivo', archivado: false, diaCierre: null, diaVencimiento: null } },
+  {
+    id: 'efectivo',
+    datos: { nombre: 'Efectivo', tipo: 'efectivo', archivado: false, diaCierre: null, diaVencimiento: null },
+  },
+]
+
+// "¿Con qué pagás?" (primer ingreso): medios para elegir rápido. El grupo
+// define el tipo (lo que importa para el saldo); el nombre se puede cambiar.
+// Efectivo ya existe (lo crea inicializarCuenta) y viene marcado.
+const medio = (id, nombre, tipo) => ({
+  id,
+  datos: { nombre, tipo, archivado: false, diaCierre: null, diaVencimiento: null },
+})
+
+export const MEDIOS_INICIALES = [
+  medio('efectivo', 'Efectivo', 'efectivo'),
+  medio('m-dinero-mp', 'Dinero MP', 'cuenta'),
+  medio('m-dinero-nx', 'Dinero Naranja X', 'cuenta'),
+  medio('m-cuenta-dni', 'Cuenta DNI', 'cuenta'),
+  medio('m-cuenta-bancaria', 'Cuenta bancaria', 'cuenta'),
+  medio('m-visa-mp', 'Visa MP', 'credito'),
+  medio('m-visa-santander', 'Visa Santander', 'credito'),
+  medio('m-naranja-x', 'Naranja X', 'credito'),
 ]

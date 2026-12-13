@@ -2,6 +2,8 @@
 // resultado, sin leer ni guardar nada. Así se pueden probar fácil y no
 // dependen de Firebase.
 
+import { parsearMonto } from './formato.js'
+
 // ¿Cuánto suma o resta este movimiento al saldo? Es el valor que se guarda en
 // cada movimiento como `impactoSaldo`, así el servidor puede sumar el saldo
 // sin descargar los movimientos (ver decisiones del proyecto).
@@ -124,4 +126,22 @@ export function filtrarMovimientos(movimientos, { tipo = null, categoriaId = nul
       (!categoriaId || m.categoriaId === categoriaId) &&
       (!medioPagoId || m.medioPagoId === medioPagoId),
   )
+}
+
+// ---------------------------------------------------------------------------
+// Ajuste de saldo
+// ---------------------------------------------------------------------------
+
+// "Sumar por partes": suma los montos escritos (formato argentino).
+// Los vacíos o inválidos no cuentan. Devuelve null si no hay ninguno válido.
+export function sumarPartes(textos) {
+  const validos = textos.map((t) => (t === '' ? NaN : parsearMonto(t))).filter((n) => !Number.isNaN(n))
+  if (validos.length === 0) return null
+  return Math.round(validos.reduce((a, b) => a + b, 0) * 100) / 100
+}
+
+// Diferencia entre lo que el usuario tiene de verdad y lo que dice la app.
+// Redondeada a centavos para que 0,1 + 0,2 no deje "basura".
+export function diferenciaAjuste(real, actual) {
+  return Math.round((real - actual) * 100) / 100
 }

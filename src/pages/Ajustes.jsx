@@ -12,7 +12,11 @@ const opciones = [
     ruta: '/ajustes/categorias',
   },
   { titulo: 'Medios de pago', detalle: 'Efectivo, dinero en cuenta o crédito', ruta: '/ajustes/medios' },
-  { titulo: 'Ajuste de saldo', detalle: 'Corregí tu saldo con el dinero que tenés realmente' },
+  {
+    titulo: 'Ajustar saldo',
+    detalle: 'Si el disponible no coincide con lo que tenés, cargá tu saldo real y registramos la diferencia',
+    ruta: '/ajustes/saldo',
+  },
   { titulo: 'Exportar a Excel', detalle: 'Descargá tus movimientos como respaldo' },
 ]
 

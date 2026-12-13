@@ -6,8 +6,10 @@ import {
   calcularImpactoSaldo,
   calcularLibre,
   calcularSaldo,
+  diferenciaAjuste,
   filtrarMovimientos,
   sumarImpactos,
+  sumarPartes,
   totalACobrar,
   totalAPagar,
   totalPorCategoria,
@@ -35,10 +37,7 @@ describe('calcularSaldo', () => {
   })
 
   it('no resta las compras con crédito hasta que se paga el resumen', () => {
-    const movimientos = [
-      mov({ tipo: 'ingreso', monto: 1000 }),
-      mov({ tipo: 'gasto', monto: 300, medioPagoId: 'visa' }),
-    ]
+    const movimientos = [mov({ tipo: 'ingreso', monto: 1000 }), mov({ tipo: 'gasto', monto: 300, medioPagoId: 'visa' })]
     expect(calcularSaldo(movimientos, medios, 'ARS')).toBe(1000)
 
     movimientos.push(mov({ tipo: 'pagoResumen', monto: 300 }))
@@ -216,5 +215,19 @@ describe('filtrarMovimientos', () => {
   it('los filtros se combinan', () => {
     expect(ids({ categoriaId: 'casa' })).toEqual(['b', 'c'])
     expect(ids({ categoriaId: 'casa', medioPagoId: 'visa' })).toEqual(['b'])
+  })
+})
+
+describe('ajuste de saldo', () => {
+  it('suma las partes escritas e ignora las vacías', () => {
+    expect(sumarPartes(['25.000', '', '180.500,50'])).toBe(205500.5)
+    expect(sumarPartes(['', ''])).toBeNull()
+    expect(sumarPartes(['0'])).toBe(0)
+  })
+
+  it('la diferencia es lo real menos lo que dice la app, en centavos', () => {
+    expect(diferenciaAjuste(100000, 103200)).toBe(-3200)
+    expect(diferenciaAjuste(0.3, 0.1)).toBe(0.2)
+    expect(diferenciaAjuste(500, 500)).toBe(0)
   })
 })

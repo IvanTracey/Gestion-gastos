@@ -33,11 +33,12 @@ import {
   sum,
   Timestamp,
   updateDoc,
+  waitForPendingWrites,
   where,
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
-import { calcularImpactoSaldo } from './calculos.js'
+import { calcularImpactoSaldo, diferenciaAjuste } from './calculos.js'
 import { esFutura } from './formato.js'
 import { buscarPorNombre, NOMBRE_MAX, normalizarDia } from './opciones.js'
 import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
@@ -79,10 +80,12 @@ function validarNombre(nombre) {
 // Se llama cada vez que se abre la app, pero solo escribe la primera vez
 // (queda marcado con `inicializado` en el documento del usuario).
 // Crea las categorías protegidas ("Otros" y "Otros ingresos") y "Efectivo", y
-// deja `eligioCategorias: false`: la app muestra entonces "¿En qué gastás?"
-// para que el usuario elija sus categorías (ver elegirCategoriasIniciales).
-// Las cuentas creadas antes de este paso no tienen ese campo: ya tienen sus
-// categorías y no ven la pantalla.
+// deja marcados los pasos de bienvenida pendientes. La app los muestra en orden
+// antes de entrar (ver Layout):
+//   eligioCategorias: false → "¿En qué gastás?"
+//   eligioMedios: false     → "¿Con qué pagás?"
+//   cargoSaldo: false       → "¿Cuánta plata tenés hoy?"
+// Las cuentas creadas antes no tienen esos campos (undefined) y no ven las pantallas.
 // Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna.
 export async function inicializarCuenta(uid) {
   const snap = await getDoc(docUsuario(uid))
@@ -93,7 +96,11 @@ export async function inicializarCuenta(uid) {
     lote.set(docRef(uid, 'categorias', id), datos)
   }
   for (const { id, datos } of MEDIOS_SUGERIDOS) lote.set(docRef(uid, 'mediosPago', id), datos)
-  lote.set(docUsuario(uid), { inicializado: true, eligioCategorias: false }, { merge: true })
+  lote.set(
+    docUsuario(uid),
+    { inicializado: true, eligioCategorias: false, eligioMedios: false, cargoSaldo: false },
+    { merge: true },
+  )
   await lote.commit()
 }
 
@@ -106,6 +113,33 @@ export function elegirCategoriasIniciales(uid, idsElegidos) {
   }
   lote.set(docUsuario(uid), { eligioCategorias: true }, { merge: true })
   return lote.commit()
+}
+
+// "¿Con qué pagás?": crea los medios elegidos (los sugeridos con su id fijo;
+// los agregados a mano con uno nuevo) y marca el paso como hecho.
+// `plan` sale de planMediosIniciales (opciones.js). Efectivo ya existe: se
+// reescribe (por si le cambió el nombre) o se borra si lo desmarcó (en una
+// cuenta nueva todavía no tiene movimientos).
+export function elegirMediosIniciales(uid, { crear, quitarEfectivo }) {
+  const lote = writeBatch(db)
+  for (const { id, nombre, tipo } of crear) {
+    lote.set(docRef(uid, 'mediosPago', id ?? nuevoId(uid, 'mediosPago')), {
+      nombre: validarNombre(nombre),
+      tipo,
+      archivado: false,
+      diaCierre: null,
+      diaVencimiento: null,
+    })
+  }
+  if (quitarEfectivo) lote.delete(docRef(uid, 'mediosPago', 'efectivo'))
+  lote.set(docUsuario(uid), { eligioMedios: true }, { merge: true })
+  return lote.commit()
+}
+
+// "Lo hago después" en un paso de la bienvenida: solo lo marca como hecho.
+export function saltearPaso(uid, campo) {
+  if (!['eligioMedios', 'cargoSaldo'].includes(campo)) throw new Error('Paso desconocido')
+  return setDoc(docUsuario(uid), { [campo]: true }, { merge: true })
 }
 
 // "Revisar sugeridas": aplica un plan de opciones.js (planSugeridas).
@@ -220,6 +254,69 @@ export async function obtenerSaldos(uid) {
   return { ARS, USD }
 }
 
+// ---------------------------------------------------------------------------
+// Ajuste de saldo
+// ---------------------------------------------------------------------------
+
+// Cuánto hay que ajustar para que el saldo de la app sea el real.
+// `reales`: { ARS, USD } con el saldo real de cada moneda, o null en la que no
+// se ajusta. Devuelve { actuales, diferencias } (diferencias en 0 = sin cambios).
+//
+// Necesita conexión: la diferencia se calcula contra el saldo del SERVIDOR.
+// Antes de pedirlo esperamos a que se suba lo que quedó guardado solo en el
+// celular; si no, el saldo estaría atrasado y el ajuste saldría mal.
+export async function calcularAjuste(uid, reales) {
+  let reloj
+  const tiempo = new Promise((_, rechazar) => {
+    reloj = setTimeout(
+      () => rechazar(new Error('Todavía hay cambios sin subir. Revisá tu conexión y probá de nuevo.')),
+      8000,
+    )
+  })
+  try {
+    await Promise.race([waitForPendingWrites(db), tiempo])
+  } finally {
+    clearTimeout(reloj)
+  }
+  const actuales = await obtenerSaldos(uid)
+  const diferencias = {}
+  for (const moneda of MONEDAS) {
+    diferencias[moneda] =
+      reales[moneda] === null || reales[moneda] === undefined ? 0 : diferenciaAjuste(reales[moneda], actuales[moneda])
+  }
+  return { actuales, diferencias }
+}
+
+// Guarda un movimiento "Ajuste" por cada moneda con diferencia (puede ser
+// negativa). No tiene categoría, medio ni estado visible. Espera al servidor:
+// se usa con conexión (ver calcularAjuste).
+// `terminarBienvenida`: en el primer ingreso, además marca el paso como hecho.
+export function registrarAjustes(uid, diferencias, { terminarBienvenida = false } = {}) {
+  const lote = writeBatch(db)
+  for (const moneda of MONEDAS) {
+    const monto = diferencias[moneda]
+    if (!monto) continue
+    const documento = aDocumento(
+      {
+        tipo: 'ajuste',
+        monto,
+        moneda,
+        fecha: new Date(),
+        estado: 'pagado',
+        concepto: '',
+        categoriaId: null,
+        subcategoriaId: null,
+        medioPagoId: null,
+        fechaVto: null,
+      },
+      null,
+    )
+    lote.set(docRef(uid, 'movimientos', nuevoId(uid, 'movimientos')), { ...documento, creadoEn: serverTimestamp() })
+  }
+  if (terminarBienvenida) lote.set(docUsuario(uid), { cargoSaldo: true }, { merge: true })
+  return lote.commit()
+}
+
 // Guarda un movimiento. En el mismo lote:
 // - suma 1 al uso de la categoría (para mostrar primero las más usadas), y
 // - recuerda los últimos valores elegidos, para precargar el formulario.
@@ -278,6 +375,22 @@ export async function borrarMovimiento(uid, id, categoriaId = null) {
 }
 
 export const deshacerMovimiento = borrarMovimiento
+
+// "Deshacer" después de borrar: vuelve a escribir el movimiento tal como
+// estaba (mismo id, mismo impactoSaldo) y devuelve el uso a su categoría.
+// `comentario` (campo viejo) no se restaura: las reglas ya no lo aceptan.
+export function restaurarMovimiento(uid, mov) {
+  const datos = { ...mov }
+  delete datos.id
+  delete datos.comentario
+  for (const clave of ['fecha', 'fechaVto', 'creadoEn']) {
+    if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
+  }
+  const lote = writeBatch(db)
+  lote.set(docRef(uid, 'movimientos', mov.id), datos)
+  if (mov.categoriaId) lote.update(docRef(uid, 'categorias', mov.categoriaId), { usos: increment(1) })
+  return lote.commit()
+}
 
 // Editar: recibe el movimiento original completo y los cambios, porque el
 // impactoSaldo se recalcula con el resultado final. Todo se puede cambiar,

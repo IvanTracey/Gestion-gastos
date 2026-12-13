@@ -131,3 +131,28 @@ export function textoAlQuitar(usos, que = { nombre: 'la categoría', femenino: t
   const seccion = que.femenino ? 'Archivadas' : 'Archivados'
   return `Tiene ${movs}: ${lo} ocultamos de la carga, pero tus movimientos ${lo} conservan. Podés reactivar${lo} desde "${seccion}".`
 }
+
+// ---------------------------------------------------------------------------
+// Primer ingreso: "¿Con qué pagás?"
+// ---------------------------------------------------------------------------
+
+// Revisa la lista de medios elegidos antes de guardarla.
+// `items`: [{ id, nombre, tipo, marcado }]. Devuelve { crear, quitarEfectivo }
+// o lanza un error con un texto para mostrar.
+// - crear: los marcados, con el nombre limpio ({ id, nombre, tipo }).
+// - quitarEfectivo: true si se desmarcó Efectivo (ya existe: hay que borrarlo).
+export function planMediosIniciales(items) {
+  const marcados = items.filter((i) => i.marcado)
+  const vistos = new Set()
+  const crear = marcados.map((i) => {
+    const nombre = i.nombre.trim().replace(/\s+/g, ' ')
+    if (!nombre) throw new Error('Hay un medio de pago sin nombre')
+    if (nombre.length > NOMBRE_MAX) throw new Error(`“${nombre}” es muy largo: hasta ${NOMBRE_MAX} letras`)
+    const clave = normalizar(nombre)
+    if (vistos.has(clave)) throw new Error(`“${nombre}” está dos veces`)
+    vistos.add(clave)
+    return { id: i.id, nombre, tipo: i.tipo }
+  })
+  const efectivo = items.find((i) => i.id === 'efectivo')
+  return { crear, quitarEfectivo: Boolean(efectivo && !efectivo.marcado) }
+}

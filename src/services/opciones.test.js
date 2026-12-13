@@ -6,6 +6,7 @@ import {
   faltanFechas,
   marcadasIniciales,
   planSugeridas,
+  planMediosIniciales,
   textoAlQuitar,
   normalizarDia,
   mediosDisponibles,
@@ -111,7 +112,12 @@ describe('faltanFechas', () => {
 
 describe('categorías sugeridas', () => {
   const sug = (id, nombre, tipo = 'gasto', protegida = false) => ({ id, datos: { nombre, tipo, protegida } })
-  const sugeridas = [sug('g-super', 'Supermercado'), sug('g-casa', 'Casa'), sug('g-viajes', 'Viajes'), sug('g-otros', 'Otros', 'gasto', true)]
+  const sugeridas = [
+    sug('g-super', 'Supermercado'),
+    sug('g-casa', 'Casa'),
+    sug('g-viajes', 'Viajes'),
+    sug('g-otros', 'Otros', 'gasto', true),
+  ]
   const cat = (id, nombre, extra = {}) => ({ id, nombre, tipo: 'gasto', archivada: false, protegida: false, ...extra })
 
   it('en una cuenta nueva (solo "Otros") van todas marcadas', () => {
@@ -149,6 +155,33 @@ describe('textoAlQuitar', () => {
     expect(textoAlQuitar(12)).toContain('Tiene 12 movimientos')
     expect(textoAlQuitar(12)).toContain('"Archivadas"')
     expect(textoAlQuitar(1)).toContain('Tiene 1 movimiento:')
-    expect(textoAlQuitar(0, { nombre: 'el medio de pago', femenino: false })).toBe('Nunca lo usaste: el medio de pago se borra.')
+    expect(textoAlQuitar(0, { nombre: 'el medio de pago', femenino: false })).toBe(
+      'Nunca lo usaste: el medio de pago se borra.',
+    )
+  })
+})
+
+describe('planMediosIniciales', () => {
+  const items = [
+    { id: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo', marcado: true },
+    { id: 'm-dinero-mp', nombre: '  Dinero   MP ', tipo: 'cuenta', marcado: true },
+    { id: 'm-visa-mp', nombre: 'Visa MP', tipo: 'credito', marcado: false },
+  ]
+
+  it('crea solo los marcados, con el nombre limpio', () => {
+    const plan = planMediosIniciales(items)
+    expect(plan.crear.map((m) => m.nombre)).toEqual(['Efectivo', 'Dinero MP'])
+    expect(plan.quitarEfectivo).toBe(false)
+  })
+
+  it('desmarcar Efectivo lo quita', () => {
+    expect(planMediosIniciales([{ ...items[0], marcado: false }]).quitarEfectivo).toBe(true)
+  })
+
+  it('no acepta nombres repetidos ni vacíos', () => {
+    expect(() =>
+      planMediosIniciales([...items, { id: null, nombre: 'dinero mp', tipo: 'cuenta', marcado: true }]),
+    ).toThrow('dos veces')
+    expect(() => planMediosIniciales([{ id: null, nombre: '  ', tipo: 'cuenta', marcado: true }])).toThrow('sin nombre')
   })
 })

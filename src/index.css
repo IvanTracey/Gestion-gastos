@@ -628,3 +628,116 @@ button:disabled { opacity: 0.6; }
   font-size: 0.9rem;
 }
 .nota-orden { margin: 10px 0 2px; }
+
+/* ---------- Tu saldo (PR #9) ---------- */
+/* Ojo para ocultar montos, al lado del "i" en la card de Disponible */
+.tarjeta-botones { display: flex; align-items: center; gap: 10px; }
+.boton-ojo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--borde);
+  background: transparent;
+  color: var(--texto);
+  position: relative;
+}
+.boton-ojo svg { width: 18px; height: 18px; }
+.boton-ojo::after { content: ''; position: absolute; inset: -6px; }
+.boton-ojo.activo { border-color: var(--acento); color: var(--acento); }
+.info-texto a { color: var(--acento); }
+
+/* "¿Con qué pagás?": filas para marcar, con lápiz para renombrar */
+.lista-medios { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.fila-medio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 2px 4px 2px 2px;
+}
+.fila-medio-elegir {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+}
+.marca {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.marca.activa { background: var(--acento-fuerte); border-color: var(--acento-fuerte); color: white; }
+.boton-lapiz {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--texto-suave);
+}
+.boton-lapiz svg { width: 18px; height: 18px; }
+.fila-medio.editando { padding: 4px 4px 4px 10px; border-color: var(--acento); }
+.fila-medio.editando input,
+.agregar-medio input,
+.parte-nombre-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  padding: 8px 2px;
+}
+.fila-medio.editando input:focus,
+.agregar-medio input:focus,
+.parte-nombre-input:focus { outline: none; border-bottom-color: var(--acento); }
+.agregar-medio { display: flex; flex-direction: column; gap: 12px; }
+.alinear-izquierda { align-self: flex-start; padding-left: 0; }
+
+/* Saldo: un campo por moneda, con "Sumar por partes" */
+.campo-saldo { display: flex; flex-direction: column; gap: 6px; }
+.fila-monto.chica .monto-input { font-size: 1.6rem; }
+.fila-monto.chica .monto-simbolo { font-size: 1.3rem; }
+.partes { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.parte { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--borde); }
+.parte-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parte-monto { display: flex; align-items: center; gap: 4px; color: var(--texto-suave); }
+.parte-monto input {
+  width: 120px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.parte-monto input:focus { outline: none; }
+.parte-monto:focus-within { color: var(--acento); }
+.parte-total { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; padding-top: 4px; }
+
+/* Ajustar saldo: resumen de la diferencia */
+.resumen-ajuste .lista-item { gap: 2px; }
+.resumen-ajuste .negativo { color: var(--peligro); }
+.resumen-ajuste .positivo { color: var(--exito); }

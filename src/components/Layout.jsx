@@ -6,6 +6,8 @@ import FormularioMovimiento from './FormularioMovimiento.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import ElegirCategorias from '../pages/ElegirCategorias.jsx'
+import ElegirMedios from '../pages/ElegirMedios.jsx'
+import SaldoInicial from '../pages/SaldoInicial.jsx'
 import { firebaseConfigurado } from '../firebase/config.js'
 import { deshacerMovimiento } from '../services/gastosService.js'
 
@@ -44,14 +46,20 @@ export default function Layout() {
     listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
   }
 
-  // Cuenta nueva: antes de usar la app, elige sus categorías ("¿En qué gastás?").
-  // Las cuentas viejas no tienen el campo (undefined) y no ven esta pantalla.
-  if (perfil.eligioCategorias === false) {
+  // Cuenta nueva: antes de usar la app pasa por la bienvenida, un paso por vez.
+  // Las cuentas viejas no tienen estos campos (undefined) y no ven las pantallas.
+  const bienvenida =
+    perfil.eligioCategorias === false ? (
+      <ElegirCategorias />
+    ) : perfil.eligioMedios === false ? (
+      <ElegirMedios />
+    ) : perfil.cargoSaldo === false ? (
+      <SaldoInicial />
+    ) : null
+  if (bienvenida) {
     return (
       <div className="app">
-        <main className="contenido">
-          <ElegirCategorias />
-        </main>
+        <main className="contenido">{bienvenida}</main>
       </div>
     )
   }

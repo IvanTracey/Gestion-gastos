@@ -10,6 +10,7 @@
 // - Te queda libre: disponible − a pagar.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { IconOjo, IconOjoTachado } from '../components/Icons.jsx'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
 import { useDatos } from '../context/useDatos.js'
 import {
@@ -25,6 +26,24 @@ import { faltanFechas } from '../services/opciones.js'
 import { resumenPorCategoria } from '../services/presentacion.js'
 
 const VACIO = []
+
+// "Ocultar montos" se recuerda en este dispositivo (no en la cuenta).
+// localStorage puede fallar (modo privado, permisos): en ese caso no se recuerda.
+const CLAVE_OCULTAR = 'gestion-gastos:ocultarMontos'
+function leerOcultar() {
+  try {
+    return localStorage.getItem(CLAVE_OCULTAR) === '1'
+  } catch {
+    return false
+  }
+}
+function guardarOcultar(valor) {
+  try {
+    localStorage.setItem(CLAVE_OCULTAR, valor ? '1' : '0')
+  } catch {
+    // sin almacenamiento: queda solo para esta visita
+  }
+}
 
 export default function Inicio() {
   const { uid, categorias, mediosPago, perfil } = useDatos()
@@ -43,6 +62,14 @@ export default function Inicio() {
   // Qué explicación "i" está abierta: null | 'disponible' | 'libre'
   const [info, setInfo] = useState(null)
   const alternarInfo = (cual) => (abrir) => setInfo(abrir ? cual : null)
+  // Ojo: oculta todos los montos del inicio; quedan visibles solo los porcentajes.
+  const [oculto, setOculto] = useState(leerOcultar)
+  function alternarOculto() {
+    setOculto((antes) => {
+      guardarOcultar(!antes)
+      return !antes
+    })
+  }
 
   // Movimientos del mes, en vivo.
   useEffect(() => {
@@ -112,7 +139,8 @@ export default function Inicio() {
   const saldo = saldos?.[moneda] ?? null
   const tarjetasSinFechas = mediosPago.filter((m) => !m.archivado && faltanFechas(m))
 
-  const plata = (monto) => (monto === null ? '—' : formatearMoneda(monto, moneda))
+  const plata = (monto) =>
+    monto === null ? '—' : oculto ? `${moneda === 'USD' ? 'US$' : '$'} ••••` : formatearMoneda(monto, moneda)
 
   return (
     <section>
@@ -147,11 +175,23 @@ export default function Inicio() {
       <div className="tarjeta-dato destacada">
         <div className="tarjeta-encabezado">
           <span className="etiqueta">Disponible</span>
-          <BotonInfo
-            abierto={info === 'disponible'}
-            onCambiar={alternarInfo('disponible')}
-            etiqueta="Cómo se calcula el disponible"
-          />
+          <div className="tarjeta-botones">
+            <button
+              type="button"
+              className={`boton-ojo ${oculto ? 'activo' : ''}`}
+              aria-pressed={oculto}
+              aria-label={oculto ? 'Mostrar los montos' : 'Ocultar los montos'}
+              title={oculto ? 'Mostrar los montos' : 'Ocultar los montos'}
+              onClick={alternarOculto}
+            >
+              {oculto ? <IconOjoTachado /> : <IconOjo />}
+            </button>
+            <BotonInfo
+              abierto={info === 'disponible'}
+              onCambiar={alternarInfo('disponible')}
+              etiqueta="Cómo se calcula el disponible"
+            />
+          </div>
         </div>
         <span className={`valor grande ${saldo !== null && saldo < 0 ? 'negativo' : ''}`}>{plata(saldo)}</span>
         {problemaSaldo && (
@@ -176,6 +216,9 @@ export default function Inicio() {
                 </>
               )}
               .
+            </p>
+            <p>
+              ¿No coincide? Podés ajustarlo en <Link to="/ajustes/saldo">Ajustes → Ajustar saldo</Link>.
             </p>
           </div>
         )}
