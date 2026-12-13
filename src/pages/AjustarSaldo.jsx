@@ -1,27 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import CargarSaldo from '../components/CargarSaldo.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
+import { useConexion } from '../hooks/useConexion.js'
 import { formatearMoneda } from '../services/formato.js'
 import { calcularAjuste, registrarAjustes } from '../services/gastosService.js'
-
-// ¿Hay internet? navigator.onLine avisa cuando cambia. No es infalible (puede
-// decir "sí" con una red sin salida), por eso calcularAjuste también controla.
-function useConexion() {
-  const [online, setOnline] = useState(() => navigator.onLine)
-  useEffect(() => {
-    const si = () => setOnline(true)
-    const no = () => setOnline(false)
-    window.addEventListener('online', si)
-    window.addEventListener('offline', no)
-    return () => {
-      window.removeEventListener('online', si)
-      window.removeEventListener('offline', no)
-    }
-  }, [])
-  return online
-}
 
 const conSigno = (monto, moneda) => `${monto > 0 ? '+' : '−'}${formatearMoneda(Math.abs(monto), moneda)}`
 

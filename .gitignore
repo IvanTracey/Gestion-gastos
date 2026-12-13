@@ -31,3 +31,6 @@ dist-ssr
 # Firebase
 .firebase/
 *-debug.log
+
+# Respaldos de datos (npm run respaldo): tienen datos personales
+respaldos/

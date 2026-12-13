@@ -78,6 +78,19 @@ firestore.rules          Reglas de seguridad: cada usuario accede solo a sus dat
 firebase.json            Configuración de Hosting y Firestore
 ```
 
+## Respaldo de tus datos
+
+Hay dos formas, y conviene usar las dos:
+
+- **Desde la app**: Ajustes → Descargar mis datos → "Todo". Es un Excel con resumen por mes, por categoría y el detalle
+  de los movimientos. La app te recuerda hacerlo si pasó más de un mes.
+- **Desde tu PC**: `npm run respaldo`. Pide tu email y contraseña y baja **todo** lo de tu cuenta (movimientos,
+  categorías con sus colores y subcategorías, medios de pago) a `respaldos/respaldo-AAAA-MM-DD-HHMM.json`. Usa las
+  mismas reglas que la app (solo lee tus datos) y funciona en el plan gratuito. La carpeta `respaldos/` no se sube a
+  git porque tiene datos personales: guardá una copia en otro lado.
+
+Las copias automáticas de Firestore requieren el plan Blaze; por eso, por ahora, el respaldo es manual.
+
 ## Publicar las reglas de seguridad
 
 Las reglas de `firestore.rules` **no se aplican solas**: cada vez que las cambiás hay que subirlas. Si no, Firestore sigue usando las anteriores y la app puede fallar con *Missing or insufficient permissions* (por ejemplo, el panel del "+" muestra "No se pudieron cargar tus datos").

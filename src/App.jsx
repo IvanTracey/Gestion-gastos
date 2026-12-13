@@ -5,6 +5,7 @@ import SoloInvitados from './components/SoloInvitados.jsx'
 import { DatosProvider } from './context/DatosProvider.jsx'
 import Agenda from './pages/Agenda.jsx'
 import AjustarSaldo from './pages/AjustarSaldo.jsx'
+import DescargarDatos from './pages/DescargarDatos.jsx'
 import Ajustes from './pages/Ajustes.jsx'
 import Categorias from './pages/Categorias.jsx'
 import Ingresar from './pages/Ingresar.jsx'
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/ajustes/categorias" element={<Categorias />} />
           <Route path="/ajustes/medios" element={<MediosPago />} />
           <Route path="/ajustes/saldo" element={<AjustarSaldo />} />
+          <Route path="/ajustes/descargar" element={<DescargarDatos />} />
         </Route>
       </Route>
 

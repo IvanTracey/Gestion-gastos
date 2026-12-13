@@ -741,3 +741,4 @@ button:disabled { opacity: 0.6; }
 .resumen-ajuste .lista-item { gap: 2px; }
 .resumen-ajuste .negativo { color: var(--peligro); }
 .resumen-ajuste .positivo { color: var(--exito); }
+.chico.alerta { color: var(--alerta); }
