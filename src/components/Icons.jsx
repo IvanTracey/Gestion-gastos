@@ -43,3 +43,19 @@ export const IconOjoTachado = () => (
 export const IconLapiz = () => (
   <svg {...base}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
 )
+
+export const IconResumen = () => (
+  <svg {...base}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+)
+
+export const IconCategorias = () => (
+  <svg {...base}><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>
+)
+
+export const IconLista = () => (
+  <svg {...base}><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>
+)
+
+export const IconEscudo = () => (
+  <svg {...base}><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+)

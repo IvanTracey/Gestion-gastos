@@ -89,6 +89,10 @@ Hay dos formas, y conviene usar las dos:
   mismas reglas que la app (solo lee tus datos) y funciona en el plan gratuito. La carpeta `respaldos/` no se sube a
   git porque tiene datos personales: guardá una copia en otro lado.
 
+  Al terminar muestra un resumen para comprobar que está completo: cuántos movimientos hay y desde cuándo, y el
+  **Disponible** y el **gastado este mes** según el respaldo, que tienen que coincidir con el Inicio de la app. Para
+  revisar un respaldo viejo: `npm run respaldo:ver -- respaldos/respaldo-AAAA-MM-DD-HHMM.json`.
+
 Las copias automáticas de Firestore requieren el plan Blaze; por eso, por ahora, el respaldo es manual.
 
 ## Publicar las reglas de seguridad

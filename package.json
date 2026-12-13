@@ -13,7 +13,8 @@
     "emuladores": "firebase emulators:start --only firestore,auth --project demo-gastos",
     "deploy:reglas": "firebase deploy --only firestore:rules",
     "deploy:indices": "firebase deploy --only firestore:indexes",
-    "respaldo": "node scripts/respaldo.mjs"
+    "respaldo": "node scripts/respaldo.mjs",
+    "respaldo:ver": "node scripts/resumen-respaldo.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",

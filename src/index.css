@@ -742,3 +742,37 @@ button:disabled { opacity: 0.6; }
 .resumen-ajuste .negativo { color: var(--peligro); }
 .resumen-ajuste .positivo { color: var(--exito); }
 .chico.alerta { color: var(--alerta); }
+
+/* ---------- Descargar mis datos ---------- */
+.descargar { display: flex; flex-direction: column; gap: 12px; }
+.descargar .bloque-titulo { margin: 8px 0 0; font-size: 0.8rem; }
+.descargar .campo-ayuda { margin: 0; }
+.hojas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.hoja,
+.tarjeta-copia {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 12px 14px;
+}
+.hoja-icono {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--acento) 15%, transparent);
+  color: var(--acento);
+}
+.hoja-icono svg { width: 20px; height: 20px; }
+.hoja-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tarjeta-copia { margin-top: 8px; }
+.tarjeta-copia.al-dia .hoja-icono { color: var(--exito); }
+.tarjeta-copia.vieja { border-color: var(--alerta); }
+.tarjeta-copia.vieja .hoja-icono { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 15%, transparent); }
+.tarjeta-copia.vieja strong { color: var(--alerta); }
+.descargar .boton-primario { margin-top: 8px; }

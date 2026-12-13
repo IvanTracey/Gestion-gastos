@@ -17,6 +17,7 @@ import { createInterface } from 'node:readline'
 import { initializeApp } from 'firebase/app'
 import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { collection, doc, getDoc, getDocs, getFirestore, terminate, Timestamp } from 'firebase/firestore'
+import { resumirRespaldo } from './resumen-respaldo.mjs'
 
 const COLECCIONES = ['movimientos', 'categorias', 'mediosPago']
 
@@ -88,7 +89,6 @@ async function main() {
   for (const nombre of COLECCIONES) {
     const snap = await getDocs(collection(db, 'users', user.uid, nombre))
     respaldo[nombre] = snap.docs.map((d) => ({ id: d.id, ...aJson(d.data()) }))
-    console.log(`  ${nombre}: ${snap.size}`)
   }
 
   const ahora = new Date()
@@ -97,7 +97,8 @@ async function main() {
   await mkdir(carpeta, { recursive: true })
   const archivo = new URL(`respaldo-${sello}.json`, carpeta)
   await writeFile(archivo, JSON.stringify(respaldo, null, 2))
-  console.log(`\nListo: respaldos/respaldo-${sello}.json`)
+  console.log(`\nListo: respaldos/respaldo-${sello}.json\n`)
+  console.log(resumirRespaldo(respaldo).join('\n'))
 
   await signOut(auth)
   await terminate(db)

@@ -1,11 +1,20 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { IconCategorias, IconEscudo, IconLista, IconResumen } from '../components/Icons.jsx'
 import { Segmentado } from '../components/Opciones.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { useConexion } from '../hooks/useConexion.js'
-import { armarHojas, diasDesdeCopia, periodoExportacion } from '../services/exportar.js'
+import { armarHojas, DIAS_RECORDATORIO, diasDesdeCopia, periodoExportacion } from '../services/exportar.js'
+import { nombreMes } from '../services/formato.js'
 import { marcarCopiaCompleta, obtenerMovimientosParaExportar } from '../services/gastosService.js'
+
+// Qué trae el archivo: una fila por hoja.
+const HOJAS = [
+  { Icono: IconResumen, titulo: 'Resumen', detalle: 'Ingresos, gastos y lo que te quedó, mes por mes' },
+  { Icono: IconCategorias, titulo: 'Por categoría', detalle: 'En qué se fue la plata cada mes, lista para graficar' },
+  { Icono: IconLista, titulo: 'Movimientos', detalle: 'El detalle de todo, para filtrar o guardar' },
+]
 
 const PERIODOS = [
   { valor: 'mes', texto: 'Este mes' },
@@ -52,8 +61,23 @@ export default function DescargarDatos() {
     setOcupado(false)
   }
 
+  const [hoy] = useState(() => new Date())
+  const alcance = {
+    mes: `${nombreMes(hoy)}`,
+    anio: `De enero a hoy (${hoy.getFullYear()})`,
+    todo: 'Todo desde que empezaste a usar la app',
+  }[periodo]
+  const estadoCopia = dias === null ? 'nunca' : dias > DIAS_RECORDATORIO ? 'vieja' : 'al-dia'
+  const textoCopia = {
+    nunca: 'Todavía no descargaste una copia completa.',
+    vieja: `Tu última copia completa es del ${ultima?.toLocaleDateString('es-AR')} (hace ${dias} días).`,
+    'al-dia': `Última copia completa: ${ultima?.toLocaleDateString('es-AR')}${
+      dias > 0 ? ` (hace ${dias} ${dias === 1 ? 'día' : 'días'})` : ' (hoy)'
+    }.`,
+  }[estadoCopia]
+
   return (
-    <section>
+    <section className="descargar">
       <header className="pantalla-header">
         <div>
           <Link to="/ajustes" className="volver">
@@ -63,39 +87,52 @@ export default function DescargarDatos() {
         </div>
       </header>
 
-      <div className="form-carga">
-        <p className="texto-suave">
-          Un Excel con tres hojas: <strong>Resumen</strong> (ingresos, gastos y diferencia por mes),{' '}
-          <strong>Por categoría</strong> (en qué se fue la plata, mes a mes) y <strong>Movimientos</strong> (el detalle
-          de todo). Se abre en Excel, Google Sheets o el celular.
-        </p>
+      <h2 className="bloque-titulo">Qué trae el Excel</h2>
+      <ul className="hojas">
+        {HOJAS.map(({ Icono, titulo, detalle }) => (
+          <li key={titulo} className="hoja">
+            <span className="hoja-icono" aria-hidden="true">
+              <Icono />
+            </span>
+            <span className="hoja-texto">
+              <strong>{titulo}</strong>
+              <span className="texto-suave chico">{detalle}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="campo-ayuda">Se abre en Excel, Google Sheets o el celular.</p>
 
-        <Segmentado etiqueta="Período" valor={periodo} onCambiar={setPeriodo} opciones={PERIODOS} />
-        {periodo === 'todo' && (
-          <p className="campo-ayuda">
-            “Todo” es tu copia de seguridad: descargala una vez por mes y guardala (en Drive, por ejemplo).
-          </p>
-        )}
+      <h2 className="bloque-titulo">Período</h2>
+      <Segmentado etiqueta="Período" valor={periodo} onCambiar={setPeriodo} opciones={PERIODOS} />
+      <p className="campo-ayuda">{alcance}</p>
 
-        {!online && (
-          <p className="aviso" role="status">
-            Necesitás conexión para descargar.
-          </p>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="button" className="boton-primario" disabled={ocupado || !online} onClick={descargar}>
-          {ocupado ? 'Armando el archivo…' : 'Descargar Excel'}
-        </button>
-        <p className="campo-ayuda centrado">
-          {dias === null
-            ? 'Todavía no descargaste una copia completa.'
-            : `Última copia completa: ${ultima.toLocaleDateString('es-AR')}${dias > 0 ? ` (hace ${dias} ${dias === 1 ? 'día' : 'días'})` : ''}.`}
-        </p>
+      <div className={`tarjeta-copia ${estadoCopia}`}>
+        <span className="hoja-icono" aria-hidden="true">
+          <IconEscudo />
+        </span>
+        <span className="hoja-texto">
+          <strong>{estadoCopia === 'vieja' ? '! ' : ''}Copia de seguridad</strong>
+          <span className="chico">{textoCopia}</span>
+          <span className="texto-suave chico">
+            Descargá “Todo” una vez por mes y guardalo en otro lado (Drive, por ejemplo).
+          </span>
+        </span>
       </div>
+
+      {!online && (
+        <p className="aviso" role="status">
+          Necesitás conexión para descargar.
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="boton-primario" disabled={ocupado || !online} onClick={descargar}>
+        {ocupado ? 'Armando el archivo…' : 'Descargar Excel'}
+      </button>
     </section>
   )
 }

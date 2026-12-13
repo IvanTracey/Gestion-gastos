@@ -235,6 +235,9 @@ export function periodoExportacion(periodo, hoy = new Date()) {
   return { rango: null, archivo: `gastos-completo-${dia}.xlsx` }
 }
 
+// Pasados estos días sin copia completa, la app lo recuerda (Ajustes y Descargar).
+export const DIAS_RECORDATORIO = 30
+
 // Días desde la última copia completa (null si nunca se descargó).
 export function diasDesdeCopia(ultima, hoy = new Date()) {
   if (!ultima) return null

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
 import { useDatos } from '../context/useDatos.js'
-import { diasDesdeCopia } from '../services/exportar.js'
+import { DIAS_RECORDATORIO, diasDesdeCopia } from '../services/exportar.js'
 import { cerrarSesion, mensajeDeError } from '../services/authService.js'
 
 // Ajustes: categorías, medios de pago, ajuste de saldo y cuenta del usuario.
@@ -25,10 +25,6 @@ const opciones = [
     ruta: '/ajustes/descargar',
   },
 ]
-
-// Recordatorio de la copia de seguridad: si la última copia completa tiene más
-// de un mes, se avisa en la misma fila (en naranja, con "!").
-const DIAS_RECORDATORIO = 30
 
 export default function Ajustes() {
   const { usuario } = useAuth()
