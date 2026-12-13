@@ -618,3 +618,12 @@ a.categoria-mes { display: block; color: inherit; text-decoration: none; }
 }
 .fila-archivada .fila-mov-titulo { color: var(--texto-suave); }
 button:disabled { opacity: 0.6; }
+/* Mensaje de lista vacía: centrado y en recuadro, para que no se confunda con el resto */
+.lista-vacia {
+  text-align: center;
+  padding: 14px;
+  border: 1px dashed var(--borde);
+  border-radius: var(--radio);
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}

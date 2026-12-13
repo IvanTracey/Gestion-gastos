@@ -36,6 +36,7 @@ export default function EditarCategoria({ categoriaId, onAviso, onCerrar }) {
     setError('')
     try {
       onAviso('Cambios guardados', editarCategoria(uid, categoria, { nombre, color }, categorias))
+      onCerrar() // vuelve a la lista de categorías
     } catch (e) {
       setError(e.message)
     }
@@ -121,7 +122,7 @@ export default function EditarCategoria({ categoriaId, onAviso, onCerrar }) {
             ),
           )}
         </ul>
-        {activas.length === 0 && <p className="campo-ayuda">Sin subcategorías.</p>}
+        {activas.length === 0 && <p className="lista-vacia">Todavía no tiene subcategorías.</p>}
         {creando ? (
           <CrearOpcion
             placeholder={`Nueva subcategoría de ${categoria.nombre}`}
