@@ -14,9 +14,17 @@ const TIPOS = [
 export default function Filtros({ filtros, onCambiar, onLimpiar, onListo, categorias, mediosPago }) {
   // Si se filtra por gastos o ingresos, solo se ofrecen las categorías de ese tipo.
   const tiposCategoria = filtros.tipo === 'gasto' || filtros.tipo === 'ingreso' ? [filtros.tipo] : ['gasto', 'ingreso']
-  const cats = tiposCategoria.flatMap((t) => ordenarCategorias(categorias, t))
-  // 'gasto' devuelve todos los medios activos (incluidas las tarjetas).
-  const medios = mediosDisponibles(mediosPago, filtros.tipo === 'ingreso' ? 'ingreso' : 'gasto')
+  // Al final, las archivadas: ya no se usan para cargar, pero sus movimientos
+  // viejos se tienen que poder filtrar.
+  const cats = [
+    ...tiposCategoria.flatMap((t) => ordenarCategorias(categorias, t)),
+    ...categorias.filter((c) => c.archivada && tiposCategoria.includes(c.tipo)),
+  ]
+  // 'gasto' devuelve todos los medios activos (incluidas las tarjetas); después, los archivados.
+  const medios = [
+    ...mediosDisponibles(mediosPago, filtros.tipo === 'ingreso' ? 'ingreso' : 'gasto'),
+    ...mediosPago.filter((m) => m.archivado),
+  ]
   const alternar = (clave, valor) => onCambiar(clave, filtros[clave] === valor ? null : valor)
 
   return (
@@ -41,6 +49,7 @@ export default function Filtros({ filtros, onCambiar, onLimpiar, onListo, catego
               onClick={() => alternar('categoriaId', c.id)}
             >
               {c.nombre}
+              {c.archivada && <span className="chip-detalle">archivada</span>}
             </Chip>
           ))}
         </div>
@@ -52,6 +61,7 @@ export default function Filtros({ filtros, onCambiar, onLimpiar, onListo, catego
             <Chip key={m.id} activo={filtros.medioPagoId === m.id} onClick={() => alternar('medioPagoId', m.id)}>
               {m.nombre}
               {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+              {m.archivado && <span className="chip-detalle">archivado</span>}
             </Chip>
           ))}
         </div>

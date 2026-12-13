@@ -7,14 +7,9 @@ import { cerrarSesion, mensajeDeError } from '../services/authService.js'
 // Las opciones con `ruta` ya tienen pantalla; las demás llegan más adelante.
 const opciones = [
   {
-    titulo: 'Categorías de gastos',
-    detalle: 'Elegí, renombrá o quitá categorías y subcategorías',
-    ruta: '/ajustes/categorias?tipo=gasto',
-  },
-  {
-    titulo: 'Categorías de ingresos',
-    detalle: 'Sueldo, ventas, reintegros...',
-    ruta: '/ajustes/categorias?tipo=ingreso',
+    titulo: 'Categorías',
+    detalle: 'De gastos y de ingresos: elegí, renombrá o quitá, con sus subcategorías',
+    ruta: '/ajustes/categorias',
   },
   { titulo: 'Medios de pago', detalle: 'Efectivo, dinero en cuenta o crédito', ruta: '/ajustes/medios' },
   { titulo: 'Ajuste de saldo', detalle: 'Corregí tu saldo con el dinero que tenés realmente' },

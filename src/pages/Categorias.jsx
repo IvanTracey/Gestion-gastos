@@ -101,6 +101,7 @@ export default function Categorias() {
           { valor: 'ingreso', texto: 'Ingresos' },
         ]}
       />
+      <p className="campo-ayuda nota-orden">Ordenadas por uso: las que más usás aparecen primero, también al cargar.</p>
 
       <ul className="lista">
         {activas.map((c) => {

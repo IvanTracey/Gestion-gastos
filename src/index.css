@@ -627,3 +627,4 @@ button:disabled { opacity: 0.6; }
   color: var(--texto-suave);
   font-size: 0.9rem;
 }
+.nota-orden { margin: 10px 0 2px; }

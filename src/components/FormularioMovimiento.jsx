@@ -101,12 +101,16 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const [notas, setNotas] = useState({}) // avisos chicos por bloque
   const [error, setError] = useState('')
 
-  const ordenadas = ordenarCategorias(categorias, tipo)
+  // Si el movimiento que se edita usa una categoría o un medio archivado, se
+  // muestra igual (al final y marcado), para que se vea qué tiene elegido.
+  const categoriaArchivada = categorias.find((c) => c.id === categoriaId && c.archivada && c.tipo === tipo)
+  const ordenadas = [...ordenarCategorias(categorias, tipo), ...(categoriaArchivada ? [categoriaArchivada] : [])]
   const visibles = verTodas ? ordenadas : opcionesVisibles(ordenadas, categoriaId, CATEGORIAS_A_LA_VISTA)
   const hayMas = ordenadas.length > CATEGORIAS_A_LA_VISTA
   const categoria = categorias.find((c) => c.id === categoriaId)
   const subcategorias = (categoria?.subcategorias ?? []).filter((s) => !s.archivada)
-  const medios = mediosDisponibles(mediosPago, tipo)
+  const medioArchivado = mediosPago.find((m) => m.id === medioPagoId && m.archivado)
+  const medios = [...mediosDisponibles(mediosPago, tipo), ...(medioArchivado ? [medioArchivado] : [])]
   const medioElegido = mediosPago.find((m) => m.id === medioPagoId)
   const esPendiente = agendar
   const fechaTextos = textosFecha(tipo, medioElegido)
@@ -202,7 +206,6 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     return fecha
   }
 
-
   function guardar(e) {
     e.preventDefault()
     setError('')
@@ -284,6 +287,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           {visibles.map((c) => (
             <Chip key={c.id} color={c.color} activo={c.id === categoriaId} onClick={() => elegirCategoria(c.id)}>
               {c.nombre}
+              {c.archivada && <span className="chip-detalle">archivada</span>}
             </Chip>
           ))}
           {hayMas && (
@@ -378,6 +382,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
                 <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
                   {m.nombre}
                   {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+                  {m.archivado && <span className="chip-detalle">archivado</span>}
                 </Chip>
               ))}
               {creando !== 'medio' && (
