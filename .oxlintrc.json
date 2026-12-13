@@ -17,5 +17,17 @@
   "env": {
     "browser": true,
     "es2024": true
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "scripts/**",
+        "*.config.js"
+      ],
+      "env": {
+        "node": true,
+        "es2024": true
+      }
+    }
+  ]
 }

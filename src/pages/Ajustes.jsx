@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/useAuth.js'
+import { useDatos } from '../context/useDatos.js'
+import { diasDesdeCopia } from '../services/exportar.js'
 import { cerrarSesion, mensajeDeError } from '../services/authService.js'
 
 // Ajustes: categorías, medios de pago, ajuste de saldo y cuenta del usuario.
@@ -17,11 +19,22 @@ const opciones = [
     detalle: 'Si el disponible no coincide con lo que tenés, cargá tu saldo real y registramos la diferencia',
     ruta: '/ajustes/saldo',
   },
-  { titulo: 'Exportar a Excel', detalle: 'Descargá tus movimientos como respaldo' },
+  {
+    titulo: 'Descargar mis datos',
+    detalle: 'Excel con resumen por mes, por categoría y todos tus movimientos',
+    ruta: '/ajustes/descargar',
+  },
 ]
+
+// Recordatorio de la copia de seguridad: si la última copia completa tiene más
+// de un mes, se avisa en la misma fila (en naranja, con "!").
+const DIAS_RECORDATORIO = 30
 
 export default function Ajustes() {
   const { usuario } = useAuth()
+  const { perfil } = useDatos()
+  const dias = diasDesdeCopia(perfil?.ultimaCopia)
+  const recordarCopia = dias !== null && dias > DIAS_RECORDATORIO
   const [error, setError] = useState('')
 
   // cerrarSesion borra la copia local de los datos y recarga la app en el login.
@@ -51,6 +64,9 @@ export default function Ajustes() {
               <Link to={op.ruta} className="lista-item lista-enlace">
                 <span>{op.titulo}</span>
                 <span className="texto-suave chico">{op.detalle}</span>
+                {op.ruta === '/ajustes/descargar' && recordarCopia && (
+                  <span className="chico alerta">! Tu última copia completa fue hace {dias} días</span>
+                )}
               </Link>
             </li>
           ) : (

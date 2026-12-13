@@ -23,6 +23,7 @@ import {
   doc,
   getAggregateFromServer,
   getCountFromServer,
+  getDocsFromServer,
   getDoc,
   increment,
   onSnapshot,
@@ -252,6 +253,26 @@ export async function obtenerSaldos(uid) {
   }
   const [ARS, USD] = await Promise.all([saldoDe('ARS'), saldoDe('USD')])
   return { ARS, USD }
+}
+
+// ---------------------------------------------------------------------------
+// Descargar mis datos
+// ---------------------------------------------------------------------------
+
+// Movimientos para el Excel: los del rango, o todos si rango es null.
+// Se piden AL SERVIDOR (no a la copia del celular): la copia local puede tener
+// solo una parte y el archivo tiene que estar completo. Sin conexión, falla.
+export async function obtenerMovimientosParaExportar(uid, rango) {
+  const filtros = rango
+    ? [where('fecha', '>=', Timestamp.fromDate(rango.desde)), where('fecha', '<', Timestamp.fromDate(rango.hasta))]
+    : []
+  const snap = await getDocsFromServer(query(col(uid, 'movimientos'), ...filtros, orderBy('fecha')))
+  return snap.docs.map(aObjeto)
+}
+
+// Recuerda cuándo se descargó la última copia completa (para el recordatorio).
+export function marcarCopiaCompleta(uid) {
+  return setDoc(docUsuario(uid), { ultimaCopia: serverTimestamp() }, { merge: true })
 }
 
 // ---------------------------------------------------------------------------
