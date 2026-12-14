@@ -5,20 +5,21 @@ import EditarMedioPago from '../components/EditarMedioPago.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { reactivarMedioPago } from '../services/gastosService.js'
 import { useDatos } from '../context/useDatos.js'
-import { faltanFechas, mediosDisponibles, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import { mediosDisponibles, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import { faltanFechasTarjeta } from '../services/tarjetas.js'
 
-// Detalle de cada medio en la lista: en las tarjetas, sus fechas (o que faltan).
-function detalle(medio) {
-  if (medio.tipo !== 'credito') return NOMBRES_TIPO_MEDIO[medio.tipo]
-  if (faltanFechas(medio)) return null // se muestra aparte, como alerta
-  return `Crédito · cierra el ${medio.diaCierre} · vence el ${medio.diaVencimiento}`
+// Detalle de cada medio en la lista. Las fechas de las tarjetas están en
+// Agenda → Tarjetas; acá solo se avisa si faltan.
+function detalle(medio, periodos) {
+  if (medio.tipo === 'credito' && faltanFechasTarjeta(medio, periodos)) return null // se muestra como alerta
+  return NOMBRES_TIPO_MEDIO[medio.tipo]
 }
 
-// Ajustes → Medios de pago: ver, editar (nombre y fechas de las tarjetas) y
+// Ajustes → Medios de pago: ver, editar el nombre y
 // quitar (se borra si nunca se usó; si se usó, se archiva). Los archivados se
 // pueden reactivar.
 export default function MediosPago() {
-  const { uid, mediosPago } = useDatos()
+  const { uid, mediosPago, periodos } = useDatos()
   const [verArchivados, setVerArchivados] = useState(false)
   const { mostrarAviso } = useAvisos()
   const [elegido, setElegido] = useState(null)
@@ -63,8 +64,10 @@ export default function MediosPago() {
               <button type="button" className="fila-mov" onClick={() => setElegido(m)}>
                 <span className="fila-mov-textos">
                   <span className="fila-mov-titulo">{m.nombre}</span>
-                  {detalle(m) && <span className="fila-mov-detalle">{detalle(m)}</span>}
-                  {faltanFechas(m) && <span className="etiqueta-pendiente">Crédito · faltan cierre y vencimiento</span>}
+                  {detalle(m, periodos) && <span className="fila-mov-detalle">{detalle(m, periodos)}</span>}
+                  {m.tipo === 'credito' && faltanFechasTarjeta(m, periodos) && (
+                    <span className="etiqueta-pendiente">! Crédito · faltan las fechas del resumen</span>
+                  )}
                 </span>
                 <span className="texto-suave" aria-hidden="true">
                   ›

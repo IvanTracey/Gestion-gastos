@@ -19,7 +19,11 @@ export function describir(mov, categoriasPorId, mediosPorId) {
 
   return {
     titulo: mov.concepto || subcategoria?.nombre || nombreCategoria,
-    detalle: [mov.concepto || subcategoria ? nombreCategoria : null, mov.concepto ? subcategoria?.nombre : null, medio?.nombre]
+    detalle: [
+      mov.concepto || subcategoria ? nombreCategoria : null,
+      mov.concepto ? subcategoria?.nombre : null,
+      medio?.nombre,
+    ]
       .filter(Boolean)
       .join(' · '),
     color: categoria?.color,
@@ -76,6 +80,12 @@ function inicioDelDia(fecha) {
 // - efectivo o cuenta → el día que salió la plata
 export function textosFecha(tipo, medio) {
   if (tipo === 'ingreso') return { titulo: 'Fecha de cobro' }
-  if (medio?.tipo === 'credito') return { titulo: 'Fecha de compra', ayuda: 'Define en qué resumen de la tarjeta entra.' }
+  if (medio?.tipo === 'credito')
+    return { titulo: 'Fecha de compra', ayuda: 'Define en qué resumen de la tarjeta entra.' }
   return { titulo: 'Fecha de pago' }
+}
+
+// "$ 120.000 · US$ 9,99" (los dólares solo si hay).
+export function totalPesosDolares({ ARS, USD }) {
+  return [formatearMoneda(ARS, 'ARS'), USD ? formatearMoneda(USD, 'USD') : null].filter(Boolean).join(' · ')
 }

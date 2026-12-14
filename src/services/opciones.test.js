@@ -3,12 +3,10 @@ import {
   buscarPorNombre,
   colorSiguiente,
   COLORES,
-  faltanFechas,
   marcadasIniciales,
   planSugeridas,
   planMediosIniciales,
   textoAlQuitar,
-  normalizarDia,
   mediosDisponibles,
   normalizar,
   opcionesVisibles,
@@ -85,28 +83,6 @@ describe('colorSiguiente', () => {
   it('elige el color menos usado', () => {
     expect(colorSiguiente([])).toBe(COLORES[0])
     expect(colorSiguiente([{ color: COLORES[0] }])).toBe(COLORES[1])
-  })
-})
-
-describe('normalizarDia', () => {
-  it('vacío queda sin fecha y un número válido pasa como entero', () => {
-    expect(normalizarDia('')).toBeNull()
-    expect(normalizarDia(null)).toBeNull()
-    expect(normalizarDia('15')).toBe(15)
-  })
-
-  it('rechaza días fuera de rango o con decimales', () => {
-    expect(() => normalizarDia('0', 'El día de cierre')).toThrow('El día de cierre tiene que ser un número del 1 al 31')
-    expect(() => normalizarDia('32')).toThrow()
-    expect(() => normalizarDia('2.5')).toThrow()
-  })
-})
-
-describe('faltanFechas', () => {
-  it('solo aplica a tarjetas de crédito', () => {
-    expect(faltanFechas({ tipo: 'credito', diaCierre: 5, diaVencimiento: null })).toBe(true)
-    expect(faltanFechas({ tipo: 'credito', diaCierre: 5, diaVencimiento: 15 })).toBe(false)
-    expect(faltanFechas({ tipo: 'efectivo', diaCierre: null, diaVencimiento: null })).toBe(false)
   })
 })
 

@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import {
+  claveResumen,
+  comprasPorPeriodo,
+  estadoTarjeta,
+  faltanFechasTarjeta,
+  mismoDiaMeses,
+  periodoDeCompra,
+  periodoDesdeDias,
+  periodosDeTarjeta,
+  validarFechasResumen,
+} from './tarjetas.js'
+
+const f = (a, m, d, h = 0) => new Date(a, m - 1, d, h)
+const visa = { id: 'visa', tipo: 'credito', diaCierre: null, diaVencimiento: null }
+const hoy = f(2026, 12, 14)
+
+describe('fechas', () => {
+  it('repite el mismo día; si no existe, el último del mes', () => {
+    expect(mismoDiaMeses(f(2026, 1, 31), 1)).toEqual(f(2026, 2, 28))
+    expect(mismoDiaMeses(f(2026, 1, 31), 2)).toEqual(f(2026, 3, 31)) // no arrastra el 28
+    expect(mismoDiaMeses(f(2026, 12, 25), 1)).toEqual(f(2027, 1, 25))
+    expect(mismoDiaMeses(f(2026, 3, 31), -1)).toEqual(f(2026, 2, 28))
+  })
+
+  it('arma el próximo período de una tarjeta vieja desde sus días', () => {
+    expect(periodoDesdeDias({ diaCierre: 25, diaVencimiento: 5 }, hoy)).toEqual({
+      cierre: f(2026, 12, 25),
+      vto: f(2027, 1, 5),
+    })
+    // Ya pasó el cierre de este mes: el próximo es el del mes que viene.
+    expect(periodoDesdeDias({ diaCierre: 10, diaVencimiento: 20 }, hoy)).toEqual({
+      cierre: f(2027, 1, 10),
+      vto: f(2027, 1, 20),
+    })
+    expect(periodoDesdeDias({ diaCierre: null, diaVencimiento: 5 }, hoy)).toBeNull()
+  })
+
+  it('una clave por tarjeta y mes de vencimiento', () => {
+    expect(claveResumen('visa', f(2027, 1, 5))).toBe('visa-2027-01')
+  })
+
+  it('valida las fechas cargadas a mano', () => {
+    expect(validarFechasResumen(f(2026, 12, 25), f(2027, 1, 5))).toBeNull()
+    expect(validarFechasResumen(f(2026, 12, 25), f(2026, 12, 20))).toMatch('después')
+    expect(validarFechasResumen(f(2026, 12, 25), f(2027, 2, 5))).toMatch('más de un mes')
+    expect(validarFechasResumen(null, f(2027, 1, 5))).toMatch('Completá')
+  })
+})
+
+describe('períodos', () => {
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 25), fechaVto: f(2027, 1, 5) }]
+  const rango = { desde: f(2026, 10, 1), hasta: f(2027, 2, 1) }
+
+  it('repite hacia atrás y hacia adelante desde el guardado, cubriendo todo el rango', () => {
+    const ps = periodosDeTarjeta(visa, guardados, rango, hoy)
+    // Cubre del 1/10 al 1/2: desde el que cierra antes del 1/10 hasta el que cierra después del 1/2.
+    expect(ps.map((p) => [p.clave, p.cierre.getDate(), p.guardado])).toEqual([
+      ['visa-2026-10', 25, false],
+      ['visa-2026-11', 25, false],
+      ['visa-2026-12', 25, false],
+      ['visa-2027-01', 25, true],
+      ['visa-2027-02', 25, false],
+      ['visa-2027-03', 25, false],
+    ])
+    expect(ps[3].inicio).toEqual(f(2026, 11, 25))
+  })
+
+  it('respeta un período corrido entre dos guardados', () => {
+    const corridos = [
+      ...guardados,
+      { id: 'visa-2027-03', medioPagoId: 'visa', fechaCierre: f(2027, 2, 22), fechaVto: f(2027, 3, 4) },
+    ]
+    const ps = periodosDeTarjeta(visa, corridos, { desde: f(2026, 12, 1), hasta: f(2027, 3, 1) }, hoy)
+    const cierres = ps.map((p) => `${p.cierre.getMonth() + 1}/${p.cierre.getDate()}`)
+    expect(cierres).toContain('1/25')
+    expect(cierres).toContain('2/22')
+    expect(cierres).not.toContain('2/25')
+  })
+
+  it('una tarjeta vieja sin guardados usa sus días; sin nada, no hay períodos', () => {
+    const vieja = { ...visa, diaCierre: 25, diaVencimiento: 5 }
+    expect(periodosDeTarjeta(vieja, [], rango, hoy).length).toBeGreaterThan(2)
+    expect(periodosDeTarjeta(visa, [], rango, hoy)).toEqual([])
+    expect(faltanFechasTarjeta(visa, [])).toBe(true)
+    expect(faltanFechasTarjeta(vieja, [])).toBe(false)
+    expect(faltanFechasTarjeta(visa, guardados)).toBe(false)
+  })
+
+  it('una compra del día de cierre entra en ese resumen; la del día siguiente, en el próximo', () => {
+    const ps = periodosDeTarjeta(visa, guardados, rango, hoy)
+    expect(periodoDeCompra(ps, f(2026, 12, 25, 22)).clave).toBe('visa-2027-01')
+    expect(periodoDeCompra(ps, f(2026, 12, 26, 9)).clave).toBe('visa-2027-02')
+  })
+})
+
+describe('compras y estado de la tarjeta', () => {
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 25), fechaVto: f(2027, 1, 5) }]
+  const compra = (monto, fecha, extra = {}) => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda: 'ARS',
+    monto,
+    fecha,
+    ...extra,
+  })
+  const movs = [
+    compra(30000, f(2026, 11, 20)), // período que cerró el 25/11 (vence 5/12)
+    compra(50000, f(2026, 12, 1)), // período actual
+    compra(70000, f(2026, 12, 10)),
+    compra(9.99, f(2026, 12, 12), { moneda: 'USD' }),
+    compra(1000, f(2026, 12, 2), { medioPagoId: 'otra' }), // otra tarjeta
+    compra(5000, f(2026, 12, 3), { estado: 'pendiente' }), // agendado: no es compra
+  ]
+
+  it('suma por período y moneda, solo las compras de esa tarjeta', () => {
+    const ps = periodosDeTarjeta(visa, guardados, { desde: f(2026, 10, 1), hasta: f(2027, 2, 1) }, hoy)
+    const t = comprasPorPeriodo(ps, movs, 'visa')
+    expect(t['visa-2027-01']).toMatchObject({ ARS: 120000, USD: 9.99 })
+    expect(t['visa-2027-01'].compras).toHaveLength(3)
+    expect(t['visa-2026-12'].ARS).toBe(30000)
+  })
+
+  it('la card muestra el período actual y el cerrado que todavía no venció', () => {
+    // 3 de diciembre: el resumen que cerró el 25/11 vence el 5/12 → a pagar.
+    const e = estadoTarjeta(visa, guardados, movs, f(2026, 12, 3))
+    expect(e.cerrado.periodo.clave).toBe('visa-2026-12')
+    expect(e.cerrado.ARS).toBe(30000)
+    expect(e.actual.periodo.clave).toBe('visa-2027-01')
+    // 14 de diciembre: ese resumen ya venció; queda solo el actual.
+    expect(estadoTarjeta(visa, guardados, movs, hoy).cerrado).toBeNull()
+  })
+
+  it('sin fechas, lo avisa', () => {
+    expect(estadoTarjeta(visa, [], movs, hoy)).toEqual({ sinFechas: true })
+  })
+})

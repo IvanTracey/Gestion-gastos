@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import BottomSheet from '../components/BottomSheet.jsx'
+import DetallePeriodo from '../components/DetallePeriodo.jsx'
 import FilaPendiente from '../components/FilaPendiente.jsx'
 import FormularioMovimiento from '../components/FormularioMovimiento.jsx'
 import MarcarPagado from '../components/MarcarPagado.jsx'
+import TarjetasAgenda from '../components/TarjetasAgenda.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import {
@@ -14,7 +17,7 @@ import {
   totalAPagar,
 } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
-import { escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
+import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 
 // Total de una sección por moneda: "$ 45.000 · US$ 20" (los dólares solo si hay).
 function totalTexto(movs, sumar) {
@@ -129,12 +132,18 @@ function Proyeccion({ saldos, problema, pendientes, hoy }) {
 // "Agenda": lo agendado para pagar y para cobrar (y, con el PR de tarjetas, los
 // resúmenes). Tocar uno abre "Marcar como pagado/cobrado".
 export default function Agenda() {
-  const { uid, categorias } = useDatos()
+  const { uid, categorias, mediosPago, periodos } = useDatos()
+  const location = useLocation()
+  const refTarjetas = useRef(null)
   const { mostrarAviso } = useAvisos()
   const [pendientes, setPendientes] = useState(null) // null = cargando
   const [elegido, setElegido] = useState(null)
   const [editando, setEditando] = useState(false) // en el panel: marcar como pagado o editar
   const [hoy] = useState(() => new Date())
+  // Tarjetas: compras de los últimos meses (para armar el total de cada resumen)
+  // y el panel de un resumen ({ medio, periodo, datos }; sin periodo = cargar fechas).
+  const [compras, setCompras] = useState(null)
+  const [resumen, setResumen] = useState(null)
   // Saldo para la proyección: se pide al abrir, al volver a la app y después de marcar algo.
   const [saldos, setSaldos] = useState(null)
   const [problemaSaldo, setProblemaSaldo] = useState(false)
@@ -157,6 +166,25 @@ export default function Agenda() {
       vigente = false
     }
   }, [uid, version])
+
+  // Movimientos de los últimos 3 meses: las compras con tarjeta de los
+  // resúmenes que se muestran.
+  useEffect(() => {
+    if (!uid) return
+    return escucharMovimientos(
+      uid,
+      { desde: sumarMeses(inicioDeMes(hoy), -3), hasta: sumarMeses(inicioDeMes(hoy), 1) },
+      setCompras,
+      (e) => console.error(e),
+    )
+  }, [uid, hoy])
+
+  // Llegar con "#tarjetas" (desde el aviso del inicio o desde Ajustes) lleva a esa sección.
+  useEffect(() => {
+    if (location.hash === '#tarjetas') refTarjetas.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash])
+
+  const tarjetas = useMemo(() => mediosPago.filter((m) => m.tipo === 'credito' && !m.archivado), [mediosPago])
 
   useEffect(() => {
     const alVolver = () => {
@@ -249,8 +277,40 @@ export default function Agenda() {
         />
       )}
 
-      <h2 className="subtitulo">Tarjetas</h2>
-      <p className="texto-suave">Cierre, vencimiento y total de cada tarjeta. Próximamente.</p>
+      <h2 className="subtitulo" id="tarjetas" ref={refTarjetas}>
+        Tarjetas
+      </h2>
+      <TarjetasAgenda
+        tarjetas={tarjetas}
+        periodos={periodos}
+        movimientos={compras}
+        hoy={hoy}
+        onCargarFechas={(medio) => setResumen({ medio, periodo: null, datos: null })}
+        onVerPeriodo={(medio, periodo, datos) => setResumen({ medio, periodo, datos })}
+      />
+
+      <BottomSheet
+        abierto={Boolean(resumen)}
+        onCerrar={() => setResumen(null)}
+        titulo={
+          !resumen
+            ? ''
+            : resumen.periodo
+              ? `${resumen.medio.nombre} · vence el ${resumen.periodo.vto.toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })}`
+              : `Fechas de ${resumen.medio.nombre}`
+        }
+      >
+        {resumen && (
+          <DetallePeriodo
+            key={`${resumen.medio.id}-${resumen.periodo?.clave ?? 'nuevo'}`}
+            medio={resumen.medio}
+            periodo={resumen.periodo}
+            datos={resumen.datos}
+            categoriasPorId={categoriasPorId}
+            onListo={() => setResumen(null)}
+          />
+        )}
+      </BottomSheet>
 
       <BottomSheet
         abierto={Boolean(elegido)}

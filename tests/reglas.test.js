@@ -172,14 +172,22 @@ describe('Fechas', () => {
   })
 
   it('un pendiente sí puede vencer en el futuro, y no necesita medio de pago', async () => {
-    const agendado = { estado: 'pendiente', fecha: Timestamp.now(), fechaVto: enDias(20), medioPagoId: null, impactoSaldo: 0 }
+    const agendado = {
+      estado: 'pendiente',
+      fecha: Timestamp.now(),
+      fechaVto: enDias(20),
+      medioPagoId: null,
+      impactoSaldo: 0,
+    }
     await expect(crear(agendado)).resolves.toBeDefined()
   })
 })
 
 describe('Campos', () => {
   it('ya no se acepta el campo comentario (se usa concepto)', async () => {
-    await esperarDenegado(addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), comentario: 'x' }))
+    await esperarDenegado(
+      addDoc(collection(db, 'users', ana.uid, 'movimientos'), { ...movimientoValido(), comentario: 'x' }),
+    )
   })
 })
 
@@ -257,9 +265,59 @@ describe('Categorías y medios de pago', () => {
 
   it('no se puede cambiar el tipo de un medio de pago', async () => {
     await esperarDenegado(
-      updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), { tipo: 'credito', diaCierre: 1, diaVencimiento: 10 }),
+      updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), {
+        tipo: 'credito',
+        diaCierre: 1,
+        diaVencimiento: 10,
+      }),
     )
-    await expect(updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), { nombre: 'Billetera' })).resolves.toBeUndefined()
+    await expect(
+      updateDoc(doc(db, 'users', ana.uid, 'mediosPago', 'efectivo'), { nombre: 'Billetera' }),
+    ).resolves.toBeUndefined()
+  })
+})
+
+describe('Períodos de tarjetas', () => {
+  const fecha = (a, m, d) => Timestamp.fromDate(new Date(a, m - 1, d, 12))
+  const periodo = (medioPagoId, datos = {}) => ({
+    medioPagoId,
+    fechaCierre: fecha(2026, 12, 25),
+    fechaVto: fecha(2027, 1, 5),
+    ...datos,
+  })
+  const ref = (id) => doc(db, 'users', ana.uid, 'periodos', id)
+
+  beforeAll(async () => {
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa'), medio('Visa', 'credito'))
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'billetera'), medio('Billetera', 'cuenta'))
+  })
+
+  it('acepta las fechas de un resumen de una tarjeta de crédito', async () => {
+    await setDoc(ref('visa-2027-01'), periodo('visa'))
+    await updateDoc(ref('visa-2027-01'), { fechaCierre: fecha(2026, 12, 23) }) // corregirlo también
+  })
+
+  it('rechaza un período de un medio que no es tarjeta de crédito', async () => {
+    await esperarDenegado(setDoc(ref('billetera-2027-01'), periodo('billetera')))
+  })
+
+  it('rechaza un id que no corresponde a la tarjeta', async () => {
+    await esperarDenegado(setDoc(ref('otra-2027-01'), periodo('visa')))
+  })
+
+  it('rechaza un vencimiento antes del cierre o a más de un mes', async () => {
+    await esperarDenegado(setDoc(ref('visa-2027-02'), periodo('visa', { fechaVto: fecha(2026, 12, 20) })))
+    await esperarDenegado(setDoc(ref('visa-2027-02'), periodo('visa', { fechaVto: fecha(2027, 2, 5) })))
+  })
+
+  it('rechaza campos de más', async () => {
+    await esperarDenegado(setDoc(ref('visa-2027-02'), { ...periodo('visa'), total: 100 }))
+  })
+
+  it('Ana NO puede leer ni escribir los períodos de Beto', async () => {
+    const deBeto = doc(db, 'users', beto.uid, 'periodos', 'visa-2027-01')
+    await esperarDenegado(getDoc(deBeto))
+    await esperarDenegado(setDoc(deBeto, periodo('visa')))
   })
 })
 

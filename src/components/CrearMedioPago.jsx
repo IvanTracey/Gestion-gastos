@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { fechaDesdeInput } from '../services/formato.js'
 import { NOMBRE_MAX, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import FechasResumen, { AYUDA_FECHAS } from './FechasResumen.jsx'
 import { Chip } from './Opciones.jsx'
 
 // Mini formulario para agregar un medio de pago desde la carga.
@@ -8,20 +10,23 @@ import { Chip } from './Opciones.jsx'
 export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito }) {
   const [nombre, setNombre] = useState('')
   const [tipo, setTipo] = useState('cuenta')
-  const [diaCierre, setDiaCierre] = useState('')
-  const [diaVencimiento, setDiaVencimiento] = useState('')
+  // Tarjetas: fechas del próximo resumen, o "Lo cargo después".
+  const [fechas, setFechas] = useState({ cierre: '', vto: '' })
+  const [despues, setDespues] = useState(false)
   const [error, setError] = useState('')
 
   const tipos = permitirCredito ? ['efectivo', 'cuenta', 'credito'] : ['efectivo', 'cuenta']
 
   function crear() {
     try {
-      onCrear({
-        nombre,
-        tipo,
-        diaCierre: tipo === 'credito' ? diaCierre : null,
-        diaVencimiento: tipo === 'credito' ? diaVencimiento : null,
-      })
+      let proximoResumen = null
+      if (tipo === 'credito' && !despues) {
+        if (!fechas.cierre || !fechas.vto) {
+          throw new Error('Completá las dos fechas o tocá “Lo cargo después”.')
+        }
+        proximoResumen = { cierre: fechaDesdeInput(fechas.cierre), vto: fechaDesdeInput(fechas.vto) }
+      }
+      onCrear({ nombre, tipo, proximoResumen })
     } catch (err) {
       setError(err.message)
     }
@@ -54,36 +59,24 @@ export default function CrearMedioPago({ onCrear, onCancelar, permitirCredito })
             : 'Billetes y monedas.'}
       </p>
 
-      {tipo === 'credito' && (
-        <div className="grilla-2">
-          <label className="campo">
-            <span>Día de cierre (opcional)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max="31"
-              value={diaCierre}
-              onChange={(e) => setDiaCierre(e.target.value)}
-            />
-          </label>
-          <label className="campo">
-            <span>Día de vencimiento (opcional)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="1"
-              max="31"
-              value={diaVencimiento}
-              onChange={(e) => setDiaVencimiento(e.target.value)}
-            />
-          </label>
-        </div>
-      )}
-
-      {tipo === 'credito' && (
-        <p className="campo-ayuda">Si no las sabés ahora, completalas después en Ajustes → Medios de pago.</p>
-      )}
+      {tipo === 'credito' &&
+        (despues ? (
+          <p className="campo-ayuda">
+            Las cargás después en Agenda → Tarjetas.{' '}
+            <button type="button" className="boton-enlace" onClick={() => setDespues(false)}>
+              Cargarlas ahora
+            </button>
+          </p>
+        ) : (
+          <>
+            <span className="bloque-titulo">¿Cuándo cierra y vence tu próximo resumen?</span>
+            <FechasResumen cierre={fechas.cierre} vto={fechas.vto} onCambiar={setFechas} />
+            <p className="campo-ayuda">{AYUDA_FECHAS}</p>
+            <button type="button" className="boton-texto alinear-izquierda" onClick={() => setDespues(true)}>
+              Lo cargo después
+            </button>
+          </>
+        ))}
 
       {error && <p className="error chico">{error}</p>}
       <div className="crear-opcion-fila">

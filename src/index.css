@@ -825,3 +825,70 @@ button:disabled { opacity: 0.6; }
 .cuenta .negativo { color: var(--peligro); }
 .cuenta .positivo { color: var(--exito); }
 .proyeccion .campo-ayuda { margin: 8px 0 0; }
+
+/* ---------- Tarjetas (Agenda) ---------- */
+.tarjetas { display: flex; flex-direction: column; gap: 10px; }
+.tarjeta-credito { display: flex; flex-direction: column; gap: 6px; }
+.tarjeta-credito-nombre { font-weight: 600; }
+.tarjeta-credito.sin-fechas { border-color: var(--alerta); }
+.alerta-texto { color: var(--alerta); font-weight: 600; font-size: 0.9rem; }
+.fila-periodo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--borde);
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+}
+.fila-periodo-textos { display: flex; flex-direction: column; gap: 2px; }
+.fila-periodo-titulo { font-size: 0.9rem; }
+.fila-periodo-monto { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compra-periodo {
+  display: grid;
+  grid-template-columns: 3.2em 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.compra-periodo-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compra-periodo-monto { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.boton-enlace {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--acento);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Punto naranja en "Agenda" (barra inferior) */
+.nav-icono { position: relative; display: inline-flex; }
+.nav-punto {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--alerta);
+  border: 2px solid var(--fondo);
+}
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.grilla-2 .campo { min-width: 0; }
+.grilla-2 input[type='date'] { width: 100%; min-width: 0; box-sizing: border-box; }
+.seccion-total { white-space: nowrap; }

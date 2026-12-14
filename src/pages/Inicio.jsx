@@ -17,8 +17,8 @@ import { useDatos } from '../context/useDatos.js'
 import { calcularLibre, pendientesPorMes, totalComprasCredito, totalesPorMoneda } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
-import { faltanFechas } from '../services/opciones.js'
 import { resumenPorCategoria } from '../services/presentacion.js'
+import { faltanFechasTarjeta } from '../services/tarjetas.js'
 
 const VACIO = []
 
@@ -69,7 +69,7 @@ function CardPorMes({ titulo, grupos, tipo, mes, plata }) {
 }
 
 export default function Inicio() {
-  const { uid, categorias, mediosPago, perfil } = useDatos()
+  const { uid, categorias, mediosPago, periodos, perfil } = useDatos()
   // El mes y la moneda inicial se calculan una sola vez, al abrir la pantalla.
   // Se fijan al abrir la pantalla (son dependencias de los listeners: no pueden cambiar en cada render).
   const [hoy] = useState(() => new Date())
@@ -162,7 +162,7 @@ export default function Inicio() {
   )
   const saldo = saldos?.[moneda] ?? null
   const libre = saldo === null ? null : calcularLibre(saldo, porMes.aPagar)
-  const tarjetasSinFechas = mediosPago.filter((m) => !m.archivado && faltanFechas(m))
+  const tarjetasSinFechas = mediosPago.filter((m) => !m.archivado && faltanFechasTarjeta(m, periodos))
 
   const plata = (monto) =>
     monto === null ? '—' : oculto ? `${moneda === 'USD' ? 'US$' : '$'} ••••` : formatearMoneda(monto, moneda)
@@ -189,11 +189,12 @@ export default function Inicio() {
       )}
 
       {tarjetasSinFechas.length > 0 && (
-        <Link to="/ajustes/medios" className="aviso aviso-enlace">
+        <Link to="/agenda#tarjetas" className="aviso aviso-enlace">
+          !{' '}
           {tarjetasSinFechas.length === 1
-            ? `A tu tarjeta ${tarjetasSinFechas[0].nombre} le faltan el día de cierre y el de vencimiento.`
-            : `A ${tarjetasSinFechas.length} tarjetas les faltan el día de cierre y el de vencimiento.`}{' '}
-          <strong>Completalos ›</strong>
+            ? `A tu tarjeta ${tarjetasSinFechas[0].nombre} le faltan las fechas del resumen.`
+            : `A ${tarjetasSinFechas.length} tarjetas les faltan las fechas del resumen.`}{' '}
+          <strong>Cargalas ›</strong>
         </Link>
       )}
 

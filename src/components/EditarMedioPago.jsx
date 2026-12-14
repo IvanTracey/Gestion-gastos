@@ -1,17 +1,17 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useDatos } from '../context/useDatos.js'
 import { actualizarMedioPago, contarUsos, quitarMedioPago } from '../services/gastosService.js'
 import { NOMBRE_MAX, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
 import QuitarOpcion from './QuitarOpcion.jsx'
 
-// Editar un medio de pago: el nombre y, en las tarjetas, el día de cierre y
-// el de vencimiento. El tipo no se puede cambiar (lo explicamos en pantalla).
+// Editar un medio de pago: el nombre. El tipo no se puede cambiar (lo
+// explicamos en pantalla) y las fechas de las tarjetas se cargan por
+// resumen en Agenda → Tarjetas.
 // `onQuitado(mensaje, listo)` se llama al quitarlo (borrado o archivado).
 export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
   const { uid } = useDatos()
   const [nombre, setNombre] = useState(medio.nombre)
-  const [diaCierre, setDiaCierre] = useState(medio.diaCierre ?? '')
-  const [diaVencimiento, setDiaVencimiento] = useState(medio.diaVencimiento ?? '')
   const [error, setError] = useState('')
   const esCredito = medio.tipo === 'credito'
 
@@ -20,7 +20,7 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
     setError('')
     try {
       // Escritura optimista: cerramos enseguida y avisamos si el servidor la rechaza.
-      const listo = actualizarMedioPago(uid, medio, { nombre, diaCierre, diaVencimiento })
+      const listo = actualizarMedioPago(uid, medio, { nombre })
       onGuardado(listo)
     } catch (err) {
       setError(err.message)
@@ -45,38 +45,10 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
       </p>
 
       {esCredito && (
-        <>
-          <div className="grilla-2">
-            <label className="campo">
-              <span>Día de cierre</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="31"
-                placeholder="Ej.: 25"
-                value={diaCierre}
-                onChange={(e) => setDiaCierre(e.target.value)}
-              />
-            </label>
-            <label className="campo">
-              <span>Día de vencimiento</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="31"
-                placeholder="Ej.: 7"
-                value={diaVencimiento}
-                onChange={(e) => setDiaVencimiento(e.target.value)}
-              />
-            </label>
-          </div>
-          <p className="campo-ayuda">
-            Ingresá los días que figuran en el resumen, así los gastos que cargues entran en el período real de la
-            tarjeta. Si un mes cambian, las podés modificar de nuevo.
-          </p>
-        </>
+        <p className="campo-ayuda">
+          Las fechas de cierre y vencimiento se cargan y corrigen por resumen en{' '}
+          <Link to="/agenda#tarjetas">Agenda → Tarjetas</Link>.
+        </p>
       )}
 
       {error && (

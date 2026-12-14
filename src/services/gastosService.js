@@ -40,8 +40,9 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
 import { calcularImpactoSaldo, diferenciaAjuste } from './calculos.js'
+import { claveResumen, validarFechasResumen } from './tarjetas.js'
 import { esFutura } from './formato.js'
-import { buscarPorNombre, NOMBRE_MAX, normalizarDia } from './opciones.js'
+import { buscarPorNombre, NOMBRE_MAX } from './opciones.js'
 import { CATEGORIAS_SUGERIDAS, MEDIOS_SUGERIDOS } from './sugeridos.js'
 
 export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
@@ -61,7 +62,7 @@ const nuevoId = (uid, coleccion) => doc(col(uid, coleccion)).id
 // con las fechas como Date de JavaScript.
 function aObjeto(snap) {
   const datos = snap.data()
-  for (const clave of ['fecha', 'fechaVto', 'creadoEn']) {
+  for (const clave of ['fecha', 'fechaVto', 'fechaCierre', 'creadoEn']) {
     if (datos[clave] instanceof Timestamp) datos[clave] = datos[clave].toDate()
   }
   return { id: snap.id, ...datos }
@@ -404,7 +405,7 @@ export function restaurarMovimiento(uid, mov) {
   const datos = { ...mov }
   delete datos.id
   delete datos.comentario
-  for (const clave of ['fecha', 'fechaVto', 'creadoEn']) {
+  for (const clave of ['fecha', 'fechaVto', 'fechaCierre', 'creadoEn']) {
     if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
   }
   const lote = writeBatch(db)
@@ -545,34 +546,58 @@ export function escucharMediosPago(uid, alCambiar, alFallar) {
   return onSnapshot(col(uid, 'mediosPago'), (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
 }
 
-// En las tarjetas de crédito, el día de cierre y el de vencimiento son
-// opcionales al crearlas: se pueden completar después en Ajustes.
-// Hacen falta recién para armar los períodos de la tarjeta.
-export function crearMedioPago(uid, { nombre, tipo, diaCierre = null, diaVencimiento = null }) {
+// Crea un medio de pago. En las tarjetas de crédito se pueden cargar las
+// fechas del próximo resumen (`proximoResumen: { cierre, vto }`): se guarda
+// el período en el mismo lote. Si no, quedan para después ("Lo cargo después").
+export function crearMedioPago(uid, { nombre, tipo, proximoResumen = null }) {
   if (!TIPOS_MEDIO_PAGO.includes(tipo)) throw new Error('Tipo de medio de pago inválido')
-  const esCredito = tipo === 'credito'
   const datos = {
     nombre: validarNombre(nombre),
     tipo,
     archivado: false,
-    // Cierre y vencimiento solo tienen sentido en las tarjetas de crédito.
-    diaCierre: esCredito ? normalizarDia(diaCierre, 'El día de cierre') : null,
-    diaVencimiento: esCredito ? normalizarDia(diaVencimiento, 'El día de vencimiento') : null,
+    // Días de cierre y vencimiento: solo los tienen las tarjetas viejas
+    // (antes de los períodos). Las nuevas usan la colección `periodos`.
+    diaCierre: null,
+    diaVencimiento: null,
   }
   const id = nuevoId(uid, 'mediosPago')
-  return { id, listo: setDoc(docRef(uid, 'mediosPago', id), datos) }
+  const lote = writeBatch(db)
+  lote.set(docRef(uid, 'mediosPago', id), datos)
+  if (tipo === 'credito' && proximoResumen) {
+    lote.set(...periodoParaGuardar(uid, id, null, proximoResumen))
+  }
+  return { id, listo: lote.commit() }
 }
 
-// El tipo no se puede cambiar (cambiaría el saldo de todo el historial):
-// solo se edita el nombre y, en las tarjetas, las fechas. Las reglas de
-// Firestore también lo impiden.
-export function actualizarMedioPago(uid, medio, { nombre, diaCierre, diaVencimiento }) {
-  const cambios = { nombre: validarNombre(nombre) }
-  if (medio.tipo === 'credito') {
-    cambios.diaCierre = normalizarDia(diaCierre, 'El día de cierre')
-    cambios.diaVencimiento = normalizarDia(diaVencimiento, 'El día de vencimiento')
-  }
-  return updateDoc(docRef(uid, 'mediosPago', medio.id), cambios)
+// Solo se edita el nombre: el tipo no se puede cambiar (cambiaría el saldo de
+// todo el historial) y las fechas de las tarjetas se manejan por período.
+export function actualizarMedioPago(uid, medio, { nombre }) {
+  return updateDoc(docRef(uid, 'mediosPago', medio.id), { nombre: validarNombre(nombre) })
+}
+
+// ---------------------------------------------------------------------------
+// Períodos de las tarjetas
+// ---------------------------------------------------------------------------
+
+export function escucharPeriodos(uid, alCambiar, alFallar) {
+  return onSnapshot(col(uid, 'periodos'), (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
+}
+
+// [ref, datos] de un período. `clave`: la del período que se corrige (se
+// conserva aunque cambie el mes de vencimiento); null para uno nuevo.
+function periodoParaGuardar(uid, medioId, clave, { cierre, vto }) {
+  const error = validarFechasResumen(cierre, vto)
+  if (error) throw new Error(error)
+  return [
+    docRef(uid, 'periodos', clave ?? claveResumen(medioId, vto)),
+    { medioPagoId: medioId, fechaCierre: Timestamp.fromDate(cierre), fechaVto: Timestamp.fromDate(vto) },
+  ]
+}
+
+// Guarda las fechas de un período (cargarlas por primera vez o corregirlas).
+// Los períodos siguientes repiten estas fechas hasta que se corrija otro.
+export function guardarPeriodo(uid, medioId, clave, fechas) {
+  return setDoc(...periodoParaGuardar(uid, medioId, clave, fechas))
 }
 
 // Quitar: si nunca se usó se borra; si se usó, se archiva.

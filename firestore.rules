@@ -91,6 +91,17 @@ service cloud.firestore {
               : d.diaCierre == null && d.diaVencimiento == null);
     }
 
+    function periodoValido(uid, id, d) {
+      return d.keys().hasOnly(['medioPagoId', 'fechaCierre', 'fechaVto'])
+        && d.keys().hasAll(['medioPagoId', 'fechaCierre', 'fechaVto'])
+        && d.medioPagoId is string
+        && id.matches(d.medioPagoId + '-[0-9]{4}-[0-9]{2}')
+        && d.fechaCierre is timestamp && d.fechaVto is timestamp
+        && d.fechaVto > d.fechaCierre
+        && d.fechaVto < d.fechaCierre + duration.value(32, 'd')
+        && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito';
+    }
+
     match /users/{uid} {
       // El documento del usuario (nombre visible, últimos valores usados).
       allow read, write: if esDueno(uid);
@@ -121,6 +132,17 @@ service cloud.firestore {
         // viejos se calculó con ese tipo.
         allow update: if esDueno(uid) && medioValido(request.resource.data)
           && request.resource.data.tipo == resource.data.tipo;
+        allow delete: if esDueno(uid);
+      }
+
+      // Períodos de las tarjetas de crédito (fechas de cierre y vencimiento
+      // cargadas o corregidas por el usuario). El id es "{medio}-{AAAA-MM}"
+      // (mes de vencimiento): un resumen por mes, sin duplicados. El medio
+      // tiene que ser una tarjeta de crédito (getAfter: puede crearse en el
+      // mismo lote que la tarjeta).
+      match /periodos/{id} {
+        allow read: if esDueno(uid);
+        allow create, update: if esDueno(uid) && periodoValido(uid, id, request.resource.data);
         allow delete: if esDueno(uid);
       }
 

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import BottomNav from './BottomNav.jsx'
+import { faltanFechasTarjeta } from '../services/tarjetas.js'
 import BottomSheet from './BottomSheet.jsx'
 import FormularioMovimiento from './FormularioMovimiento.jsx'
 import { useAvisos } from '../context/useAvisos.js'
@@ -19,7 +20,7 @@ const TEXTO_GUARDADO = {
 // Estructura común a todas las pantallas.
 // <Outlet /> es el "hueco" donde React Router dibuja la pantalla activa.
 export default function Layout() {
-  const { uid, cargando, error, reintentar, perfil } = useDatos()
+  const { uid, cargando, error, reintentar, perfil, mediosPago, periodos } = useDatos()
   const [cargaAbierta, setCargaAbierta] = useState(false)
   const { mostrarAviso } = useAvisos()
 
@@ -80,7 +81,10 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <BottomNav onAgregar={() => setCargaAbierta(true)} />
+      <BottomNav
+        onAgregar={() => setCargaAbierta(true)}
+        alertaAgenda={mediosPago.some((m) => !m.archivado && faltanFechasTarjeta(m, periodos))}
+      />
 
       <BottomSheet abierto={cargaAbierta} onCerrar={cerrarCarga} titulo="Nuevo movimiento">
         {/* Si la carga falló, lo decimos acá: si no, el panel quedaría en "Cargando…" para siempre. */}
