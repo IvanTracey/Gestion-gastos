@@ -256,6 +256,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .boton-primario:disabled { opacity: 0.6; cursor: wait; }
 .boton-secundario { border: 1px solid var(--borde); background: transparent; color: var(--texto); }
 .boton-secundario.peligro { color: var(--peligro); margin-top: 8px; }
+.boton-secundario.acento { border-color: var(--acento-fuerte); color: var(--acento); }
 .boton-texto {
   border: 0;
   background: transparent;

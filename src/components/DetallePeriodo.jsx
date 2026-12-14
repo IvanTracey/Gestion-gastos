@@ -85,7 +85,7 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
         ) : (
           <button
             type="submit"
-            className={pendiente ? 'boton-secundario' : 'boton-primario'}
+            className={pendiente ? 'boton-secundario acento' : 'boton-primario'}
             disabled={periodo && !cambio}
           >
             {periodo ? 'Guardar fechas' : 'Cargar fechas'}
