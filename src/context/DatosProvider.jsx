@@ -38,7 +38,12 @@ export function DatosProvider({ children }) {
     const desuscribir = [
       escucharCategorias(uid, setCategorias, alFallar),
       escucharMediosPago(uid, setMediosPago, alFallar),
-      escucharPeriodos(uid, setPeriodos, alFallar),
+      // Los períodos de las tarjetas no son imprescindibles: si fallan (por ejemplo,
+      // reglas de Firestore sin publicar), la app sigue andando sin ellos.
+      escucharPeriodos(uid, setPeriodos, (e) => {
+        console.error('No se pudieron cargar los períodos de las tarjetas', e)
+        setPeriodos([])
+      }),
       escucharUsuario(uid, setPerfil, alFallar),
     ]
     // Al salir (cerrar sesión), dejamos de escuchar todo.
