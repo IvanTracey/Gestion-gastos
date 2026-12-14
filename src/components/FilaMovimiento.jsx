@@ -5,6 +5,9 @@ import { fechaCorta } from '../services/formato.js'
 export default function FilaMovimiento({ mov, categoriasPorId, mediosPorId, onTocar }) {
   const d = describir(mov, categoriasPorId, mediosPorId)
   const suma = esPositivo(mov)
+  // Vencido (o atrasado, en cobros): en rojo y con "!", igual que en la Agenda.
+  const estado = mov.estado === 'pendiente' ? textoEstado(mov) : null
+  const vencida = estado === 'Vencido' || estado === 'Atrasado'
 
   return (
     <li>
@@ -14,13 +17,15 @@ export default function FilaMovimiento({ mov, categoriasPorId, mediosPorId, onTo
           <span className="fila-mov-titulo">{d.titulo}</span>
           {d.detalle && <span className="fila-mov-detalle">{d.detalle}</span>}
           {mov.estado === 'pendiente' && (
-            <span className="etiqueta-pendiente">
-              {textoEstado(mov)}
+            <span className={`etiqueta-pendiente ${vencida ? 'vencida' : ''}`}>
+              {vencida ? `! ${estado}` : estado}
               {mov.fechaVto ? ` · ${mov.tipo === 'ingreso' ? 'esperado' : 'vence'} ${fechaCorta(mov.fechaVto)}` : ''}
             </span>
           )}
         </span>
-        <span className={`fila-mov-monto ${suma ? 'positivo' : ''} ${mov.estado === 'pendiente' ? 'pendiente' : ''}`}>
+        <span
+          className={`fila-mov-monto ${suma ? 'positivo' : ''} ${mov.estado === 'pendiente' ? 'pendiente' : ''} ${vencida ? 'vencida' : ''}`}
+        >
           {montoConSigno(mov)}
         </span>
       </button>

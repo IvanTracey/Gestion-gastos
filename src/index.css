@@ -465,6 +465,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .fila-mov-monto.positivo { color: var(--exito); }
 .fila-mov-monto.pendiente { color: var(--alerta); }
 .etiqueta-pendiente { font-size: 0.75rem; color: var(--alerta); }
+.etiqueta-pendiente.vencida, .fila-mov-monto.pendiente.vencida { color: var(--peligro); }
+.etiqueta-pendiente.vencida { font-weight: 600; }
 
 /* ---------- Detalle de un movimiento ---------- */
 .detalle-mov { display: flex; flex-direction: column; gap: 16px; }
