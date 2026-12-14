@@ -43,23 +43,31 @@ function guardarOcultar(valor) {
 // Primera palabra de "Diciembre 2026".
 const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
 
-// Card "A pagar" o "A cobrar": el mes actual siempre (es la referencia); lo
-// vencido/atrasado y el mes siguiente, solo si tienen algo.
-function CardPorMes({ titulo, grupos, tipo, mes, plata }) {
+// Card "A pagar" o "A cobrar". El mes actual va siempre (es la referencia).
+// Las filas de vencido/atrasado y del mes siguiente aparecen si alguna de las
+// DOS cards tiene algo (`filas`): así quedan alineadas y de la misma altura.
+// En la card que no tiene nada en esa fila, se ve apagada y sin "!".
+function CardPorMes({ titulo, grupos, tipo, mes, plata, filas }) {
   const textoVencido = tipo === 'pagar' ? 'Vencido' : 'Atrasado'
+  const sinVencido = tipo === 'pagar' ? 'Sin vencidos' : 'Sin atrasados'
   return (
     <Link to={`/agenda?ver=${tipo}`} className="tarjeta-dato tarjeta-enlace por-mes">
       <span className="etiqueta">{titulo}</span>
-      {grupos.vencido > 0 && (
-        <span className="fila-mes vencida">
-          <span>! {textoVencido}</span>
-          <span>{plata(grupos.vencido)}</span>
-        </span>
-      )}
+      {filas.vencido &&
+        (grupos.vencido > 0 ? (
+          <span className="fila-mes vencida">
+            <span>! {textoVencido}</span>
+            <span>{plata(grupos.vencido)}</span>
+          </span>
+        ) : (
+          <span className="fila-mes vencida apagada">
+            <span>{sinVencido}</span>
+          </span>
+        ))}
       <span className="mes-actual">{soloMes(mes)}</span>
       <span className={`valor ${tipo === 'pagar' ? 'alerta' : 'positivo'}`}>{plata(grupos.actual)}</span>
-      {grupos.siguiente > 0 && (
-        <span className="fila-mes">
+      {filas.siguiente && (
+        <span className={`fila-mes ${grupos.siguiente > 0 ? '' : 'apagada'}`}>
           <span>{soloMes(sumarMeses(mes, 1))}</span>
           <span>{plata(grupos.siguiente)}</span>
         </span>
@@ -162,6 +170,11 @@ export default function Inicio() {
   )
   const saldo = saldos?.[moneda] ?? null
   const libre = saldo === null ? null : calcularLibre(saldo, porMes.aPagar)
+  // Filas que se muestran en las dos cards (si alguna tiene algo en esa fila).
+  const filas = {
+    vencido: porMes.aPagar.vencido > 0 || porMes.aCobrar.vencido > 0,
+    siguiente: porMes.aPagar.siguiente > 0 || porMes.aCobrar.siguiente > 0,
+  }
   const tarjetasSinFechas = mediosPago.filter((m) => !m.archivado && faltanFechasTarjeta(m, periodos))
 
   const plata = (monto) =>
@@ -251,9 +264,9 @@ export default function Inicio() {
       </div>
 
       {/* Lo que sale y lo que entra, lado a lado y por mes. Las dos llevan a la Agenda. */}
-      <div className="grilla-2 arriba">
-        <CardPorMes titulo="A pagar" grupos={porMes.aPagar} tipo="pagar" mes={mes} plata={plata} />
-        <CardPorMes titulo="A cobrar" grupos={porMes.aCobrar} tipo="cobrar" mes={mes} plata={plata} />
+      <div className="grilla-2">
+        <CardPorMes titulo="A pagar" grupos={porMes.aPagar} tipo="pagar" mes={mes} plata={plata} filas={filas} />
+        <CardPorMes titulo="A cobrar" grupos={porMes.aCobrar} tipo="cobrar" mes={mes} plata={plata} filas={filas} />
       </div>
 
       <div className="tarjeta-dato libre">

@@ -20,6 +20,7 @@ import {
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
+import { useBorrarMovimiento } from '../hooks/useBorrarMovimiento.js'
 
 // Total de una sección por moneda: "$ 45.000 · US$ 20" (los dólares solo si hay).
 function totalTexto(movs, sumar) {
@@ -259,6 +260,8 @@ export default function Agenda() {
     setEditando(false)
   }, [])
 
+  const borrarMov = useBorrarMovimiento()
+
   function alEditar({ listo }) {
     cerrar()
     mostrarAviso({ mensaje: 'Cambios guardados' })
@@ -395,7 +398,15 @@ export default function Agenda() {
       >
         {elegido && editando && <FormularioMovimiento original={elegido} onGuardado={alEditar} />}
         {elegido && !editando && (
-          <MarcarPagado mov={elegido} onListo={alConfirmar} onEditar={() => setEditando(true)} />
+          <MarcarPagado
+            mov={elegido}
+            onListo={alConfirmar}
+            onEditar={() => setEditando(true)}
+            onBorrar={() => {
+              cerrar()
+              borrarMov(elegido)
+            }}
+          />
         )}
       </BottomSheet>
     </section>

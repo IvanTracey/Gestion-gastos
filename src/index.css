@@ -913,3 +913,5 @@ button:disabled { opacity: 0.6; }
   cursor: pointer;
 }
 .proyeccion-linea .negativo { color: var(--peligro); }
+/* Fila sin datos en una card (está porque la card de al lado sí tiene): apagada, sin "!" */
+.fila-mes.apagada { color: var(--texto-suave); opacity: 0.6; font-weight: 400; }

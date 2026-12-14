@@ -6,11 +6,12 @@ import { mediosDisponibles } from '../services/opciones.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import ElegirFecha from './ElegirFecha.jsx'
 import { Bloque, Chip } from './Opciones.jsx'
+import ConfirmarBorrado from './ConfirmarBorrado.jsx'
 
 // Confirmar el pago (o el cobro) de algo agendado: acá se elige cómo se pagó,
 // porque recién ahora se sabe con certeza. Monto precargado con el estimado.
 // `onListo(listo)` recibe la promesa de la escritura (escritura optimista).
-export default function MarcarPagado({ mov, onListo, onEditar }) {
+export default function MarcarPagado({ mov, onListo, onEditar, onBorrar }) {
   const { uid, categorias, mediosPago, perfil } = useDatos()
   const esIngreso = mov.tipo === 'ingreso'
   const medios = mediosDisponibles(mediosPago, mov.tipo)
@@ -96,6 +97,10 @@ export default function MarcarPagado({ mov, onListo, onEditar }) {
         <button type="button" className="boton-texto" onClick={onEditar}>
           Editar lo agendado
         </button>
+      )}
+      {/* Borrar lo agendado también desde la Agenda (no solo desde Movimientos). */}
+      {onBorrar && (
+        <ConfirmarBorrado texto={esIngreso ? 'Borrar este cobro' : 'Borrar este pago'} onBorrar={onBorrar} />
       )}
     </form>
   )

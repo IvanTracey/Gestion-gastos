@@ -10,7 +10,8 @@ import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { agruparPorDia, filtrarMovimientos, TIPOS_FILTRO, totalesPorMoneda } from '../services/calculos.js'
 import { etiquetaDia, formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
-import { borrarMovimiento, escucharMovimientos, restaurarMovimiento } from '../services/gastosService.js'
+import { escucharMovimientos } from '../services/gastosService.js'
+import { useBorrarMovimiento } from '../hooks/useBorrarMovimiento.js'
 
 const SIN_MOVIMIENTOS = [] // fuera del componente: siempre la misma lista vacía
 
@@ -118,23 +119,10 @@ export default function Movimientos() {
     listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
   }
 
+  const borrarMov = useBorrarMovimiento()
   function borrar(mov) {
     setElegido(null)
-    borrarMovimiento(uid, mov.id, mov.categoriaId).catch((e) =>
-      mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }),
-    )
-    mostrarAviso({
-      mensaje: mov.tipo === 'ajuste' ? 'Ajuste borrado' : 'Movimiento borrado',
-      accion: {
-        texto: 'Deshacer',
-        alTocar: () => {
-          restaurarMovimiento(uid, mov).catch((e) =>
-            mostrarAviso({ mensaje: `No se pudo deshacer: ${e.message}`, error: true }),
-          )
-          mostrarAviso({ mensaje: 'Listo, lo recuperamos.' })
-        },
-      },
-    })
+    borrarMov(mov)
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import ConfirmarBorrado from './ConfirmarBorrado.jsx'
 import { etiquetaDia, fechaCorta } from '../services/formato.js'
 import { NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
@@ -10,7 +10,6 @@ const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso', ajuste: 'Ajuste de sal
 // Si está pendiente, ofrece marcarlo como pagado (o cobrado). Los gastos e
 // ingresos se pueden editar; los ajustes y pagos de resumen tienen su propio lugar.
 export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, onBorrar, onMarcarPagado, onEditar }) {
-  const [confirmando, setConfirmando] = useState(false)
   const d = describir(mov, categoriasPorId, mediosPorId)
 
   const filas = [
@@ -39,35 +38,19 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
         ))}
       </dl>
 
-      {mov.estado === 'pendiente' && !confirmando && (
+      {mov.estado === 'pendiente' && (
         <button type="button" className="boton-primario" onClick={() => onMarcarPagado(mov)}>
           {mov.tipo === 'ingreso' ? 'Marcar como cobrado' : 'Marcar como pagado'}
         </button>
       )}
 
-      {!confirmando && (mov.tipo === 'gasto' || mov.tipo === 'ingreso') && (
+      {(mov.tipo === 'gasto' || mov.tipo === 'ingreso') && (
         <button type="button" className="boton-secundario" onClick={() => onEditar(mov)}>
           Editar
         </button>
       )}
 
-      {confirmando ? (
-        <div className="detalle-confirmar" role="alert">
-          <p>¿Seguro que querés borrarlo? No se puede deshacer.</p>
-          <div className="grilla-2">
-            <button type="button" className="boton-secundario" onClick={() => setConfirmando(false)}>
-              Cancelar
-            </button>
-            <button type="button" className="boton-peligro" onClick={() => onBorrar(mov)}>
-              Sí, borrar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="boton-secundario peligro" onClick={() => setConfirmando(true)}>
-          Borrar movimiento
-        </button>
-      )}
+      <ConfirmarBorrado onBorrar={() => onBorrar(mov)} />
     </div>
   )
 }
