@@ -925,3 +925,4 @@ button:disabled { opacity: 0.6; }
 /* Resúmenes anteriores (dentro de la card de cada tarjeta) */
 .historial { border-top: 1px solid var(--borde); padding-top: 4px; display: flex; flex-direction: column; }
 .historial-boton { align-self: flex-start; padding-left: 0; }
+.historial-adeuda { color: var(--peligro); font-weight: 700; }

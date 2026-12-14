@@ -27,6 +27,7 @@ function FilaPeriodo({ titulo, datos, pendiente, onTocar }) {
 // Agenda → Tarjetas: una card por tarjeta de crédito activa.
 // - Sin fechas: aviso naranja con "!" y "Cargar fechas".
 // - Con fechas: el resumen que ya cerró y todavía no vence (si hay) y el período actual.
+// - Abajo, los resúmenes anteriores (con "!" si alguno vencido falta pagar).
 export default function TarjetasAgenda({
   tarjetas,
   periodos,
@@ -37,6 +38,8 @@ export default function TarjetasAgenda({
   onVerPeriodo,
 }) {
   const pendienteDe = (periodo) => resumenes.find((r) => r.periodo.clave === periodo.clave) ?? null
+  // Algún resumen de esta tarjeta ya venció y falta pagarlo: "!" en "Ver resúmenes anteriores".
+  const adeuda = (medio) => resumenes.some((r) => r.medio.id === medio.id && r.vencido)
   if (tarjetas.length === 0) {
     return (
       <p className="texto-suave">
@@ -83,6 +86,7 @@ export default function TarjetasAgenda({
               medio={medio}
               periodos={periodos}
               hoy={hoy}
+              adeuda={adeuda(medio)}
               onVer={(periodo, datos, pendiente) => onVerPeriodo(medio, periodo, datos, pendiente)}
             />
           </div>

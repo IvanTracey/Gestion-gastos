@@ -12,7 +12,9 @@ const MESES_MAXIMO = 60
 // antiguo, con su estado. Lee los movimientos recién al abrirse (12 meses, y
 // "Ver más antiguos" suma de a 12), así la pestaña no carga todo el historial.
 // Tocar uno abre el mismo panel que los actuales (compras y fechas).
-export default function HistorialTarjeta({ medio, periodos, hoy, onVer }) {
+// `adeuda` (calculado afuera, sin abrir la lista) marca con "!" que hay un
+// resumen vencido sin pagar.
+export default function HistorialTarjeta({ medio, periodos, hoy, adeuda = false, onVer }) {
   const { uid } = useDatos()
   const [abierto, setAbierto] = useState(false)
   const [meses, setMeses] = useState(MESES_POR_TANDA)
@@ -58,6 +60,12 @@ export default function HistorialTarjeta({ medio, periodos, hoy, onVer }) {
         onClick={() => setAbierto((a) => !a)}
       >
         {abierto ? 'Ocultar resúmenes anteriores ▴' : 'Ver resúmenes anteriores ▾'}
+        {adeuda && (
+          <span className="historial-adeuda" aria-label="(hay uno sin pagar)">
+            {' '}
+            !
+          </span>
+        )}
       </button>
       {abierto &&
         (movimientos === null ? (
