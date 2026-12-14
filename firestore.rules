@@ -46,7 +46,8 @@ service cloud.firestore {
     function movimientoValido(uid, d) {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
-          'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn'])
+          'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
+          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
@@ -57,7 +58,23 @@ service cloud.firestore {
         // Lo pagado no puede tener fecha futura (lo futuro se agenda como pendiente).
         // Un día de margen: el "hoy" del celular puede ir adelantado respecto del servidor.
         && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd'))
-        && impactoCorrecto(uid, d);
+        && impactoCorrecto(uid, d)
+        && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
+        // yaPagada: compra con tarjeta de un resumen que ya venció y se dio por pagado.
+        && (!('yaPagada' in d) || (d.yaPagada is bool && (d.yaPagada == false
+            || (d.tipo == 'gasto' && d.estado == 'pagado'))));
+    }
+
+    // Pago de resumen: dice qué resumen paga (periodoId) y qué parte cancela
+    // (cubreMoneda y cubreMonto; la parte en dólares se puede pagar con pesos).
+    // Se paga con efectivo o dinero en cuenta, nunca con otra tarjeta.
+    function pagoResumenValido(uid, d) {
+      return d.estado == 'pagado'
+        && d.periodoId is string
+        && d.cubreMoneda in ['ARS', 'USD']
+        && d.cubreMonto is number && d.cubreMonto > 0
+        && d.medioPagoId is string
+        && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo != 'credito';
     }
 
     // ---------------- Categorías ----------------
@@ -92,7 +109,8 @@ service cloud.firestore {
     }
 
     function periodoValido(uid, id, d) {
-      return d.keys().hasOnly(['medioPagoId', 'fechaCierre', 'fechaVto'])
+      return d.keys().hasOnly(['medioPagoId', 'fechaCierre', 'fechaVto', 'pagadoAntes'])
+        && (!('pagadoAntes' in d) || d.pagadoAntes is bool)
         && d.keys().hasAll(['medioPagoId', 'fechaCierre', 'fechaVto'])
         && d.medioPagoId is string
         && id.matches(d.medioPagoId + '-[0-9]{4}-[0-9]{2}')

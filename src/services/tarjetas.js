@@ -62,7 +62,13 @@ export function faltanFechasTarjeta(medio, periodos) {
 export function periodosDeTarjeta(medio, guardados, { desde, hasta }, hoy = new Date()) {
   const propios = guardados
     .filter((p) => p.medioPagoId === medio.id)
-    .map((p) => ({ clave: p.id, cierre: soloDia(p.fechaCierre), vto: soloDia(p.fechaVto), guardado: true }))
+    .map((p) => ({
+      clave: p.id,
+      cierre: soloDia(p.fechaCierre),
+      vto: soloDia(p.fechaVto),
+      guardado: true,
+      pagadoAntes: Boolean(p.pagadoAntes),
+    }))
     .sort((a, b) => a.cierre - b.cierre)
 
   let anclas = propios
@@ -120,12 +126,17 @@ const esCompraDe = (medioId) => (m) => m.tipo === 'gasto' && m.estado === 'pagad
 
 // Total y compras de cada período: { [clave]: { ARS, USD, compras } }
 export function comprasPorPeriodo(periodos, movimientos, medioId) {
-  const totales = Object.fromEntries(periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [] }]))
+  const totales = Object.fromEntries(
+    periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [], yaPagado: { ARS: 0, USD: 0 } }]),
+  )
   for (const m of movimientos.filter(esCompraDe(medioId))) {
     const p = periodoDeCompra(periodos, m.fecha)
-    if (!p) continue
+    // Antes del inicio del período (si se pasó un solo período, por ejemplo): no es de este resumen.
+    if (!p || (p.inicio && m.fecha <= finDelDia(p.inicio))) continue
     const t = totales[p.clave]
     t[m.moneda] = Math.round((t[m.moneda] + m.monto) * 100) / 100
+    // Compras cargadas en un resumen que ya venció y se dio por pagado (ver resumenVencidoDeCompra).
+    if (m.yaPagada) t.yaPagado[m.moneda] = Math.round((t.yaPagado[m.moneda] + m.monto) * 100) / 100
     t.compras.push(m)
   }
   for (const t of Object.values(totales)) t.compras.sort((a, b) => b.fecha - a.fecha)
@@ -164,4 +175,138 @@ export function validarFechasResumen(cierre, vto) {
   if (vto <= cierre) return 'El vencimiento tiene que ser después del cierre.'
   if ((vto - cierre) / DIA > 31) return 'Entre el cierre y el vencimiento no puede haber más de un mes.'
   return null
+}
+
+// ---------------------------------------------------------------------------
+// El resumen como pago (PR #14)
+// ---------------------------------------------------------------------------
+// El resumen NO se guarda: se calcula a partir de las compras del período,
+// menos lo que ya se pagó. Cada "Pago de resumen" (movimiento tipo
+// pagoResumen) indica qué resumen paga (`periodoId`) y qué parte cancela:
+// `cubreMoneda` y `cubreMonto`. Ejemplo: la parte en dólares pagada con
+// pesos es un movimiento en ARS que cubre US$ 9,99.
+// Si se borra un pago, el resumen vuelve a aparecer solo.
+
+const redondear = (n) => Math.round(n * 100) / 100
+
+// Lo cubierto por los pagos de cada resumen: { [periodoId]: { ARS, USD } }
+export function cubiertoPorResumen(movimientos) {
+  const cubierto = {}
+  for (const m of movimientos) {
+    if (m.tipo !== 'pagoResumen' || !m.periodoId) continue
+    const c = (cubierto[m.periodoId] ??= { ARS: 0, USD: 0 })
+    c[m.cubreMoneda] = redondear(c[m.cubreMoneda] + m.cubreMonto)
+  }
+  return cubierto
+}
+
+// Resúmenes a pagar de todas las tarjetas, listos para "A pagar":
+//   { id, esResumen, tipo: 'resumen', estado: 'pendiente', medio, periodo,
+//     fechaVto, abierto, montos: { ARS, USD } (lo que falta), total, cubierto }
+// Entran los que ya cerraron y el período en curso (abierto: todavía suma
+// compras). No entran los marcados "Ya estaba pagado" ni los ya cubiertos.
+export function resumenesPendientes(tarjetas, guardados, movimientos, hoy = new Date()) {
+  const base = soloDia(hoy)
+  const cubierto = cubiertoPorResumen(movimientos)
+  const items = []
+  for (const medio of tarjetas) {
+    if (faltanFechasTarjeta(medio, guardados)) continue
+    const periodos = periodosDeTarjeta(
+      medio,
+      guardados,
+      { desde: mismoDiaMeses(base, -4), hasta: mismoDiaMeses(base, 1) },
+      hoy,
+    )
+    const totales = comprasPorPeriodo(periodos, movimientos, medio.id)
+    const iActual = periodos.findIndex((p) => p.cierre >= base)
+    periodos.forEach((periodo, i) => {
+      if (iActual >= 0 && i > iActual) return // períodos futuros: todavía no tienen compras
+      if (periodo.pagadoAntes) return
+      const total = { ARS: totales[periodo.clave].ARS, USD: totales[periodo.clave].USD }
+      const pagado = cubierto[periodo.clave] ?? { ARS: 0, USD: 0 }
+      const yaPagado = totales[periodo.clave].yaPagado
+      const montos = {
+        ARS: Math.max(0, redondear(total.ARS - pagado.ARS - yaPagado.ARS)),
+        USD: Math.max(0, redondear(total.USD - pagado.USD - yaPagado.USD)),
+      }
+      if (montos.ARS === 0 && montos.USD === 0) return
+      items.push({
+        id: `resumen-${periodo.clave}`,
+        esResumen: true,
+        tipo: 'resumen',
+        estado: 'pendiente',
+        medio,
+        periodo,
+        fechaVto: periodo.vto,
+        abierto: i === iActual,
+        vencido: periodo.vto < base,
+        montos,
+        total,
+        cubierto: pagado,
+      })
+    })
+  }
+  return items.sort((a, b) => a.fechaVto - b.fechaVto)
+}
+
+// Diferencia entre lo pagado y lo que falta del resumen, en una parte.
+// > 0: pagaste de más (falta cargar algo, impuestos o cargos).
+// < 0: pagaste de menos (pago parcial, un gasto de más o un descuento).
+export function diferenciaPago(pagado, pendiente) {
+  return redondear(pagado - pendiente)
+}
+
+// Cuánto cancela un pago de una parte, según qué pasó con la diferencia:
+//   'parcial'    → cancela solo lo pagado (el resto sigue pendiente).
+//   'descuento'  → cancela todo lo pendiente (pagaste menos por un descuento).
+//   'gasto'      → pagaste de más: se carga un gasto por la diferencia, así
+//                  que se cancela lo pagado (el pendiente pasa a ser igual).
+//   sin diferencia → cancela todo lo pendiente.
+export function montoCubierto(pagado, pendiente, motivo) {
+  const dif = diferenciaPago(pagado, pendiente)
+  if (dif === 0) return pendiente
+  if (dif < 0) return motivo === 'parcial' ? pagado : pendiente
+  return pagado
+}
+
+// Al cargar una compra con tarjeta: si su fecha cae en un resumen que ya
+// venció, devuelve ese período (para darla por pagada de entrada: lo normal es
+// que ese resumen ya se haya pagado). Si no, null.
+export function resumenVencidoDeCompra(medio, guardados, fecha, hoy = new Date()) {
+  if (!medio || medio.tipo !== 'credito' || !fecha) return null
+  const periodos = periodosDeTarjeta(
+    medio,
+    guardados,
+    { desde: mismoDiaMeses(soloDia(fecha), -1), hasta: mismoDiaMeses(soloDia(fecha), 1) },
+    hoy,
+  )
+  const periodo = periodoDeCompra(periodos, fecha)
+  return periodo && periodo.vto < soloDia(hoy) ? periodo : null
+}
+
+// Resúmenes anteriores de una tarjeta (los que ya vencieron), del más reciente
+// al más antiguo, para "Ver resúmenes anteriores". `movimientos` tiene que
+// cubrir desde `desde` (compras y pagos). Solo los que tienen compras y que
+// empiezan dentro del rango (si no, el total quedaría incompleto). Cada uno:
+//   { periodo, total: { ARS, USD }, falta: { ARS, USD }, estado, compras }
+//   estado: 'pagado' | 'pendiente' | 'antes' ("Ya estaba pagado")
+export function historialTarjeta(medio, guardados, movimientos, desde, hoy = new Date()) {
+  const base = soloDia(hoy)
+  const periodos = periodosDeTarjeta(medio, guardados, { desde, hasta: base }, hoy)
+  const totales = comprasPorPeriodo(periodos, movimientos, medio.id)
+  const cubierto = cubiertoPorResumen(movimientos)
+  return periodos
+    .filter((p) => p.vto < base && p.inicio && p.inicio >= soloDia(desde))
+    .map((periodo) => {
+      const t = totales[periodo.clave]
+      const pagado = cubierto[periodo.clave] ?? { ARS: 0, USD: 0 }
+      const falta = {
+        ARS: Math.max(0, redondear(t.ARS - pagado.ARS - t.yaPagado.ARS)),
+        USD: Math.max(0, redondear(t.USD - pagado.USD - t.yaPagado.USD)),
+      }
+      const estado = periodo.pagadoAntes ? 'antes' : falta.ARS === 0 && falta.USD === 0 ? 'pagado' : 'pendiente'
+      return { periodo, total: { ARS: t.ARS, USD: t.USD }, falta, estado, compras: t.compras }
+    })
+    .filter((r) => r.total.ARS > 0 || r.total.USD > 0)
+    .reverse()
 }

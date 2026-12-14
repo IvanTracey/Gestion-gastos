@@ -256,6 +256,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .boton-primario:disabled { opacity: 0.6; cursor: wait; }
 .boton-secundario { border: 1px solid var(--borde); background: transparent; color: var(--texto); }
 .boton-secundario.peligro { color: var(--peligro); margin-top: 8px; }
+.boton-secundario.acento { border-color: var(--acento-fuerte); color: var(--acento); }
 .boton-texto {
   border: 0;
   background: transparent;
@@ -915,3 +916,14 @@ button:disabled { opacity: 0.6; }
 .proyeccion-linea .negativo { color: var(--peligro); }
 /* Fila sin datos en una card (está porque la card de al lado sí tiene): apagada, sin "!" */
 .fila-mes.apagada { color: var(--texto-suave); opacity: 0.6; font-weight: 400; }
+.fila-mov-punto.tarjeta { background: transparent; border: 2px solid var(--alerta); box-sizing: border-box; }
+.etiqueta-pagado { font-size: 0.8rem; color: var(--exito); font-weight: 600; }
+.fila-mov-monto.apilado { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+/* Pagar resumen: una parte por moneda */
+.parte-resumen { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--borde); }
+.parte-resumen-titulo { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+.parte-resumen-titulo .texto-suave { font-weight: 400; }
+/* Resúmenes anteriores (dentro de la card de cada tarjeta) */
+.historial { border-top: 1px solid var(--borde); padding-top: 4px; display: flex; flex-direction: column; }
+.historial-boton { align-self: flex-start; padding-left: 0; }
+.historial-adeuda { color: var(--peligro); font-weight: 700; }

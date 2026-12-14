@@ -55,10 +55,13 @@ export function totalPorCategoria(movimientos, moneda) {
 
 // Suma de lo que falta pagar (gastos pendientes y pagos de resumen pendientes).
 // Los ingresos pendientes no cuentan acá: son plata por cobrar, no deudas.
+// Incluye los resúmenes de tarjeta (items con `esResumen` y `montos` por moneda).
 export function totalAPagar(movimientos, moneda) {
-  return movimientos
-    .filter((m) => m.estado === 'pendiente' && m.moneda === moneda && m.tipo !== 'ingreso')
-    .reduce((suma, m) => suma + m.monto, 0)
+  return movimientos.reduce((suma, m) => {
+    if (m.esResumen) return suma + (m.montos[moneda] ?? 0)
+    if (m.estado === 'pendiente' && m.moneda === moneda && m.tipo !== 'ingreso') return suma + m.monto
+    return suma
+  }, 0)
 }
 
 // Suma de lo que falta cobrar (ingresos agendados).
@@ -86,12 +89,17 @@ export function grupoDeVencimiento(fechaVto, hoy = new Date()) {
   return 'masAdelante'
 }
 
-// Totales de lo agendado en una moneda, separados por mes:
+// Totales de lo agendado en una moneda, separados por mes (con los resúmenes de tarjeta):
 // { aPagar: { vencido, actual, siguiente, masAdelante }, aCobrar: { ...igual } }
 export function pendientesPorMes(movimientos, moneda, hoy = new Date()) {
   const vacio = () => Object.fromEntries(GRUPOS_VENCIMIENTO.map((g) => [g, 0]))
   const totales = { aPagar: vacio(), aCobrar: vacio() }
   for (const m of movimientos) {
+    // Resumen de tarjeta: un pago más, en el mes en que vence.
+    if (m.esResumen) {
+      totales.aPagar[grupoDeVencimiento(m.fechaVto, hoy)] += m.montos[moneda] ?? 0
+      continue
+    }
     if (m.estado !== 'pendiente' || m.moneda !== moneda) continue
     const lado = m.tipo === 'ingreso' ? totales.aCobrar : totales.aPagar
     lado[grupoDeVencimiento(m.fechaVto, hoy)] += m.monto

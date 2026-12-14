@@ -321,6 +321,71 @@ describe('Períodos de tarjetas', () => {
   })
 })
 
+describe('Pago de resumen', () => {
+  const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), datos)
+  const pago = (datos = {}) => ({
+    tipo: 'pagoResumen',
+    monto: 14800,
+    moneda: 'ARS',
+    fecha: Timestamp.now(),
+    concepto: 'Resumen Visa',
+    categoriaId: null,
+    subcategoriaId: null,
+    medioPagoId: 'billetera-pago',
+    estado: 'pagado',
+    fechaVto: null,
+    impactoSaldo: -14800,
+    periodoId: 'visa-2027-01',
+    cubreMoneda: 'USD',
+    cubreMonto: 9.99,
+    ...datos,
+  })
+
+  beforeAll(async () => {
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'billetera-pago'), medio('Billetera', 'cuenta'))
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa-pago'), medio('Visa', 'credito'))
+  })
+
+  it('acepta un pago con pesos que cancela la parte en dólares', async () => {
+    await expect(crear(pago())).resolves.toBeDefined()
+  })
+
+  it('rechaza un pago sin resumen o sin lo que cancela', async () => {
+    await esperarDenegado(crear(pago({ periodoId: null })))
+    await esperarDenegado(crear(pago({ cubreMonto: 0 })))
+    await esperarDenegado(crear(pago({ cubreMoneda: 'EUR' })))
+  })
+
+  it('rechaza pagar una tarjeta con otra tarjeta', async () => {
+    await esperarDenegado(crear(pago({ medioPagoId: 'visa-pago' })))
+  })
+
+  it('rechaza que un pago no baje el saldo', async () => {
+    await esperarDenegado(crear(pago({ impactoSaldo: 0 })))
+  })
+
+  it('yaPagada solo en un gasto pagado (y tiene que ser sí o no)', async () => {
+    await expect(crear({ ...movimientoValido(), yaPagada: true })).resolves.toBeDefined()
+    await esperarDenegado(crear({ ...movimientoValido(), yaPagada: 'si' }))
+    await esperarDenegado(crear(pago({ yaPagada: true })))
+  })
+
+  it('un gasto no puede llevar periodoId', async () => {
+    await esperarDenegado(crear({ ...movimientoValido(), periodoId: 'visa-2027-01' }))
+  })
+
+  it('"Ya estaba pagado" se guarda en el período', async () => {
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa'), medio('Visa', 'credito'))
+    await setDoc(doc(db, 'users', ana.uid, 'periodos', 'visa-2026-12'), {
+      medioPagoId: 'visa',
+      fechaCierre: Timestamp.fromDate(new Date(2026, 10, 25, 12)),
+      fechaVto: Timestamp.fromDate(new Date(2026, 11, 5, 12)),
+      pagadoAntes: true,
+    })
+    await esperarDenegado(updateDoc(doc(db, 'users', ana.uid, 'periodos', 'visa-2026-12'), { pagadoAntes: 'si' }))
+  })
+})
+
 describe('Sin sesión', () => {
   it('nadie sin login puede leer nada', async () => {
     await signOut(auth)

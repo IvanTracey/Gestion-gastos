@@ -86,6 +86,9 @@ export function textosFecha(tipo, medio) {
 }
 
 // "$ 120.000 · US$ 9,99" (los dólares solo si hay).
+// Si solo hay dólares, no muestra "$ 0".
 export function totalPesosDolares({ ARS, USD }) {
-  return [formatearMoneda(ARS, 'ARS'), USD ? formatearMoneda(USD, 'USD') : null].filter(Boolean).join(' · ')
+  return [ARS || !USD ? formatearMoneda(ARS, 'ARS') : null, USD ? formatearMoneda(USD, 'USD') : null]
+    .filter(Boolean)
+    .join(' · ')
 }

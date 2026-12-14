@@ -275,3 +275,16 @@ describe('lo agendado por mes', () => {
     })
   })
 })
+
+describe('los resúmenes de tarjeta cuentan como un pago más', () => {
+  const hoy = new Date(2026, 11, 14)
+  const resumen = (vto, ARS, USD = 0) => ({ esResumen: true, estado: 'pendiente', fechaVto: vto, montos: { ARS, USD } })
+  it('entran en el mes en que vencen y en el total a pagar', () => {
+    const items = [resumen(new Date(2026, 11, 20), 100000), resumen(new Date(2027, 0, 5), 50000, 10)]
+    const t = pendientesPorMes(items, 'ARS', hoy)
+    expect(t.aPagar.actual).toBe(100000)
+    expect(t.aPagar.siguiente).toBe(50000)
+    expect(pendientesPorMes(items, 'USD', hoy).aPagar.siguiente).toBe(10)
+    expect(totalAPagar(items, 'ARS')).toBe(150000)
+  })
+})
