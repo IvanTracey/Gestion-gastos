@@ -5,6 +5,9 @@ import {
   agruparPorDia,
   calcularImpactoSaldo,
   calcularLibre,
+  grupoDeVencimiento,
+  pendientesPorMes,
+  proyeccionMesSiguiente,
   calcularSaldo,
   diferenciaAjuste,
   filtrarMovimientos,
@@ -86,8 +89,8 @@ describe('totalPorCategoria', () => {
   })
 })
 
-describe('totalAPagar, totalACobrar y calcularLibre', () => {
-  it('suma solo lo pendiente de la moneda pedida y lo resta del saldo', () => {
+describe('totalAPagar y totalACobrar', () => {
+  it('suma solo lo pendiente de la moneda pedida', () => {
     const movimientos = [
       mov({ tipo: 'gasto', monto: 80, estado: 'pendiente' }),
       mov({ tipo: 'pagoResumen', monto: 120, estado: 'pendiente' }),
@@ -98,7 +101,6 @@ describe('totalAPagar, totalACobrar y calcularLibre', () => {
     const pendiente = totalAPagar(movimientos, 'ARS')
     expect(pendiente).toBe(200)
     expect(totalACobrar(movimientos, 'ARS')).toBe(700)
-    expect(calcularLibre(1000, pendiente)).toBe(800)
   })
 })
 
@@ -229,5 +231,47 @@ describe('ajuste de saldo', () => {
     expect(diferenciaAjuste(100000, 103200)).toBe(-3200)
     expect(diferenciaAjuste(0.3, 0.1)).toBe(0.2)
     expect(diferenciaAjuste(500, 500)).toBe(0)
+  })
+})
+
+describe('lo agendado por mes', () => {
+  const hoy = new Date(2026, 11, 14) // 14 de diciembre
+  const pend = (tipo, monto, vto, moneda = 'ARS') => ({ tipo, monto, moneda, estado: 'pendiente', fechaVto: vto })
+  const movs = [
+    pend('gasto', 20000, new Date(2026, 10, 30)), // noviembre: vencido
+    pend('gasto', 85000, new Date(2026, 11, 14)), // vence hoy: este mes, no vencido
+    pend('gasto', 640000, new Date(2027, 0, 5)), // enero
+    pend('gasto', 30000, new Date(2027, 2, 5)), // marzo: más adelante
+    pend('ingreso', 50000, new Date(2026, 11, 1)), // cobro atrasado
+    pend('ingreso', 120000, new Date(2027, 0, 2)), // cobro de enero
+    pend('gasto', 10, new Date(2026, 11, 20), 'USD'), // otra moneda
+    { tipo: 'gasto', monto: 999, moneda: 'ARS', estado: 'pagado', fechaVto: null }, // ya pagado
+  ]
+
+  it('clasifica por mes de vencimiento (vence hoy todavía no es vencido)', () => {
+    expect(grupoDeVencimiento(new Date(2026, 11, 13), hoy)).toBe('vencido')
+    expect(grupoDeVencimiento(new Date(2026, 11, 14), hoy)).toBe('actual')
+    expect(grupoDeVencimiento(new Date(2026, 11, 31, 23), hoy)).toBe('actual')
+    expect(grupoDeVencimiento(new Date(2027, 0, 1), hoy)).toBe('siguiente')
+    expect(grupoDeVencimiento(new Date(2027, 1, 1), hoy)).toBe('masAdelante')
+  })
+
+  it('suma por mes y por lado, en una moneda', () => {
+    const t = pendientesPorMes(movs, 'ARS', hoy)
+    expect(t.aPagar).toEqual({ vencido: 20000, actual: 85000, siguiente: 640000, masAdelante: 30000 })
+    expect(t.aCobrar).toEqual({ vencido: 50000, actual: 0, siguiente: 120000, masAdelante: 0 })
+  })
+
+  it('el libre resta lo vencido y este mes, no el que viene ni suma cobros', () => {
+    const { aPagar } = pendientesPorMes(movs, 'ARS', hoy)
+    expect(calcularLibre(900000, aPagar)).toBe(795000)
+  })
+
+  it('la proyección suma pagos y cobros hasta fin del mes que viene', () => {
+    expect(proyeccionMesSiguiente(900000, pendientesPorMes(movs, 'ARS', hoy))).toEqual({
+      pagos: 745000,
+      cobros: 170000,
+      resultado: 325000,
+    })
   })
 })

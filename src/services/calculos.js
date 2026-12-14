@@ -2,7 +2,7 @@
 // resultado, sin leer ni guardar nada. Así se pueden probar fácil y no
 // dependen de Firebase.
 
-import { parsearMonto } from './formato.js'
+import { inicioDeMes, parsearMonto, sumarMeses } from './formato.js'
 
 // ¿Cuánto suma o resta este movimiento al saldo? Es el valor que se guarda en
 // cada movimiento como `impactoSaldo`, así el servidor puede sumar el saldo
@@ -68,9 +68,50 @@ export function totalACobrar(movimientos, moneda) {
     .reduce((suma, m) => suma + m.monto, 0)
 }
 
-// "Te queda libre" = saldo − pendientes.
-export function calcularLibre(saldo, pendiente) {
-  return saldo - pendiente
+// ---------------------------------------------------------------------------
+// Lo agendado, por mes
+// ---------------------------------------------------------------------------
+// Lo agendado se ordena según el mes en que vence, respecto de hoy:
+//   vencido     → la fecha ya pasó (en cobros: "atrasado"). Vence hoy no es vencido.
+//   actual      → vence en lo que queda de este mes.
+//   siguiente   → vence el mes que viene.
+//   masAdelante → después (cuotas lejanas, servicios que ya conocés…).
+export const GRUPOS_VENCIMIENTO = ['vencido', 'actual', 'siguiente', 'masAdelante']
+
+export function grupoDeVencimiento(fechaVto, hoy = new Date()) {
+  const dia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  if (fechaVto < dia) return 'vencido'
+  if (fechaVto < sumarMeses(inicioDeMes(hoy), 1)) return 'actual'
+  if (fechaVto < sumarMeses(inicioDeMes(hoy), 2)) return 'siguiente'
+  return 'masAdelante'
+}
+
+// Totales de lo agendado en una moneda, separados por mes:
+// { aPagar: { vencido, actual, siguiente, masAdelante }, aCobrar: { ...igual } }
+export function pendientesPorMes(movimientos, moneda, hoy = new Date()) {
+  const vacio = () => Object.fromEntries(GRUPOS_VENCIMIENTO.map((g) => [g, 0]))
+  const totales = { aPagar: vacio(), aCobrar: vacio() }
+  for (const m of movimientos) {
+    if (m.estado !== 'pendiente' || m.moneda !== moneda) continue
+    const lado = m.tipo === 'ingreso' ? totales.aCobrar : totales.aPagar
+    lado[grupoDeVencimiento(m.fechaVto, hoy)] += m.monto
+  }
+  return totales
+}
+
+// "Te queda libre" = disponible − lo vencido − lo que vence este mes.
+// Lo del mes que viene no resta todavía (se ve en "A pagar"), y los cobros
+// futuros no suman: el libre se arma solo con plata que ya tenés.
+export function calcularLibre(saldo, aPagar) {
+  return saldo - aPagar.vencido - aPagar.actual
+}
+
+// Proyección de la Agenda: con cuánto llegás a fin del mes que viene si
+// pagás y cobrás todo lo agendado hasta entonces (vencido incluido).
+export function proyeccionMesSiguiente(saldo, { aPagar, aCobrar }) {
+  const pagos = aPagar.vencido + aPagar.actual + aPagar.siguiente
+  const cobros = aCobrar.vencido + aCobrar.actual + aCobrar.siguiente
+  return { pagos, cobros, resultado: saldo - pagos + cobros }
 }
 
 // Agrupa los movimientos por día, respetando el orden en que llegan

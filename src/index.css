@@ -777,3 +777,49 @@ button:disabled { opacity: 0.6; }
 .tarjeta-copia.vieja .hoja-icono { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 15%, transparent); }
 .tarjeta-copia.vieja strong { color: var(--alerta); }
 .descargar .boton-primario { margin-top: 8px; }
+
+/* ---------- A pagar | A cobrar por mes (Inicio) ---------- */
+.grilla-2.arriba { align-items: start; }
+.por-mes { display: flex; flex-direction: column; gap: 2px; }
+.por-mes .mes-actual { font-size: 0.75rem; color: var(--texto-suave); margin-top: 4px; }
+.fila-mes {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--borde);
+}
+.fila-mes.vencida { color: var(--peligro); font-weight: 600; border-top: 0; padding-top: 0; }
+.tarjeta-dato .valor.positivo { color: var(--exito); }
+
+/* ---------- Agenda por mes y proyección ---------- */
+.grupo-mes { margin-bottom: 8px; }
+.grupo-mes-titulo {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 10px 4px 4px;
+  border-bottom: 1px solid var(--borde);
+  font-variant-numeric: tabular-nums;
+}
+.grupo-mes.vencido .grupo-mes-titulo { color: var(--peligro); }
+.proyeccion { margin-bottom: 8px; }
+.cuenta { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums; }
+.cuenta > div { display: flex; justify-content: space-between; gap: 12px; }
+.cuenta dt { color: var(--texto-suave); font-size: 0.9rem; }
+.cuenta dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.cuenta-moneda { font-weight: 600; margin-top: 6px; }
+.cuenta-total { border-top: 1px solid var(--borde); padding-top: 6px; margin-top: 2px; }
+.cuenta-total dt { color: var(--texto); font-weight: 600; }
+.cuenta .negativo { color: var(--peligro); }
+.cuenta .positivo { color: var(--exito); }
+.proyeccion .campo-ayuda { margin: 8px 0 0; }

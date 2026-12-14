@@ -5,9 +5,16 @@ import FormularioMovimiento from '../components/FormularioMovimiento.jsx'
 import MarcarPagado from '../components/MarcarPagado.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
-import { totalACobrar, totalAPagar } from '../services/calculos.js'
-import { formatearMoneda } from '../services/formato.js'
-import { escucharPendientes } from '../services/gastosService.js'
+import {
+  GRUPOS_VENCIMIENTO,
+  grupoDeVencimiento,
+  pendientesPorMes,
+  proyeccionMesSiguiente,
+  totalACobrar,
+  totalAPagar,
+} from '../services/calculos.js'
+import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
+import { escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 
 // Total de una sección por moneda: "$ 45.000 · US$ 20" (los dólares solo si hay).
 function totalTexto(movs, sumar) {
@@ -19,6 +26,106 @@ function totalTexto(movs, sumar) {
 // Ordenados por vencimiento: lo más urgente (o ya vencido) primero.
 const porVencimiento = (a, b) => a.fechaVto - b.fechaVto
 
+// Primera palabra de "Diciembre 2026".
+const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
+
+// Título de cada grupo de la lista.
+function tituloGrupo(grupo, tipo, hoy) {
+  if (grupo === 'vencido') return tipo === 'pagar' ? '! Vencidos' : '! Atrasados'
+  if (grupo === 'actual') return soloMes(hoy)
+  if (grupo === 'siguiente') return soloMes(sumarMeses(inicioDeMes(hoy), 1))
+  return 'Más adelante'
+}
+
+// Lista de pagos o cobros agrupada por mes, con el subtotal de cada grupo.
+// Solo aparecen los grupos que tienen algo.
+function ListaPorMes({ movs, tipo, hoy, categoriasPorId, onTocar, sumar }) {
+  const grupos = GRUPOS_VENCIMIENTO.map((g) => ({
+    grupo: g,
+    movs: movs.filter((m) => grupoDeVencimiento(m.fechaVto, hoy) === g),
+  })).filter((g) => g.movs.length > 0)
+  return grupos.map(({ grupo, movs: delGrupo }) => (
+    <div key={grupo} className={`grupo-mes ${grupo === 'vencido' ? 'vencido' : ''}`}>
+      <div className="grupo-mes-titulo">
+        <span>{tituloGrupo(grupo, tipo, hoy)}</span>
+        <span>{totalTexto(delGrupo, sumar)}</span>
+      </div>
+      <ul className="lista">
+        {delGrupo.map((mov) => (
+          <FilaPendiente key={mov.id} mov={mov} categoriasPorId={categoriasPorId} onTocar={onTocar} />
+        ))}
+      </ul>
+    </div>
+  ))
+}
+
+const plataDe = (monto, moneda) => formatearMoneda(monto, moneda)
+
+// "Cómo llegás a fin de {mes que viene}": hoy tenés − pagos + cobros agendados
+// hasta entonces (lo vencido incluido). Si no hay cobros agendados para el mes
+// que viene, lo avisa: casi nadie agenda el sueldo y la cuenta quedaría corta.
+function Proyeccion({ saldos, problema, pendientes, hoy }) {
+  const siguiente = soloMes(sumarMeses(inicioDeMes(hoy), 1))
+  const monedas = ['ARS', 'USD'].filter(
+    (m) => m === 'ARS' || pendientes.some((p) => p.moneda === 'USD') || (saldos?.USD ?? 0) !== 0,
+  )
+  const datos = monedas.map((moneda) => {
+    const porMes = pendientesPorMes(pendientes, moneda, hoy)
+    return { moneda, porMes, cuenta: saldos ? proyeccionMesSiguiente(saldos[moneda], porMes) : null }
+  })
+  if (
+    datos.every(
+      (d) =>
+        d.porMes.aPagar.vencido + d.porMes.aPagar.actual + d.porMes.aPagar.siguiente === 0 &&
+        d.porMes.aCobrar.vencido + d.porMes.aCobrar.actual + d.porMes.aCobrar.siguiente === 0,
+    )
+  )
+    return null
+  const sinCobros = datos.every((d) => d.porMes.aCobrar.siguiente === 0)
+
+  return (
+    <div className="tarjeta-dato proyeccion">
+      <span className="etiqueta">Cómo llegás a fin de {siguiente.toLowerCase()}</span>
+      {saldos === null ? (
+        <p className="texto-suave chico">
+          {problema ? 'Sin conexión: esta cuenta necesita tu saldo del servidor.' : 'Calculando…'}
+        </p>
+      ) : (
+        datos.map(({ moneda, porMes, cuenta }) => (
+          <dl key={moneda} className="cuenta">
+            {monedas.length > 1 && <dt className="cuenta-moneda">{moneda === 'USD' ? 'Dólares' : 'Pesos'}</dt>}
+            <div>
+              <dt>Hoy tenés</dt>
+              <dd>{plataDe(saldos[moneda], moneda)}</dd>
+            </div>
+            <div>
+              <dt>
+                − Pagos hasta {siguiente.toLowerCase()}
+                {porMes.aPagar.vencido > 0 && ' (con lo vencido)'}
+              </dt>
+              <dd>{plataDe(cuenta.pagos, moneda)}</dd>
+            </div>
+            <div>
+              <dt>+ Cobros hasta {siguiente.toLowerCase()}</dt>
+              <dd>{plataDe(cuenta.cobros, moneda)}</dd>
+            </div>
+            <div className="cuenta-total">
+              <dt>= Te quedaría</dt>
+              <dd className={cuenta.resultado < 0 ? 'negativo' : 'positivo'}>{plataDe(cuenta.resultado, moneda)}</dd>
+            </div>
+          </dl>
+        ))
+      )}
+      {sinCobros && (
+        <p className="campo-ayuda">
+          No tenés cobros agendados en {siguiente.toLowerCase()}. Si cobrás un sueldo, agendalo para que esta cuenta sea
+          real.
+        </p>
+      )}
+    </div>
+  )
+}
+
 // "Agenda": lo agendado para pagar y para cobrar (y, con el PR de tarjetas, los
 // resúmenes). Tocar uno abre "Marcar como pagado/cobrado".
 export default function Agenda() {
@@ -27,6 +134,37 @@ export default function Agenda() {
   const [pendientes, setPendientes] = useState(null) // null = cargando
   const [elegido, setElegido] = useState(null)
   const [editando, setEditando] = useState(false) // en el panel: marcar como pagado o editar
+  const [hoy] = useState(() => new Date())
+  // Saldo para la proyección: se pide al abrir, al volver a la app y después de marcar algo.
+  const [saldos, setSaldos] = useState(null)
+  const [problemaSaldo, setProblemaSaldo] = useState(false)
+  const [version, setVersion] = useState(1)
+
+  useEffect(() => {
+    if (!uid) return
+    let vigente = true
+    obtenerSaldos(uid)
+      .then((s) => {
+        if (!vigente) return
+        setSaldos(s)
+        setProblemaSaldo(false)
+      })
+      .catch((e) => {
+        console.error(e)
+        if (vigente) setProblemaSaldo(true)
+      })
+    return () => {
+      vigente = false
+    }
+  }, [uid, version])
+
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') setVersion((v) => v + 1)
+    }
+    document.addEventListener('visibilitychange', alVolver)
+    return () => document.removeEventListener('visibilitychange', alVolver)
+  }, [])
 
   useEffect(() => {
     if (!uid) return
@@ -60,7 +198,9 @@ export default function Agenda() {
     const esIngreso = elegido.tipo === 'ingreso'
     cerrar()
     mostrarAviso({ mensaje: esIngreso ? 'Marcado como cobrado' : 'Marcado como pagado' })
-    listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
+    listo
+      .then(() => setVersion((v) => v + 1))
+      .catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
   }
 
   return (
@@ -68,6 +208,8 @@ export default function Agenda() {
       <header className="pantalla-header">
         <h1>Agenda</h1>
       </header>
+
+      {pendientes !== null && <Proyeccion saldos={saldos} problema={problemaSaldo} pendientes={pendientes} hoy={hoy} />}
 
       <div className="seccion-titulo">
         <h2 className="subtitulo">A pagar</h2>
@@ -80,11 +222,14 @@ export default function Agenda() {
           No tenés pagos agendados. Para agendar uno, prendé “Lo pago más adelante” al cargarlo.
         </p>
       ) : (
-        <ul className="lista">
-          {aPagar.map((mov) => (
-            <FilaPendiente key={mov.id} mov={mov} categoriasPorId={categoriasPorId} onTocar={setElegido} />
-          ))}
-        </ul>
+        <ListaPorMes
+          movs={aPagar}
+          tipo="pagar"
+          hoy={hoy}
+          categoriasPorId={categoriasPorId}
+          onTocar={setElegido}
+          sumar={totalAPagar}
+        />
       )}
 
       <div className="seccion-titulo">
@@ -94,11 +239,14 @@ export default function Agenda() {
       {pendientes !== null && aCobrar.length === 0 ? (
         <p className="texto-suave">No tenés cobros agendados.</p>
       ) : (
-        <ul className="lista">
-          {aCobrar.map((mov) => (
-            <FilaPendiente key={mov.id} mov={mov} categoriasPorId={categoriasPorId} onTocar={setElegido} />
-          ))}
-        </ul>
+        <ListaPorMes
+          movs={aCobrar}
+          tipo="cobrar"
+          hoy={hoy}
+          categoriasPorId={categoriasPorId}
+          onTocar={setElegido}
+          sumar={totalACobrar}
+        />
       )}
 
       <h2 className="subtitulo">Tarjetas</h2>

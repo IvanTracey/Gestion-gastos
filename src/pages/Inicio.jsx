@@ -5,21 +5,16 @@
 // - Disponible: el servidor suma el impactoSaldo de TODOS tus movimientos
 //   (obtenerSaldos). Se vuelve a pedir cada vez que el servidor confirma un cambio.
 // - "En qué gastaste" y su total (gastado): los movimientos de este mes, en vivo.
-// - A pagar: lo agendado para pagar, de cualquier mes, en vivo.
-// - A cobrar: ingresos agendados (no suman a "libre": todavía no entraron).
-// - Te queda libre: disponible − a pagar.
+// - A pagar | A cobrar: lo agendado, separado por mes (vencido, este mes y el
+//   que viene; cada fila aparece solo si tiene algo, salvo el mes actual).
+// - Te queda libre: disponible − vencido − lo que vence este mes. Lo del mes que
+//   viene no resta todavía y los cobros futuros no suman.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconOjo, IconOjoTachado } from '../components/Icons.jsx'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
 import { useDatos } from '../context/useDatos.js'
-import {
-  calcularLibre,
-  totalComprasCredito,
-  totalesPorMoneda,
-  totalACobrar,
-  totalAPagar,
-} from '../services/calculos.js'
+import { calcularLibre, pendientesPorMes, totalComprasCredito, totalesPorMoneda } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 import { faltanFechas } from '../services/opciones.js'
@@ -45,9 +40,39 @@ function guardarOcultar(valor) {
   }
 }
 
+// Primera palabra de "Diciembre 2026".
+const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
+
+// Card "A pagar" o "A cobrar": el mes actual siempre (es la referencia); lo
+// vencido/atrasado y el mes siguiente, solo si tienen algo.
+function CardPorMes({ titulo, grupos, tipo, mes, plata }) {
+  const textoVencido = tipo === 'pagar' ? 'Vencido' : 'Atrasado'
+  return (
+    <Link to="/agenda" className="tarjeta-dato tarjeta-enlace por-mes">
+      <span className="etiqueta">{titulo}</span>
+      {grupos.vencido > 0 && (
+        <span className="fila-mes vencida">
+          <span>! {textoVencido}</span>
+          <span>{plata(grupos.vencido)}</span>
+        </span>
+      )}
+      <span className="mes-actual">{soloMes(mes)}</span>
+      <span className={`valor ${tipo === 'pagar' ? 'alerta' : 'positivo'}`}>{plata(grupos.actual)}</span>
+      {grupos.siguiente > 0 && (
+        <span className="fila-mes">
+          <span>{soloMes(sumarMeses(mes, 1))}</span>
+          <span>{plata(grupos.siguiente)}</span>
+        </span>
+      )}
+    </Link>
+  )
+}
+
 export default function Inicio() {
   const { uid, categorias, mediosPago, perfil } = useDatos()
   // El mes y la moneda inicial se calculan una sola vez, al abrir la pantalla.
+  // Se fijan al abrir la pantalla (son dependencias de los listeners: no pueden cambiar en cada render).
+  const [hoy] = useState(() => new Date())
   const [mes] = useState(() => inicioDeMes(new Date()))
   const [moneda, setMoneda] = useState(() => (perfil.ultimaCarga?.moneda === 'USD' ? 'USD' : 'ARS'))
 
@@ -130,13 +155,13 @@ export default function Inicio() {
   const delMes = movimientos ?? VACIO
   const gastado = useMemo(() => totalesPorMoneda(delMes)[moneda].gastos, [delMes, moneda])
   const conTarjeta = useMemo(() => totalComprasCredito(delMes, mediosPago, moneda), [delMes, mediosPago, moneda])
-  const pendiente = useMemo(() => totalAPagar(pendientes, moneda), [pendientes, moneda])
-  const porCobrar = useMemo(() => totalACobrar(pendientes, moneda), [pendientes, moneda])
+  const porMes = useMemo(() => pendientesPorMes(pendientes, moneda, hoy), [pendientes, moneda, hoy])
   const porCategoria = useMemo(
     () => resumenPorCategoria(delMes, moneda, categoriasPorId),
     [delMes, moneda, categoriasPorId],
   )
   const saldo = saldos?.[moneda] ?? null
+  const libre = saldo === null ? null : calcularLibre(saldo, porMes.aPagar)
   const tarjetasSinFechas = mediosPago.filter((m) => !m.archivado && faltanFechas(m))
 
   const plata = (monto) =>
@@ -224,16 +249,10 @@ export default function Inicio() {
         )}
       </div>
 
-      {/* Lo que sale y lo que entra, lado a lado. Los dos llevan a la Agenda. */}
-      <div className="grilla-2">
-        <Link to="/agenda" className="tarjeta-dato tarjeta-enlace">
-          <span className="etiqueta">A pagar</span>
-          <span className="valor alerta">{plata(pendiente)}</span>
-        </Link>
-        <Link to="/agenda" className="tarjeta-dato tarjeta-enlace">
-          <span className="etiqueta">A cobrar</span>
-          <span className="valor positivo">{plata(porCobrar)}</span>
-        </Link>
+      {/* Lo que sale y lo que entra, lado a lado y por mes. Las dos llevan a la Agenda. */}
+      <div className="grilla-2 arriba">
+        <CardPorMes titulo="A pagar" grupos={porMes.aPagar} tipo="pagar" mes={mes} plata={plata} />
+        <CardPorMes titulo="A cobrar" grupos={porMes.aCobrar} tipo="cobrar" mes={mes} plata={plata} />
       </div>
 
       <div className="tarjeta-dato libre">
@@ -241,18 +260,32 @@ export default function Inicio() {
           <span className="etiqueta">Te queda libre</span>
           <BotonInfo abierto={info === 'libre'} onCambiar={alternarInfo('libre')} etiqueta="Cómo se calcula lo libre" />
         </div>
-        <span className={`valor ${saldo !== null && calcularLibre(saldo, pendiente) < 0 ? 'negativo' : ''}`}>
-          {saldo === null ? '—' : plata(calcularLibre(saldo, pendiente))}
+        <span className={`valor ${libre !== null && libre < 0 ? 'negativo' : ''}`}>
+          {libre === null ? '—' : plata(libre)}
         </span>
         {info === 'libre' && (
           <div className="info-texto">
             {saldo === null ? (
-              <p>Disponible − A pagar.</p>
+              <p>Disponible − lo vencido − lo que vence en {soloMes(mes).toLowerCase()}.</p>
             ) : (
               <p>
-                Disponible <span className="sin-corte">{plata(saldo)}</span> − A pagar{' '}
-                <span className="sin-corte">{plata(pendiente)}</span> ={' '}
-                <span className="sin-corte">{plata(calcularLibre(saldo, pendiente))}</span>.
+                Disponible <span className="sin-corte">{plata(saldo)}</span>
+                {porMes.aPagar.vencido > 0 && (
+                  <>
+                    {' '}
+                    − Vencido <span className="sin-corte">{plata(porMes.aPagar.vencido)}</span>
+                  </>
+                )}{' '}
+                − A pagar en {soloMes(mes).toLowerCase()}{' '}
+                <span className="sin-corte">{plata(porMes.aPagar.actual)}</span> ={' '}
+                <span className="sin-corte">{plata(libre)}</span>.
+              </p>
+            )}
+            {porMes.aPagar.siguiente > 0 && (
+              <p>
+                Lo que vence en {soloMes(sumarMeses(mes, 1)).toLowerCase()} (
+                <span className="sin-corte">{plata(porMes.aPagar.siguiente)}</span>) todavía no se resta: lo ves en A
+                pagar.
               </p>
             )}
             <p>No incluye lo que tenés a cobrar: cuenta recién cuando lo cobrás.</p>
