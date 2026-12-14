@@ -770,7 +770,8 @@ button:disabled { opacity: 0.6; }
 }
 .hoja-icono svg { width: 20px; height: 20px; }
 .hoja-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tarjeta-copia { margin-top: 8px; }
+.tarjeta-copia { margin-top: 4px; }
+.descargar .hoja { padding: 10px 12px; }
 .tarjeta-copia.al-dia .hoja-icono { color: var(--exito); }
 .tarjeta-copia.vieja { border-color: var(--alerta); }
 .tarjeta-copia.vieja .hoja-icono { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 15%, transparent); }

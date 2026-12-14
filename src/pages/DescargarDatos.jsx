@@ -87,38 +87,9 @@ export default function DescargarDatos() {
         </div>
       </header>
 
-      <h2 className="bloque-titulo">Qué trae el Excel</h2>
-      <ul className="hojas">
-        {HOJAS.map(({ Icono, titulo, detalle }) => (
-          <li key={titulo} className="hoja">
-            <span className="hoja-icono" aria-hidden="true">
-              <Icono />
-            </span>
-            <span className="hoja-texto">
-              <strong>{titulo}</strong>
-              <span className="texto-suave chico">{detalle}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="campo-ayuda">Se abre en Excel, Google Sheets o el celular.</p>
-
       <h2 className="bloque-titulo">Período</h2>
       <Segmentado etiqueta="Período" valor={periodo} onCambiar={setPeriodo} opciones={PERIODOS} />
       <p className="campo-ayuda">{alcance}</p>
-
-      <div className={`tarjeta-copia ${estadoCopia}`}>
-        <span className="hoja-icono" aria-hidden="true">
-          <IconEscudo />
-        </span>
-        <span className="hoja-texto">
-          <strong>{estadoCopia === 'vieja' ? '! ' : ''}Copia de seguridad</strong>
-          <span className="chico">{textoCopia}</span>
-          <span className="texto-suave chico">
-            Descargá “Todo” una vez por mes y guardalo en otro lado (Drive, por ejemplo).
-          </span>
-        </span>
-      </div>
 
       {!online && (
         <p className="aviso" role="status">
@@ -133,6 +104,34 @@ export default function DescargarDatos() {
       <button type="button" className="boton-primario" disabled={ocupado || !online} onClick={descargar}>
         {ocupado ? 'Armando el archivo…' : 'Descargar Excel'}
       </button>
+      <div className={`tarjeta-copia ${estadoCopia}`}>
+        <span className="hoja-icono" aria-hidden="true">
+          <IconEscudo />
+        </span>
+        <span className="hoja-texto">
+          <strong>{estadoCopia === 'vieja' ? '! ' : ''}Copia de seguridad</strong>
+          <span className="chico">{textoCopia}</span>
+          <span className="texto-suave chico">
+            Descargá “Todo” una vez por mes y guardalo en otro lado (Drive, por ejemplo).
+          </span>
+        </span>
+      </div>
+
+      <h2 className="bloque-titulo">Cómo se conforma el Excel</h2>
+      <ul className="hojas">
+        {HOJAS.map(({ Icono, titulo, detalle }) => (
+          <li key={titulo} className="hoja">
+            <span className="hoja-icono" aria-hidden="true">
+              <Icono />
+            </span>
+            <span className="hoja-texto">
+              <strong>{titulo}</strong>
+              <span className="texto-suave chico">{detalle}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="campo-ayuda">Se abre en Excel, Google Sheets o el celular.</p>
     </section>
   )
 }
