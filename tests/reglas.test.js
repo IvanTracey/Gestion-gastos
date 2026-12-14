@@ -364,6 +364,12 @@ describe('Pago de resumen', () => {
     await esperarDenegado(crear(pago({ impactoSaldo: 0 })))
   })
 
+  it('yaPagada solo en un gasto pagado (y tiene que ser sí o no)', async () => {
+    await expect(crear({ ...movimientoValido(), yaPagada: true })).resolves.toBeDefined()
+    await esperarDenegado(crear({ ...movimientoValido(), yaPagada: 'si' }))
+    await esperarDenegado(crear(pago({ yaPagada: true })))
+  })
+
   it('un gasto no puede llevar periodoId', async () => {
     await esperarDenegado(crear({ ...movimientoValido(), periodoId: 'visa-2027-01' }))
   })

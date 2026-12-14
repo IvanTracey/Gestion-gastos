@@ -47,7 +47,7 @@ service cloud.firestore {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
-          'periodoId', 'cubreMoneda', 'cubreMonto'])
+          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
@@ -59,7 +59,10 @@ service cloud.firestore {
         // Un día de margen: el "hoy" del celular puede ir adelantado respecto del servidor.
         && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd'))
         && impactoCorrecto(uid, d)
-        && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d));
+        && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
+        // yaPagada: compra con tarjeta de un resumen que ya venció y se dio por pagado.
+        && (!('yaPagada' in d) || (d.yaPagada is bool && (d.yaPagada == false
+            || (d.tipo == 'gasto' && d.estado == 'pagado'))));
     }
 
     // Pago de resumen: dice qué resumen paga (periodoId) y qué parte cancela

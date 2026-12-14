@@ -5,6 +5,7 @@ import {
   diferenciaPago,
   montoCubierto,
   resumenesPendientes,
+  resumenVencidoDeCompra,
   comprasPorPeriodo,
   estadoTarjeta,
   faltanFechasTarjeta,
@@ -216,5 +217,34 @@ describe('el resumen como pago', () => {
     expect(montoCubierto(50000, 120000, 'parcial')).toBe(50000)
     expect(montoCubierto(110000, 120000, 'descuento')).toBe(120000)
     expect(montoCubierto(130000, 120000, 'gasto')).toBe(130000)
+  })
+})
+
+describe('compras cargadas en un resumen ya vencido', () => {
+  const visa = { id: 'visa', tipo: 'credito', nombre: 'Visa MP' }
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 25), fechaVto: f(2027, 1, 5) }]
+  const hoy = f(2026, 12, 14)
+
+  it('detecta si la fecha de compra cae en un resumen que ya venció', () => {
+    // 20/11 → resumen que cerró el 25/11 y venció el 5/12: ya venció.
+    expect(resumenVencidoDeCompra(visa, guardados, f(2026, 11, 20, 12), hoy).clave).toBe('visa-2026-12')
+    // 1/12 → resumen que vence el 5/1: todavía no.
+    expect(resumenVencidoDeCompra(visa, guardados, f(2026, 12, 1, 12), hoy)).toBeNull()
+    expect(resumenVencidoDeCompra({ id: 'mp', tipo: 'cuenta' }, guardados, f(2026, 11, 20), hoy)).toBeNull()
+  })
+
+  it('una compra marcada como ya pagada no queda pendiente; las demás del resumen sí', () => {
+    const compra = (monto, extra = {}) => ({
+      tipo: 'gasto',
+      estado: 'pagado',
+      medioPagoId: 'visa',
+      moneda: 'ARS',
+      monto,
+      fecha: f(2026, 11, 20, 12),
+      ...extra,
+    })
+    const r = resumenesPendientes([visa], guardados, [compra(30000, { yaPagada: true }), compra(5000)], hoy)
+    expect(r.map((x) => [x.periodo.clave, x.montos.ARS])).toEqual([['visa-2026-12', 5000]])
+    expect(resumenesPendientes([visa], guardados, [compra(30000, { yaPagada: true })], hoy)).toEqual([])
   })
 })

@@ -12,6 +12,7 @@ import {
   reactivarSubcategoria,
 } from '../services/gastosService.js'
 import {
+  fechaCorta,
   fechaAInput,
   fechaDesdeInput,
   formatearEntradaMonto,
@@ -20,6 +21,7 @@ import {
   parsearMonto,
   resolverFecha,
 } from '../services/formato.js'
+import { resumenVencidoDeCompra } from '../services/tarjetas.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -69,7 +71,7 @@ function valoresDe(mov) {
 // Se monta cada vez que se abre el panel, así arranca limpio con los últimos
 // valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo, editado }.
 export default function FormularioMovimiento({ onGuardado, original = null }) {
-  const { uid, categorias, mediosPago, perfil } = useDatos()
+  const { uid, categorias, mediosPago, periodos, perfil } = useDatos()
 
   // Valores iniciales: se calculan una sola vez, al abrir el panel.
   const [inicial] = useState(() => {
@@ -94,6 +96,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   // "Hoy" en formato de calendario, calculado una vez al abrir el panel.
   const [hoyTexto] = useState(() => fechaAInput(new Date()))
   const [fechaOtra, setFechaOtra] = useState(inicial.fechaOtra ?? hoyTexto)
+  // Compra con tarjeta de un resumen que ya venció: se da por pagada de entrada
+  // (lo normal es que ya se haya pagado). Se puede desmarcar.
+  const [yaPagada, setYaPagada] = useState(original?.yaPagada ?? true)
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -114,6 +119,14 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const medioElegido = mediosPago.find((m) => m.id === medioPagoId)
   const esPendiente = agendar
   const fechaTextos = textosFecha(tipo, medioElegido)
+  const resumenVencido = (() => {
+    if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito') return null
+    try {
+      return resumenVencidoDeCompra(medioElegido, periodos, resolverFecha(cuando, fechaOtra))
+    } catch {
+      return null // fecha incompleta o inválida: todavía no se sabe
+    }
+  })()
 
   const avisar = (bloque, texto) => setNotas((n) => ({ ...n, [bloque]: texto }))
   // Si el servidor rechaza una creación, lo mostramos abajo del formulario.
@@ -233,6 +246,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
         estado,
         fechaVto: esPendiente ? fechaDesdeInput(fechaVto) : null,
       }
+      // Resumen ya vencido: la compra se da por pagada (o deja de estarlo si cambió).
+      if (resumenVencido && yaPagada) datos.yaPagada = true
+      else if (original?.yaPagada) datos.yaPagada = false
       const medio = esPendiente ? null : medioElegido
       if (original) {
         const listo = actualizarMovimiento(uid, original, datos, { medio })
@@ -409,6 +425,15 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             onFechaOtra={setFechaOtra}
             maximo={hoyTexto}
           />
+
+          {resumenVencido && (
+            <Interruptor
+              activo={yaPagada}
+              onCambiar={setYaPagada}
+              texto="Ese resumen ya lo pagué"
+              detalle={`La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)}. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`}
+            />
+          )}
         </>
       )}
 

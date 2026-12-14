@@ -126,13 +126,17 @@ const esCompraDe = (medioId) => (m) => m.tipo === 'gasto' && m.estado === 'pagad
 
 // Total y compras de cada período: { [clave]: { ARS, USD, compras } }
 export function comprasPorPeriodo(periodos, movimientos, medioId) {
-  const totales = Object.fromEntries(periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [] }]))
+  const totales = Object.fromEntries(
+    periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [], yaPagado: { ARS: 0, USD: 0 } }]),
+  )
   for (const m of movimientos.filter(esCompraDe(medioId))) {
     const p = periodoDeCompra(periodos, m.fecha)
     // Antes del inicio del período (si se pasó un solo período, por ejemplo): no es de este resumen.
     if (!p || (p.inicio && m.fecha <= finDelDia(p.inicio))) continue
     const t = totales[p.clave]
     t[m.moneda] = Math.round((t[m.moneda] + m.monto) * 100) / 100
+    // Compras cargadas en un resumen que ya venció y se dio por pagado (ver resumenVencidoDeCompra).
+    if (m.yaPagada) t.yaPagado[m.moneda] = Math.round((t.yaPagado[m.moneda] + m.monto) * 100) / 100
     t.compras.push(m)
   }
   for (const t of Object.values(totales)) t.compras.sort((a, b) => b.fecha - a.fecha)
@@ -220,9 +224,10 @@ export function resumenesPendientes(tarjetas, guardados, movimientos, hoy = new 
       if (periodo.pagadoAntes) return
       const total = { ARS: totales[periodo.clave].ARS, USD: totales[periodo.clave].USD }
       const pagado = cubierto[periodo.clave] ?? { ARS: 0, USD: 0 }
+      const yaPagado = totales[periodo.clave].yaPagado
       const montos = {
-        ARS: Math.max(0, redondear(total.ARS - pagado.ARS)),
-        USD: Math.max(0, redondear(total.USD - pagado.USD)),
+        ARS: Math.max(0, redondear(total.ARS - pagado.ARS - yaPagado.ARS)),
+        USD: Math.max(0, redondear(total.USD - pagado.USD - yaPagado.USD)),
       }
       if (montos.ARS === 0 && montos.USD === 0) return
       items.push({
@@ -262,4 +267,19 @@ export function montoCubierto(pagado, pendiente, motivo) {
   if (dif === 0) return pendiente
   if (dif < 0) return motivo === 'parcial' ? pagado : pendiente
   return pagado
+}
+
+// Al cargar una compra con tarjeta: si su fecha cae en un resumen que ya
+// venció, devuelve ese período (para darla por pagada de entrada: lo normal es
+// que ese resumen ya se haya pagado). Si no, null.
+export function resumenVencidoDeCompra(medio, guardados, fecha, hoy = new Date()) {
+  if (!medio || medio.tipo !== 'credito' || !fecha) return null
+  const periodos = periodosDeTarjeta(
+    medio,
+    guardados,
+    { desde: mismoDiaMeses(soloDia(fecha), -1), hasta: mismoDiaMeses(soloDia(fecha), 1) },
+    hoy,
+  )
+  const periodo = periodoDeCompra(periodos, fecha)
+  return periodo && periodo.vto < soloDia(hoy) ? periodo : null
 }
