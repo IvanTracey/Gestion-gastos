@@ -62,7 +62,13 @@ export function faltanFechasTarjeta(medio, periodos) {
 export function periodosDeTarjeta(medio, guardados, { desde, hasta }, hoy = new Date()) {
   const propios = guardados
     .filter((p) => p.medioPagoId === medio.id)
-    .map((p) => ({ clave: p.id, cierre: soloDia(p.fechaCierre), vto: soloDia(p.fechaVto), guardado: true }))
+    .map((p) => ({
+      clave: p.id,
+      cierre: soloDia(p.fechaCierre),
+      vto: soloDia(p.fechaVto),
+      guardado: true,
+      pagadoAntes: Boolean(p.pagadoAntes),
+    }))
     .sort((a, b) => a.cierre - b.cierre)
 
   let anclas = propios
@@ -123,7 +129,8 @@ export function comprasPorPeriodo(periodos, movimientos, medioId) {
   const totales = Object.fromEntries(periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [] }]))
   for (const m of movimientos.filter(esCompraDe(medioId))) {
     const p = periodoDeCompra(periodos, m.fecha)
-    if (!p) continue
+    // Antes del inicio del período (si se pasó un solo período, por ejemplo): no es de este resumen.
+    if (!p || (p.inicio && m.fecha <= finDelDia(p.inicio))) continue
     const t = totales[p.clave]
     t[m.moneda] = Math.round((t[m.moneda] + m.monto) * 100) / 100
     t.compras.push(m)
@@ -164,4 +171,95 @@ export function validarFechasResumen(cierre, vto) {
   if (vto <= cierre) return 'El vencimiento tiene que ser después del cierre.'
   if ((vto - cierre) / DIA > 31) return 'Entre el cierre y el vencimiento no puede haber más de un mes.'
   return null
+}
+
+// ---------------------------------------------------------------------------
+// El resumen como pago (PR #14)
+// ---------------------------------------------------------------------------
+// El resumen NO se guarda: se calcula a partir de las compras del período,
+// menos lo que ya se pagó. Cada "Pago de resumen" (movimiento tipo
+// pagoResumen) indica qué resumen paga (`periodoId`) y qué parte cancela:
+// `cubreMoneda` y `cubreMonto`. Ejemplo: la parte en dólares pagada con
+// pesos es un movimiento en ARS que cubre US$ 9,99.
+// Si se borra un pago, el resumen vuelve a aparecer solo.
+
+const redondear = (n) => Math.round(n * 100) / 100
+
+// Lo cubierto por los pagos de cada resumen: { [periodoId]: { ARS, USD } }
+export function cubiertoPorResumen(movimientos) {
+  const cubierto = {}
+  for (const m of movimientos) {
+    if (m.tipo !== 'pagoResumen' || !m.periodoId) continue
+    const c = (cubierto[m.periodoId] ??= { ARS: 0, USD: 0 })
+    c[m.cubreMoneda] = redondear(c[m.cubreMoneda] + m.cubreMonto)
+  }
+  return cubierto
+}
+
+// Resúmenes a pagar de todas las tarjetas, listos para "A pagar":
+//   { id, esResumen, tipo: 'resumen', estado: 'pendiente', medio, periodo,
+//     fechaVto, abierto, montos: { ARS, USD } (lo que falta), total, cubierto }
+// Entran los que ya cerraron y el período en curso (abierto: todavía suma
+// compras). No entran los marcados "Ya estaba pagado" ni los ya cubiertos.
+export function resumenesPendientes(tarjetas, guardados, movimientos, hoy = new Date()) {
+  const base = soloDia(hoy)
+  const cubierto = cubiertoPorResumen(movimientos)
+  const items = []
+  for (const medio of tarjetas) {
+    if (faltanFechasTarjeta(medio, guardados)) continue
+    const periodos = periodosDeTarjeta(
+      medio,
+      guardados,
+      { desde: mismoDiaMeses(base, -4), hasta: mismoDiaMeses(base, 1) },
+      hoy,
+    )
+    const totales = comprasPorPeriodo(periodos, movimientos, medio.id)
+    const iActual = periodos.findIndex((p) => p.cierre >= base)
+    periodos.forEach((periodo, i) => {
+      if (iActual >= 0 && i > iActual) return // períodos futuros: todavía no tienen compras
+      if (periodo.pagadoAntes) return
+      const total = { ARS: totales[periodo.clave].ARS, USD: totales[periodo.clave].USD }
+      const pagado = cubierto[periodo.clave] ?? { ARS: 0, USD: 0 }
+      const montos = {
+        ARS: Math.max(0, redondear(total.ARS - pagado.ARS)),
+        USD: Math.max(0, redondear(total.USD - pagado.USD)),
+      }
+      if (montos.ARS === 0 && montos.USD === 0) return
+      items.push({
+        id: `resumen-${periodo.clave}`,
+        esResumen: true,
+        tipo: 'resumen',
+        estado: 'pendiente',
+        medio,
+        periodo,
+        fechaVto: periodo.vto,
+        abierto: i === iActual,
+        vencido: periodo.vto < base,
+        montos,
+        total,
+        cubierto: pagado,
+      })
+    })
+  }
+  return items.sort((a, b) => a.fechaVto - b.fechaVto)
+}
+
+// Diferencia entre lo pagado y lo que falta del resumen, en una parte.
+// > 0: pagaste de más (falta cargar algo, impuestos o cargos).
+// < 0: pagaste de menos (pago parcial, un gasto de más o un descuento).
+export function diferenciaPago(pagado, pendiente) {
+  return redondear(pagado - pendiente)
+}
+
+// Cuánto cancela un pago de una parte, según qué pasó con la diferencia:
+//   'parcial'    → cancela solo lo pagado (el resto sigue pendiente).
+//   'descuento'  → cancela todo lo pendiente (pagaste menos por un descuento).
+//   'gasto'      → pagaste de más: se carga un gasto por la diferencia, así
+//                  que se cancela lo pagado (el pendiente pasa a ser igual).
+//   sin diferencia → cancela todo lo pendiente.
+export function montoCubierto(pagado, pendiente, motivo) {
+  const dif = diferenciaPago(pagado, pendiente)
+  if (dif === 0) return pendiente
+  if (dif < 0) return motivo === 'parcial' ? pagado : pendiente
+  return pagado
 }

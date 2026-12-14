@@ -18,8 +18,10 @@ import {
   totalAPagar,
 } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
-import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
-import { faltanFechasTarjeta } from '../services/tarjetas.js'
+import { escucharPendientes, marcarResumenPagadoAntes, obtenerSaldos } from '../services/gastosService.js'
+import { comprasPorPeriodo, faltanFechasTarjeta } from '../services/tarjetas.js'
+import { useResumenes } from '../hooks/useResumenes.js'
+import PagarResumen from '../components/PagarResumen.jsx'
 import { useBorrarMovimiento } from '../hooks/useBorrarMovimiento.js'
 
 // Total de una sección por moneda: "$ 45.000 · US$ 20" (los dólares solo si hay).
@@ -31,6 +33,8 @@ function totalTexto(movs, sumar) {
 
 // Ordenados por vencimiento: lo más urgente (o ya vencido) primero.
 const porVencimiento = (a, b) => a.fechaVto - b.fechaVto
+
+const fechaCortaVto = (f) => f.toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })
 
 // Primera palabra de "Diciembre 2026".
 const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
@@ -167,7 +171,7 @@ function Proyeccion({ saldos, problema, pendientes, hoy }) {
 // "Agenda": lo agendado para pagar y para cobrar (y, con el PR de tarjetas, los
 // resúmenes). Tocar uno abre "Marcar como pagado/cobrado".
 export default function Agenda() {
-  const { uid, categorias, mediosPago, periodos } = useDatos()
+  const { uid, categorias, periodos } = useDatos()
   const location = useLocation()
   const navegar = useNavigate()
   // Pestaña elegida, en la dirección (?ver=pagar|cobrar|tarjetas): así el inicio
@@ -180,10 +184,12 @@ export default function Agenda() {
   const [elegido, setElegido] = useState(null)
   const [editando, setEditando] = useState(false) // en el panel: marcar como pagado o editar
   const [hoy] = useState(() => new Date())
-  // Tarjetas: compras de los últimos meses (para armar el total de cada resumen)
-  // y el panel de un resumen ({ medio, periodo, datos }; sin periodo = cargar fechas).
-  const [compras, setCompras] = useState(null)
+  // Tarjetas: compras y pagos de los últimos meses, y los resúmenes que faltan pagar.
+  const { movimientos: compras, tarjetas, resumenes } = useResumenes(hoy)
+  // Panel de un período ({ medio, periodo, datos }; sin periodo = cargar fechas)
+  // y panel para pagar un resumen (el item de "A pagar").
   const [resumen, setResumen] = useState(null)
+  const [pagando, setPagando] = useState(null)
   // Saldo para la proyección: se pide al abrir, al volver a la app y después de marcar algo.
   const [saldos, setSaldos] = useState(null)
   const [problemaSaldo, setProblemaSaldo] = useState(false)
@@ -207,26 +213,15 @@ export default function Agenda() {
     }
   }, [uid, version])
 
-  // Movimientos de los últimos 3 meses: las compras con tarjeta de los
-  // resúmenes que se muestran.
-  useEffect(() => {
-    if (!uid) return
-    return escucharMovimientos(
-      uid,
-      { desde: sumarMeses(inicioDeMes(hoy), -3), hasta: sumarMeses(inicioDeMes(hoy), 1) },
-      setCompras,
-      (e) => console.error(e),
-    )
-  }, [uid, hoy])
-
   // Enlaces viejos con "#tarjetas" abren la pestaña Tarjetas.
   useEffect(() => {
     if (location.hash === '#tarjetas') navegar('/agenda?ver=tarjetas', { replace: true })
   }, [location.hash, navegar])
 
-  const tarjetas = useMemo(() => mediosPago.filter((m) => m.tipo === 'credito' && !m.archivado), [mediosPago])
+  // Lo agendado más los resúmenes de tarjeta (un pago más, en el mes en que vence).
+  const conResumenes = useMemo(() => [...(pendientes ?? []), ...resumenes], [pendientes, resumenes])
   // Avisos en las pestañas: algo vencido o atrasado, o tarjetas sin fechas.
-  const vencidoPagar = hayVencido(pendientes, hoy, 'pagar')
+  const vencidoPagar = hayVencido(conResumenes, hoy, 'pagar')
   const vencidoCobrar = hayVencido(pendientes, hoy, 'cobrar')
   const tarjetasSinFechas = tarjetas.some((m) => faltanFechasTarjeta(m, periodos))
 
@@ -247,10 +242,30 @@ export default function Agenda() {
   }, [uid, mostrarAviso])
 
   const categoriasPorId = useMemo(() => Object.fromEntries(categorias.map((c) => [c.id, c])), [categorias])
-  const aPagar = useMemo(
-    () => (pendientes ?? []).filter((m) => m.tipo !== 'ingreso').sort(porVencimiento),
-    [pendientes],
-  )
+  const aPagar = useMemo(() => conResumenes.filter((m) => m.tipo !== 'ingreso').sort(porVencimiento), [conResumenes])
+  // Tocar un item: un resumen se paga en su panel; lo agendado, en el de siempre.
+  const tocarItem = (item) => (item.esResumen ? setPagando(item) : setElegido(item))
+
+  // Compras de un período (para el panel del resumen).
+  const datosDe = (medio, periodo) => comprasPorPeriodo([periodo], compras ?? [], medio.id)[periodo.clave]
+
+  function alPagar(listo) {
+    setPagando(null)
+    mostrarAviso({ mensaje: 'Resumen pagado' })
+    listo
+      .then(() => setVersion((v) => v + 1))
+      .catch((e) => mostrarAviso({ mensaje: `No se pudo guardar el pago: ${e.message}`, error: true }))
+  }
+
+  function yaEstabaPagado(item) {
+    setPagando(null)
+    const falla = (e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true })
+    marcarResumenPagadoAntes(uid, item.periodo).catch(falla)
+    mostrarAviso({
+      mensaje: 'Marcado como pagado',
+      accion: { texto: 'Deshacer', alTocar: () => marcarResumenPagadoAntes(uid, item.periodo, false).catch(falla) },
+    })
+  }
   const aCobrar = useMemo(
     () => (pendientes ?? []).filter((m) => m.tipo === 'ingreso').sort(porVencimiento),
     [pendientes],
@@ -283,7 +298,9 @@ export default function Agenda() {
         <h1>Agenda</h1>
       </header>
 
-      {pendientes !== null && <Proyeccion saldos={saldos} problema={problemaSaldo} pendientes={pendientes} hoy={hoy} />}
+      {pendientes !== null && (
+        <Proyeccion saldos={saldos} problema={problemaSaldo} pendientes={conResumenes} hoy={hoy} />
+      )}
 
       {/* Pestañas: cada sección a un toque. Avisan con "!" si hay algo urgente. */}
       <Segmentado
@@ -321,7 +338,7 @@ export default function Agenda() {
               tipo="pagar"
               hoy={hoy}
               categoriasPorId={categoriasPorId}
-              onTocar={setElegido}
+              onTocar={tocarItem}
               sumar={totalAPagar}
             />
           )}
@@ -362,9 +379,30 @@ export default function Agenda() {
           movimientos={compras}
           hoy={hoy}
           onCargarFechas={(medio) => setResumen({ medio, periodo: null, datos: null })}
+          resumenes={resumenes}
           onVerPeriodo={(medio, periodo, datos) => setResumen({ medio, periodo, datos })}
         />
       )}
+
+      <BottomSheet
+        abierto={Boolean(pagando)}
+        onCerrar={() => setPagando(null)}
+        titulo={pagando ? `Pagar ${pagando.medio.nombre} · vence el ${fechaCortaVto(pagando.fechaVto)}` : ''}
+      >
+        {pagando && (
+          <PagarResumen
+            key={pagando.id}
+            item={pagando}
+            onListo={alPagar}
+            onYaPagado={() => yaEstabaPagado(pagando)}
+            onRevisarCompras={() => {
+              const { medio, periodo } = pagando
+              setPagando(null)
+              setResumen({ medio, periodo, datos: datosDe(medio, periodo) })
+            }}
+          />
+        )}
+      </BottomSheet>
 
       <BottomSheet
         abierto={Boolean(resumen)}
@@ -382,8 +420,13 @@ export default function Agenda() {
             key={`${resumen.medio.id}-${resumen.periodo?.clave ?? 'nuevo'}`}
             medio={resumen.medio}
             periodo={resumen.periodo}
-            datos={resumen.datos}
+            datos={resumen.periodo ? datosDe(resumen.medio, resumen.periodo) : null}
             categoriasPorId={categoriasPorId}
+            pendiente={resumen.periodo ? resumenes.find((r) => r.periodo.clave === resumen.periodo.clave) : null}
+            onPagar={(item) => {
+              setResumen(null)
+              setPagando(item)
+            }}
             onListo={() => setResumen(null)}
           />
         )}

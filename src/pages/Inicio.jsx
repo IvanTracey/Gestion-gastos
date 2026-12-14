@@ -14,11 +14,18 @@ import { Link } from 'react-router-dom'
 import { IconOjo, IconOjoTachado } from '../components/Icons.jsx'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
 import { useDatos } from '../context/useDatos.js'
-import { calcularLibre, pendientesPorMes, totalComprasCredito, totalesPorMoneda } from '../services/calculos.js'
+import {
+  calcularLibre,
+  grupoDeVencimiento,
+  pendientesPorMes,
+  totalComprasCredito,
+  totalesPorMoneda,
+} from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 import { resumenPorCategoria } from '../services/presentacion.js'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
+import { useResumenes } from '../hooks/useResumenes.js'
 
 const VACIO = []
 
@@ -163,7 +170,18 @@ export default function Inicio() {
   const delMes = movimientos ?? VACIO
   const gastado = useMemo(() => totalesPorMoneda(delMes)[moneda].gastos, [delMes, moneda])
   const conTarjeta = useMemo(() => totalComprasCredito(delMes, mediosPago, moneda), [delMes, mediosPago, moneda])
-  const porMes = useMemo(() => pendientesPorMes(pendientes, moneda, hoy), [pendientes, moneda, hoy])
+  // Los resúmenes de tarjeta cuentan como un pago más, en el mes en que vencen.
+  const { resumenes } = useResumenes(hoy)
+  const conResumenes = useMemo(() => [...pendientes, ...resumenes], [pendientes, resumenes])
+  const porMes = useMemo(() => pendientesPorMes(conResumenes, moneda, hoy), [conResumenes, moneda, hoy])
+  // Parte de tarjetas en lo que vence el mes que viene y después: no restan del
+  // libre, pero el "i" lo informa con números.
+  const tarjetasDe = (grupo) =>
+    resumenes
+      .filter((r) => grupoDeVencimiento(r.fechaVto, hoy) === grupo)
+      .reduce((suma, r) => suma + (r.montos[moneda] ?? 0), 0)
+  const tarjetasSiguiente = tarjetasDe('siguiente')
+  const tarjetasMasAdelante = tarjetasDe('masAdelante')
   const porCategoria = useMemo(
     () => resumenPorCategoria(delMes, moneda, categoriasPorId),
     [delMes, moneda, categoriasPorId],
@@ -298,8 +316,22 @@ export default function Inicio() {
             {porMes.aPagar.siguiente > 0 && (
               <p>
                 Lo que vence en {soloMes(sumarMeses(mes, 1)).toLowerCase()} (
-                <span className="sin-corte">{plata(porMes.aPagar.siguiente)}</span>) todavía no se resta: lo ves en A
-                pagar.
+                <span className="sin-corte">{plata(porMes.aPagar.siguiente)}</span>
+                {tarjetasSiguiente > 0 &&
+                  (tarjetasSiguiente === porMes.aPagar.siguiente ? (
+                    ', todo de tarjetas'
+                  ) : (
+                    <>
+                      , de los que <span className="sin-corte">{plata(tarjetasSiguiente)}</span> son de tarjetas
+                    </>
+                  ))}
+                ) todavía no se resta: lo ves en A pagar.
+              </p>
+            )}
+            {tarjetasMasAdelante > 0 && (
+              <p>
+                Además, en tarjetas tenés <span className="sin-corte">{plata(tarjetasMasAdelante)}</span> que vencen
+                después.
               </p>
             )}
             <p>No incluye lo que tenés a cobrar: cuenta recién cuando lo cobrás.</p>

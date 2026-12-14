@@ -66,7 +66,6 @@ export const NOMBRES_TIPO_MEDIO = {
   credito: 'Crédito',
 }
 
-
 // ---------------------------------------------------------------------------
 // Categorías sugeridas: elegir cuáles tener ("¿En qué gastás?" y "Revisar sugeridas")
 // ---------------------------------------------------------------------------

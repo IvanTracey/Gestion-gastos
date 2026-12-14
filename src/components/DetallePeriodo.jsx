@@ -10,7 +10,8 @@ import { totalPesosDolares } from '../services/presentacion.js'
 // Un resumen de una tarjeta: sus fechas (para cargarlas o corregirlas) y las
 // compras que lo forman. Sin `periodo`, es "Cargar fechas" de una tarjeta que
 // todavía no tiene ninguna.
-export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId, onListo }) {
+// `pendiente`: lo que falta pagar de este resumen (null si no falta nada).
+export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId, pendiente, onPagar, onListo }) {
   const { uid } = useDatos()
   const { mostrarAviso } = useAvisos()
   const inicial = {
@@ -20,6 +21,10 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
   const [fechas, setFechas] = useState(inicial)
   const [error, setError] = useState('')
   const cambio = fechas.cierre !== inicial.cierre || fechas.vto !== inicial.vto
+  // Ya pagado: corregir las fechas puede mover compras a otro resumen. Se confirma antes.
+  const tieneCompras = datos && (datos.ARS > 0 || datos.USD > 0)
+  const yaPagado = Boolean(periodo) && !pendiente && (tieneCompras || periodo.pagadoAntes)
+  const [confirmando, setConfirmando] = useState(false)
 
   function guardar(e) {
     e.preventDefault()
@@ -27,6 +32,7 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
     const vto = fechas.vto ? fechaDesdeInput(fechas.vto) : null
     const problema = validarFechasResumen(cierre, vto)
     if (problema) return setError(problema)
+    if (yaPagado && !confirmando) return setConfirmando(true)
     try {
       // Escritura optimista: cerramos y avisamos si el servidor la rechaza.
       guardarPeriodo(uid, medio.id, periodo?.clave ?? null, { cierre, vto }).catch((err) =>
@@ -41,6 +47,13 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
 
   return (
     <div className="form-carga">
+      {pendiente && (
+        <button type="button" className="boton-primario" onClick={() => onPagar(pendiente)}>
+          Pagar resumen · {totalPesosDolares(pendiente.montos)}
+        </button>
+      )}
+      {yaPagado && <p className="etiqueta-pagado">✓ Este resumen está pagado</p>}
+
       {!periodo && (
         <p className="texto-suave">
           ¿Cuándo cierra y vence el próximo resumen de <strong>{medio.nombre}</strong>?
@@ -54,9 +67,30 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
             {error}
           </p>
         )}
-        <button type="submit" className="boton-primario" disabled={periodo && !cambio}>
-          {periodo ? 'Guardar fechas' : 'Cargar fechas'}
-        </button>
+        {confirmando ? (
+          <div className="detalle-confirmar" role="alert">
+            <p>
+              Este resumen ya está pagado. Si cambiás las fechas, algunas compras pueden pasar a otro resumen y quedar
+              pendientes. ¿Guardar igual?
+            </p>
+            <div className="grilla-2">
+              <button type="button" className="boton-secundario" onClick={() => setConfirmando(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="boton-primario">
+                Sí, guardar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="submit"
+            className={pendiente ? 'boton-secundario' : 'boton-primario'}
+            disabled={periodo && !cambio}
+          >
+            {periodo ? 'Guardar fechas' : 'Cargar fechas'}
+          </button>
+        )}
       </form>
 
       {periodo && datos && (

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   claveResumen,
+  cubiertoPorResumen,
+  diferenciaPago,
+  montoCubierto,
+  resumenesPendientes,
   comprasPorPeriodo,
   estadoTarjeta,
   faltanFechasTarjeta,
@@ -134,5 +138,83 @@ describe('compras y estado de la tarjeta', () => {
 
   it('sin fechas, lo avisa', () => {
     expect(estadoTarjeta(visa, [], movs, hoy)).toEqual({ sinFechas: true })
+  })
+})
+
+describe('el resumen como pago', () => {
+  const visa = { id: 'visa', tipo: 'credito', nombre: 'Visa MP' }
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 25), fechaVto: f(2027, 1, 5) }]
+  const compra = (monto, fecha, moneda = 'ARS') => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda,
+    monto,
+    fecha,
+  })
+  const pago = (periodoId, cubreMoneda, cubreMonto, extra = {}) => ({
+    tipo: 'pagoResumen',
+    estado: 'pagado',
+    periodoId,
+    cubreMoneda,
+    cubreMonto,
+    moneda: 'ARS',
+    monto: cubreMonto,
+    fecha: f(2026, 12, 5),
+    ...extra,
+  })
+  const hoy3 = f(2026, 12, 3) // el resumen que cerró el 25/11 vence el 5/12
+
+  it('lista el resumen cerrado y el abierto, con lo que falta pagar', () => {
+    const movs = [compra(30000, f(2026, 11, 20)), compra(50000, f(2026, 12, 1)), compra(9.99, f(2026, 11, 22), 'USD')]
+    const r = resumenesPendientes([visa], guardados, movs, hoy3)
+    expect(r.map((x) => [x.periodo.clave, x.abierto, x.montos])).toEqual([
+      ['visa-2026-12', false, { ARS: 30000, USD: 9.99 }],
+      ['visa-2027-01', true, { ARS: 50000, USD: 0 }],
+    ])
+  })
+
+  it('un pago parcial deja el resto pendiente; uno total lo saca', () => {
+    const movs = [compra(30000, f(2026, 11, 20)), pago('visa-2026-12', 'ARS', 10000)]
+    expect(resumenesPendientes([visa], guardados, movs, hoy3)[0].montos.ARS).toBe(20000)
+    const pagado = [compra(30000, f(2026, 11, 20)), pago('visa-2026-12', 'ARS', 30000)]
+    expect(resumenesPendientes([visa], guardados, pagado, hoy3)).toEqual([])
+  })
+
+  it('la parte en dólares pagada con pesos cancela los dólares', () => {
+    const movs = [
+      compra(9.99, f(2026, 11, 22), 'USD'),
+      pago('visa-2026-12', 'USD', 9.99, { moneda: 'ARS', monto: 14800 }),
+    ]
+    expect(cubiertoPorResumen(movs)['visa-2026-12']).toEqual({ ARS: 0, USD: 9.99 })
+    expect(resumenesPendientes([visa], guardados, movs, hoy3)).toEqual([])
+  })
+
+  it('"Ya estaba pagado" lo saca sin necesitar un pago', () => {
+    const marcado = [
+      ...guardados,
+      {
+        id: 'visa-2026-12',
+        medioPagoId: 'visa',
+        fechaCierre: f(2026, 11, 25),
+        fechaVto: f(2026, 12, 5),
+        pagadoAntes: true,
+      },
+    ]
+    const r = resumenesPendientes([visa], marcado, [compra(30000, f(2026, 11, 20))], hoy3)
+    expect(r).toEqual([])
+  })
+
+  it('no lista tarjetas sin fechas ni resúmenes sin compras', () => {
+    expect(resumenesPendientes([{ ...visa, id: 'nx' }], guardados, [compra(1, f(2026, 12, 1))], hoy3)).toEqual([])
+    expect(resumenesPendientes([visa], guardados, [], hoy3)).toEqual([])
+  })
+
+  it('cuánto cancela un pago según la diferencia', () => {
+    expect(diferenciaPago(130000, 120000)).toBe(10000)
+    expect(montoCubierto(120000, 120000)).toBe(120000)
+    expect(montoCubierto(50000, 120000, 'parcial')).toBe(50000)
+    expect(montoCubierto(110000, 120000, 'descuento')).toBe(120000)
+    expect(montoCubierto(130000, 120000, 'gasto')).toBe(130000)
   })
 })
