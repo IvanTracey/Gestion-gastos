@@ -9,6 +9,7 @@ import {
   comprasPorPeriodo,
   estadoTarjeta,
   faltanFechasTarjeta,
+  historialTarjeta,
   mismoDiaMeses,
   periodoDeCompra,
   periodoDesdeDias,
@@ -246,5 +247,60 @@ describe('compras cargadas en un resumen ya vencido', () => {
     const r = resumenesPendientes([visa], guardados, [compra(30000, { yaPagada: true }), compra(5000)], hoy)
     expect(r.map((x) => [x.periodo.clave, x.montos.ARS])).toEqual([['visa-2026-12', 5000]])
     expect(resumenesPendientes([visa], guardados, [compra(30000, { yaPagada: true })], hoy)).toEqual([])
+  })
+})
+
+describe('resúmenes anteriores', () => {
+  const visa = { id: 'visa', tipo: 'credito', nombre: 'Visa MP' }
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 25), fechaVto: f(2027, 1, 5) }]
+  const compra = (monto, fecha, extra = {}) => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda: 'ARS',
+    monto,
+    fecha,
+    ...extra,
+  })
+  const pago = (periodoId, cubreMonto) => ({
+    tipo: 'pagoResumen',
+    estado: 'pagado',
+    periodoId,
+    cubreMoneda: 'ARS',
+    cubreMonto,
+    moneda: 'ARS',
+    monto: cubreMonto,
+    fecha: f(2026, 11, 3),
+  })
+
+  it('lista los vencidos con compras, del más reciente al más antiguo, con su estado', () => {
+    const movs = [
+      compra(10000, f(2026, 9, 10)), // resumen que vence 5/10 (pagado)
+      pago('visa-2026-10', 10000),
+      compra(20000, f(2026, 10, 10)), // vence 5/11 (falta)
+      compra(5000, f(2026, 11, 10), { yaPagada: true }), // vence 5/12 (ya pagada al cargarla)
+      compra(7000, f(2026, 12, 10)), // vence 5/1: todavía no venció → no va en el historial
+    ]
+    const h = historialTarjeta(visa, guardados, movs, f(2026, 6, 1), f(2026, 12, 14))
+    expect(h.map((r) => [r.periodo.clave, r.estado, r.total.ARS, r.falta.ARS])).toEqual([
+      ['visa-2026-12', 'pagado', 5000, 0],
+      ['visa-2026-11', 'pendiente', 20000, 20000],
+      ['visa-2026-10', 'pagado', 10000, 0],
+    ])
+  })
+
+  it('"Ya estaba pagado" se distingue', () => {
+    const marcados = [
+      ...guardados,
+      {
+        id: 'visa-2026-11',
+        medioPagoId: 'visa',
+        fechaCierre: f(2026, 10, 25),
+        fechaVto: f(2026, 11, 5),
+        pagadoAntes: true,
+      },
+    ]
+    const h = historialTarjeta(visa, marcados, [compra(20000, f(2026, 10, 10))], f(2026, 6, 1), f(2026, 12, 14))
+    expect(h[0].estado).toBe('antes')
   })
 })

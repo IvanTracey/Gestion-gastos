@@ -283,3 +283,30 @@ export function resumenVencidoDeCompra(medio, guardados, fecha, hoy = new Date()
   const periodo = periodoDeCompra(periodos, fecha)
   return periodo && periodo.vto < soloDia(hoy) ? periodo : null
 }
+
+// Resúmenes anteriores de una tarjeta (los que ya vencieron), del más reciente
+// al más antiguo, para "Ver resúmenes anteriores". `movimientos` tiene que
+// cubrir desde `desde` (compras y pagos). Solo los que tienen compras y que
+// empiezan dentro del rango (si no, el total quedaría incompleto). Cada uno:
+//   { periodo, total: { ARS, USD }, falta: { ARS, USD }, estado, compras }
+//   estado: 'pagado' | 'pendiente' | 'antes' ("Ya estaba pagado")
+export function historialTarjeta(medio, guardados, movimientos, desde, hoy = new Date()) {
+  const base = soloDia(hoy)
+  const periodos = periodosDeTarjeta(medio, guardados, { desde, hasta: base }, hoy)
+  const totales = comprasPorPeriodo(periodos, movimientos, medio.id)
+  const cubierto = cubiertoPorResumen(movimientos)
+  return periodos
+    .filter((p) => p.vto < base && p.inicio && p.inicio >= soloDia(desde))
+    .map((periodo) => {
+      const t = totales[periodo.clave]
+      const pagado = cubierto[periodo.clave] ?? { ARS: 0, USD: 0 }
+      const falta = {
+        ARS: Math.max(0, redondear(t.ARS - pagado.ARS - t.yaPagado.ARS)),
+        USD: Math.max(0, redondear(t.USD - pagado.USD - t.yaPagado.USD)),
+      }
+      const estado = periodo.pagadoAntes ? 'antes' : falta.ARS === 0 && falta.USD === 0 ? 'pagado' : 'pendiente'
+      return { periodo, total: { ARS: t.ARS, USD: t.USD }, falta, estado, compras: t.compras }
+    })
+    .filter((r) => r.total.ARS > 0 || r.total.USD > 0)
+    .reverse()
+}

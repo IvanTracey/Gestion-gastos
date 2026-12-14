@@ -380,7 +380,7 @@ export default function Agenda() {
           hoy={hoy}
           onCargarFechas={(medio) => setResumen({ medio, periodo: null, datos: null })}
           resumenes={resumenes}
-          onVerPeriodo={(medio, periodo, datos) => setResumen({ medio, periodo, datos })}
+          onVerPeriodo={(medio, periodo, datos, pendiente) => setResumen({ medio, periodo, datos, pendiente })}
         />
       )}
 
@@ -420,9 +420,13 @@ export default function Agenda() {
             key={`${resumen.medio.id}-${resumen.periodo?.clave ?? 'nuevo'}`}
             medio={resumen.medio}
             periodo={resumen.periodo}
-            datos={resumen.periodo ? datosDe(resumen.medio, resumen.periodo) : null}
+            datos={resumen.periodo ? (resumen.datos ?? datosDe(resumen.medio, resumen.periodo)) : null}
             categoriasPorId={categoriasPorId}
-            pendiente={resumen.periodo ? resumenes.find((r) => r.periodo.clave === resumen.periodo.clave) : null}
+            pendiente={
+              resumen.periodo
+                ? (resumenes.find((r) => r.periodo.clave === resumen.periodo.clave) ?? resumen.pendiente ?? null)
+                : null
+            }
             onPagar={(item) => {
               setResumen(null)
               setPagando(item)
