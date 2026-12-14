@@ -48,7 +48,7 @@ const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
 function CardPorMes({ titulo, grupos, tipo, mes, plata }) {
   const textoVencido = tipo === 'pagar' ? 'Vencido' : 'Atrasado'
   return (
-    <Link to="/agenda" className="tarjeta-dato tarjeta-enlace por-mes">
+    <Link to={`/agenda?ver=${tipo}`} className="tarjeta-dato tarjeta-enlace por-mes">
       <span className="etiqueta">{titulo}</span>
       {grupos.vencido > 0 && (
         <span className="fila-mes vencida">
@@ -189,7 +189,7 @@ export default function Inicio() {
       )}
 
       {tarjetasSinFechas.length > 0 && (
-        <Link to="/agenda#tarjetas" className="aviso aviso-enlace">
+        <Link to="/agenda?ver=tarjetas" className="aviso aviso-enlace">
           !{' '}
           {tarjetasSinFechas.length === 1
             ? `A tu tarjeta ${tarjetasSinFechas[0].nombre} le faltan las fechas del resumen.`

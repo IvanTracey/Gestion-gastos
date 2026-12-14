@@ -892,3 +892,24 @@ button:disabled { opacity: 0.6; }
 .grilla-2 .campo { min-width: 0; }
 .grilla-2 input[type='date'] { width: 100%; min-width: 0; box-sizing: border-box; }
 .seccion-total { white-space: nowrap; }
+
+/* ---------- Pestañas de la Agenda ---------- */
+.pestanas-agenda { margin: 4px 0 12px; }
+.marca-pestana { font-weight: 700; }
+.marca-pestana.peligro { color: var(--peligro); }
+.marca-pestana.alerta { color: var(--alerta); }
+.proyeccion-linea {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+.proyeccion-linea .negativo { color: var(--peligro); }

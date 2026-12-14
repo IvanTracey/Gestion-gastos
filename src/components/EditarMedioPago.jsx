@@ -47,7 +47,7 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
       {esCredito && (
         <p className="campo-ayuda">
           Las fechas de cierre y vencimiento se cargan y corrigen por resumen en{' '}
-          <Link to="/agenda#tarjetas">Agenda → Tarjetas</Link>.
+          <Link to="/agenda?ver=tarjetas">Agenda → Tarjetas</Link>.
         </p>
       )}
 
