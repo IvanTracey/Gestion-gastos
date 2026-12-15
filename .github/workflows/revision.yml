@@ -82,5 +82,6 @@ jobs:
 
       - run: npm ci
 
-      - name: Tests de reglas (proyecto "demo-": nunca toca la base real)
+      # Usa un proyecto "demo-", así que nunca toca la base real.
+      - name: Tests de reglas con los emuladores
         run: npm run test:reglas
