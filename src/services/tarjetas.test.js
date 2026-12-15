@@ -15,6 +15,13 @@ import {
   periodoDesdeDias,
   periodosDeTarjeta,
   validarFechasResumen,
+  conAnteriores,
+  diferenciaACargar,
+  estadoConfirmacion,
+  necesitaConfirmar,
+  repartirPago,
+  saldoAnteriorDe,
+  totalEsperado,
 } from './tarjetas.js'
 
 const f = (a, m, d, h = 0) => new Date(a, m - 1, d, h)
@@ -215,9 +222,10 @@ describe('el resumen como pago', () => {
   it('cuánto cancela un pago según la diferencia', () => {
     expect(diferenciaPago(130000, 120000)).toBe(10000)
     expect(montoCubierto(120000, 120000)).toBe(120000)
-    expect(montoCubierto(50000, 120000, 'parcial')).toBe(50000)
-    expect(montoCubierto(110000, 120000, 'descuento')).toBe(120000)
-    expect(montoCubierto(130000, 120000, 'gasto')).toBe(130000)
+    expect(montoCubierto(50000, 120000)).toBe(50000) // parcial: el resto sigue pendiente
+    // Descuento (PR #18): se carga un descuento de 10.000, el resumen baja a 110.000 y se cancela lo pagado.
+    expect(montoCubierto(110000, 120000)).toBe(110000)
+    expect(montoCubierto(130000, 120000)).toBe(130000) // de más: se carga un gasto por la diferencia
   })
 })
 
@@ -302,5 +310,118 @@ describe('resúmenes anteriores', () => {
     ]
     const h = historialTarjeta(visa, marcados, [compra(20000, f(2026, 10, 10))], f(2026, 6, 1), f(2026, 12, 14))
     expect(h[0].estado).toBe('antes')
+  })
+})
+
+describe('confirmar el resumen con el del banco (PR #18)', () => {
+  // Visa: cierra el 25 y vence el 5. Hoy, 3/12: el de nov (vence 5/12) está cerrado.
+  const guardados = [
+    { id: 'visa-2026-12', medioPagoId: 'visa', fechaCierre: f(2026, 11, 25), fechaVto: f(2026, 12, 5) },
+  ]
+  const compra = (monto, fecha, extra = {}) => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda: 'ARS',
+    monto,
+    fecha,
+    ...extra,
+  })
+  const descuento = (monto, fecha) => ({ ...compra(monto, fecha), tipo: 'descuento' })
+  const hoy3 = f(2026, 12, 3)
+  const confirmado = (totalBanco, saldoAnterior = { ARS: 0, USD: 0 }) => [
+    { ...guardados[0], totalBanco, saldoAnterior },
+  ]
+
+  it('un descuento achica el resumen', () => {
+    const movs = [compra(30000, f(2026, 11, 20)), descuento(3000, f(2026, 11, 25))]
+    const [r] = resumenesPendientes([visa], guardados, movs, hoy3)
+    expect(r.total.ARS).toBe(27000)
+    expect(r.montos.ARS).toBe(27000)
+  })
+
+  it('cerrado y sin confirmar: hay que confirmarlo antes de pagar; abierto: no', () => {
+    const movs = [compra(30000, f(2026, 11, 20)), compra(5000, f(2026, 12, 1))]
+    const [cerrado, abierto] = resumenesPendientes([visa], guardados, movs, hoy3)
+    expect(cerrado.confirmacion).toBe('falta')
+    expect(necesitaConfirmar(cerrado)).toBe(true)
+    expect(abierto.confirmacion).toBe(null)
+    expect(necesitaConfirmar(abierto)).toBe(false)
+  })
+
+  it('confirmado: coincide; si después se carga otra compra, "cambió"', () => {
+    const movs = [compra(30000, f(2026, 11, 20))]
+    const banco = { ARS: 30000, USD: 0 }
+    expect(resumenesPendientes([visa], confirmado(banco), movs, hoy3)[0].confirmacion).toBe('ok')
+    const conOtra = [...movs, compra(1000, f(2026, 11, 21))]
+    const [r] = resumenesPendientes([visa], confirmado(banco), conOtra, hoy3)
+    expect(r.confirmacion).toBe('cambio')
+    expect(necesitaConfirmar(r)).toBe(true)
+  })
+
+  it('el saldo anterior que se incluyó al confirmar no cuenta como diferencia', () => {
+    const periodo = { totalBanco: { ARS: 50000, USD: 0 }, saldoAnterior: { ARS: 20000, USD: 0 } }
+    expect(estadoConfirmacion(periodo, { ARS: 30000, USD: 0 })).toBe('ok')
+    expect(estadoConfirmacion(periodo, { ARS: 50000, USD: 0 })).toBe('cambio')
+    expect(estadoConfirmacion({}, { ARS: 1, USD: 0 })).toBe('falta')
+  })
+
+  it('suma lo que quedó sin pagar del resumen anterior', () => {
+    // Hoy 27/12: el resumen de dic (cerró el 25/12, vence el 5/1) está cerrado y el de nov
+    // (venció el 5/12) quedó con 20.000 sin pagar: el banco los suma.
+    const hoy27 = f(2026, 12, 27)
+    const movs = [compra(20000, f(2026, 11, 20)), compra(30000, f(2026, 12, 10))]
+    const items = resumenesPendientes([visa], guardados, movs, hoy27)
+    const dic = items.find((r) => r.periodo.clave === 'visa-2027-01')
+    expect(saldoAnteriorDe(dic)).toEqual({ ARS: 20000, USD: 0 })
+    expect(totalEsperado(dic)).toEqual({ ARS: 50000, USD: 0 })
+    // Para pagar: lo que falta de los dos, y "soloEste" para repartir.
+    const paraPagar = conAnteriores(dic)
+    expect(paraPagar.montos.ARS).toBe(50000)
+    expect(paraPagar.soloEste.ARS).toBe(30000)
+  })
+
+  it('reparte un pago: primero lo más viejo, y la plata en la misma proporción', () => {
+    const viejo = { periodo: { clave: 'nov' }, montos: { ARS: 20000, USD: 0 } }
+    const nuevo = { periodo: { clave: 'dic' }, montos: { ARS: 30000, USD: 0 } }
+    const pago = { moneda: 'ARS', monto: 50000, cubreMoneda: 'ARS', cubreMonto: 50000 }
+    expect(repartirPago([viejo, nuevo], pago).map((p) => [p.periodo.clave, p.cubreMonto, p.monto])).toEqual([
+      ['nov', 20000, 20000],
+      ['dic', 30000, 30000],
+    ])
+    // Pago parcial: alcanza para el viejo y una parte del nuevo.
+    const parcial = { moneda: 'ARS', monto: 25000, cubreMoneda: 'ARS', cubreMonto: 25000 }
+    expect(repartirPago([viejo, nuevo], parcial).map((p) => [p.periodo.clave, p.cubreMonto])).toEqual([
+      ['nov', 20000],
+      ['dic', 5000],
+    ])
+    // Dólares pagados con pesos: los pesos se reparten como los dólares que cancelan.
+    const usd = {
+      moneda: 'ARS',
+      monto: 30000,
+      cubreMoneda: 'USD',
+      cubreMonto: 30,
+    }
+    const viejoUsd = { periodo: { clave: 'nov' }, montos: { ARS: 0, USD: 10 } }
+    const nuevoUsd = { periodo: { clave: 'dic' }, montos: { ARS: 0, USD: 20 } }
+    expect(repartirPago([viejoUsd, nuevoUsd], usd).map((p) => [p.cubreMonto, p.monto])).toEqual([
+      [10, 10000],
+      [20, 20000],
+    ])
+  })
+
+  it('qué se carga por cada diferencia', () => {
+    const ids = { cargos: 'g-cargos', otros: 'g-otros' }
+    expect(diferenciaACargar(0, 'ARS', null, ids)).toEqual({})
+    expect(diferenciaACargar(500, 'ARS', null, ids).error).toBeTruthy()
+    expect(diferenciaACargar(500, 'ARS', { motivo: 'cargos' }, ids)).toEqual({
+      gasto: { monto: 500, moneda: 'ARS', categoriaId: 'g-cargos', concepto: '' },
+    })
+    expect(diferenciaACargar(500, 'ARS', { motivo: 'faltante' }, ids).error).toMatch(/categoría/)
+    expect(diferenciaACargar(-3000, 'ARS', { motivo: 'descuento', concepto: ' Promo super ' }, ids)).toEqual({
+      descuento: { monto: 3000, moneda: 'ARS', categoriaId: null, concepto: 'Promo super' },
+    })
+    expect(diferenciaACargar(-3000, 'ARS', { motivo: 'parcial' }, ids)).toEqual({})
+    expect(diferenciaACargar(-3000, 'ARS', { motivo: 'revisar' }, ids).error).toBeTruthy()
   })
 })

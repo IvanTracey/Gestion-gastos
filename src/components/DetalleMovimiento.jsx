@@ -3,7 +3,13 @@ import { etiquetaDia, fechaCorta } from '../services/formato.js'
 import { NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
 
-const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso', ajuste: 'Ajuste de saldo', pagoResumen: 'Pago de resumen' }
+const NOMBRE_TIPO = {
+  gasto: 'Gasto',
+  ingreso: 'Ingreso',
+  ajuste: 'Ajuste de saldo',
+  pagoResumen: 'Pago de resumen',
+  descuento: 'Descuento de la tarjeta',
+}
 
 // Detalle de un movimiento, dentro del panel que sube desde abajo.
 // Borrar pide confirmación en dos pasos (sin ventanas del navegador).
@@ -14,7 +20,15 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
 
   const filas = [
     ['Tipo', NOMBRE_TIPO[mov.tipo]],
-    ['Categoría', d.subcategoria ? `${d.categoria} · ${d.subcategoria}` : d.categoria],
+    // Un descuento sin categoría no tiene fila de categoría ("Descuento" sería repetir el tipo).
+    [
+      'Categoría',
+      mov.tipo === 'descuento' && !mov.categoriaId
+        ? null
+        : d.subcategoria
+          ? `${d.categoria} · ${d.subcategoria}`
+          : d.categoria,
+    ],
     ['Concepto', mov.concepto],
     [
       mov.tipo === 'ingreso' ? 'Entró en' : 'Medio de pago',

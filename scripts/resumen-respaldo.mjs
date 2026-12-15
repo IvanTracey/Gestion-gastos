@@ -47,15 +47,16 @@ export function resumirRespaldo(r, hoy = new Date()) {
     const deMoneda = movs.filter((m) => m.moneda === moneda)
     if (!deMoneda.length && moneda === 'USD') continue
     const saldo = deMoneda.reduce((s, m) => s + (m.impactoSaldo ?? 0), 0)
+    // Igual que el inicio: compras pagadas menos los descuentos de la tarjeta.
     const gastadoMes = deMoneda
       .filter(
         (m) =>
-          m.tipo === 'gasto' &&
+          (m.tipo === 'gasto' || m.tipo === 'descuento') &&
           m.estado === 'pagado' &&
           m.fecha?.getFullYear() === hoy.getFullYear() &&
           m.fecha?.getMonth() === hoy.getMonth(),
       )
-      .reduce((s, m) => s + m.monto, 0)
+      .reduce((s, m) => s + (m.tipo === 'descuento' ? -m.monto : m.monto), 0)
     lineas.push(`  ${moneda}: Disponible ${dinero(saldo, moneda)} · Gastado este mes ${dinero(gastadoMes, moneda)}`)
   }
   lineas.push('  (Inicio de la app, en la misma moneda: tienen que dar igual.)')

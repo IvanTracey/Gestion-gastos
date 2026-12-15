@@ -68,6 +68,10 @@ export function periodosDeTarjeta(medio, guardados, { desde, hasta }, hoy = new 
       vto: soloDia(p.fechaVto),
       guardado: true,
       pagadoAntes: Boolean(p.pagadoAntes),
+      // Confirmación con el resumen del banco (PR #18): total del banco y la
+      // parte que era saldo anterior sin pagar, en el momento de confirmar.
+      totalBanco: p.totalBanco ?? null,
+      saldoAnterior: p.saldoAnterior ?? null,
     }))
     .sort((a, b) => a.cierre - b.cierre)
 
@@ -121,10 +125,16 @@ export function periodoDeCompra(periodos, fecha) {
   return periodos.find((p) => fecha <= finDelDia(p.cierre)) ?? null
 }
 
-// Compras con tarjeta de crédito de un medio (gastos pagados con ese medio).
-const esCompraDe = (medioId) => (m) => m.tipo === 'gasto' && m.estado === 'pagado' && m.medioPagoId === medioId
+// Compras con tarjeta de crédito de un medio (gastos pagados con ese medio) y
+// sus descuentos (PR #18): un descuento achica el resumen.
+const esCompraDe = (medioId) => (m) =>
+  (m.tipo === 'gasto' || m.tipo === 'descuento') && m.estado === 'pagado' && m.medioPagoId === medioId
+
+// Lo que suma un movimiento al resumen: la compra suma, el descuento resta.
+const montoEnResumen = (m) => (m.tipo === 'descuento' ? -m.monto : m.monto)
 
 // Total y compras de cada período: { [clave]: { ARS, USD, compras } }
+// `compras` incluye los descuentos (con tipo 'descuento').
 export function comprasPorPeriodo(periodos, movimientos, medioId) {
   const totales = Object.fromEntries(
     periodos.map((p) => [p.clave, { ARS: 0, USD: 0, compras: [], yaPagado: { ARS: 0, USD: 0 } }]),
@@ -134,7 +144,7 @@ export function comprasPorPeriodo(periodos, movimientos, medioId) {
     // Antes del inicio del período (si se pasó un solo período, por ejemplo): no es de este resumen.
     if (!p || (p.inicio && m.fecha <= finDelDia(p.inicio))) continue
     const t = totales[p.clave]
-    t[m.moneda] = Math.round((t[m.moneda] + m.monto) * 100) / 100
+    t[m.moneda] = Math.round((t[m.moneda] + montoEnResumen(m)) * 100) / 100
     // Compras cargadas en un resumen que ya venció y se dio por pagado (ver resumenVencidoDeCompra).
     if (m.yaPagada) t.yaPagado[m.moneda] = Math.round((t.yaPagado[m.moneda] + m.monto) * 100) / 100
     t.compras.push(m)
@@ -230,6 +240,7 @@ export function resumenesPendientes(tarjetas, guardados, movimientos, hoy = new 
         USD: Math.max(0, redondear(total.USD - pagado.USD - yaPagado.USD)),
       }
       if (montos.ARS === 0 && montos.USD === 0) return
+      const abierto = i === iActual
       items.push({
         id: `resumen-${periodo.clave}`,
         esResumen: true,
@@ -238,15 +249,109 @@ export function resumenesPendientes(tarjetas, guardados, movimientos, hoy = new 
         medio,
         periodo,
         fechaVto: periodo.vto,
-        abierto: i === iActual,
+        abierto,
         vencido: periodo.vto < base,
         montos,
         total,
         cubierto: pagado,
+        // Mientras está abierto no se confirma (todavía puede sumar compras).
+        confirmacion: abierto ? null : estadoConfirmacion(periodo, total),
       })
     })
   }
+  // Saldo anterior: lo que falta de los resúmenes anteriores de la misma
+  // tarjeta. El banco lo suma al resumen nuevo, así que se muestra al confirmar
+  // y se paga junto con este (primero lo más viejo).
+  for (const item of items) {
+    item.anteriores = items
+      .filter((o) => o.medio.id === item.medio.id && !o.abierto && o.fechaVto < item.fechaVto)
+      .sort((a, b) => a.fechaVto - b.fechaVto)
+  }
   return items.sort((a, b) => a.fechaVto - b.fechaVto)
+}
+
+// ---------------------------------------------------------------------------
+// Confirmar el resumen con el del banco (PR #18)
+// ---------------------------------------------------------------------------
+// Al confirmar se guarda en el período el total del banco (`totalBanco`) y la
+// parte que era saldo anterior sin pagar (`saldoAnterior`). Las diferencias se
+// cargan en el momento (un gasto que faltaba, cargos, un descuento), así que
+// después de confirmar, lo propio del período (compras − descuentos) es igual
+// a totalBanco − saldoAnterior. Si después se carga o se corrige una compra,
+// deja de coincidir: "cambió desde que lo confirmaste".
+
+const ceroSiFalta = (x) => ({ ARS: x?.ARS ?? 0, USD: x?.USD ?? 0 })
+
+// Lo que el banco cobra por las compras de ESTE período (sin el saldo anterior).
+export function propioDelBanco(periodo) {
+  const banco = ceroSiFalta(periodo.totalBanco)
+  const anterior = ceroSiFalta(periodo.saldoAnterior)
+  return { ARS: redondear(banco.ARS - anterior.ARS), USD: redondear(banco.USD - anterior.USD) }
+}
+
+// 'falta' (sin confirmar) | 'ok' (confirmado y coincide) | 'cambio' (se confirmó, pero ya no coincide).
+// `total`: compras − descuentos del período, por moneda.
+export function estadoConfirmacion(periodo, total) {
+  if (!periodo.totalBanco) return 'falta'
+  const propio = propioDelBanco(periodo)
+  return propio.ARS === redondear(total.ARS) && propio.USD === redondear(total.USD) ? 'ok' : 'cambio'
+}
+
+// ¿Hay que confirmarlo antes de pagar? Los cerrados, hasta que coincidan.
+export const necesitaConfirmar = (item) => Boolean(item) && !item.abierto && item.confirmacion !== 'ok'
+
+// Suma de lo que falta de los resúmenes anteriores, por moneda.
+export function saldoAnteriorDe(item) {
+  const suma = { ARS: 0, USD: 0 }
+  for (const a of item?.anteriores ?? []) {
+    suma.ARS = redondear(suma.ARS + a.montos.ARS)
+    suma.USD = redondear(suma.USD + a.montos.USD)
+  }
+  return suma
+}
+
+// Lo que el usuario espera ver en el resumen del banco: lo propio + el saldo anterior.
+export function totalEsperado(item) {
+  const anterior = saldoAnteriorDe(item)
+  return { ARS: redondear(item.total.ARS + anterior.ARS), USD: redondear(item.total.USD + anterior.USD) }
+}
+
+// Para pagar un resumen junto con lo que quedó de los anteriores: un solo
+// item con lo que falta de todos. `partes` del pago se reparten con
+// repartirPago (primero lo más viejo).
+export function conAnteriores(item) {
+  if (!item.anteriores?.length) return item
+  const anterior = saldoAnteriorDe(item)
+  return {
+    ...item,
+    montos: { ARS: redondear(item.montos.ARS + anterior.ARS), USD: redondear(item.montos.USD + anterior.USD) },
+    soloEste: item.montos,
+  }
+}
+
+// Reparte lo que cancela un pago entre los resúmenes, del más viejo al más
+// nuevo. `resumenes`: [{ periodo, montos }] en ese orden. `pago`: { moneda,
+// monto, cubreMoneda, cubreMonto }. Devuelve un pago por resumen, con la
+// plata (`monto`) repartida en la misma proporción que lo que cancela.
+export function repartirPago(resumenes, pago) {
+  let resto = pago.cubreMonto
+  const partes = []
+  resumenes.forEach((r, i) => {
+    if (resto <= 0) return
+    const ultimo = i === resumenes.length - 1
+    const cubre = ultimo ? resto : Math.min(resto, r.montos[pago.cubreMoneda])
+    if (cubre <= 0) return
+    partes.push({ periodo: r.periodo, cubreMonto: redondear(cubre) })
+    resto = redondear(resto - cubre)
+  })
+  // La plata, proporcional; el último se lleva el redondeo para que sume justo.
+  let plataResto = pago.monto
+  return partes.map((p, i) => {
+    const monto =
+      i === partes.length - 1 ? redondear(plataResto) : redondear((pago.monto * p.cubreMonto) / pago.cubreMonto)
+    plataResto = redondear(plataResto - monto)
+    return { ...pago, periodo: p.periodo, cubreMonto: p.cubreMonto, monto }
+  })
 }
 
 // Diferencia entre lo pagado y lo que falta del resumen, en una parte.
@@ -258,14 +363,14 @@ export function diferenciaPago(pagado, pendiente) {
 
 // Cuánto cancela un pago de una parte, según qué pasó con la diferencia:
 //   'parcial'    → cancela solo lo pagado (el resto sigue pendiente).
-//   'descuento'  → cancela todo lo pendiente (pagaste menos por un descuento).
+//   'descuento'  → se carga un descuento por la diferencia (PR #18): el
+//                  resumen baja a lo pagado, así que se cancela lo pagado.
 //   'gasto'      → pagaste de más: se carga un gasto por la diferencia, así
 //                  que se cancela lo pagado (el pendiente pasa a ser igual).
 //   sin diferencia → cancela todo lo pendiente.
-export function montoCubierto(pagado, pendiente, motivo) {
+export function montoCubierto(pagado, pendiente) {
   const dif = diferenciaPago(pagado, pendiente)
   if (dif === 0) return pendiente
-  if (dif < 0) return motivo === 'parcial' ? pagado : pendiente
   return pagado
 }
 
@@ -309,4 +414,29 @@ export function historialTarjeta(medio, guardados, movimientos, desde, hoy = new
     })
     .filter((r) => r.total.ARS > 0 || r.total.USD > 0)
     .reverse()
+}
+
+// ---------------------------------------------------------------------------
+// Qué se carga por una diferencia con el resumen (al pagar o al confirmar)
+// ---------------------------------------------------------------------------
+// `dif` = lo del banco (o lo pagado) − lo cargado. `eleccion`: { motivo,
+// categoriaId, concepto } tal como la arma DiferenciaResumen. `ids`: { cargos, otros }.
+// Devuelve { gasto } o { descuento } (lo que hay que cargar), {} si no hay que
+// cargar nada (pago parcial) o { error } si falta elegir algo.
+export function diferenciaACargar(dif, moneda, eleccion, ids) {
+  if (dif === 0) return {}
+  const motivo = eleccion?.motivo
+  if (!motivo)
+    return { error: dif > 0 ? 'Elegí qué fue la diferencia de más.' : 'Elegí qué fue la diferencia de menos.' }
+  const concepto = eleccion.concepto?.trim() ?? ''
+  if (dif > 0) {
+    const categoriaId = motivo === 'cargos' ? ids.cargos : motivo === 'otros' ? ids.otros : eleccion.categoriaId
+    if (!categoriaId) return { error: 'Elegí la categoría del gasto que no cargaste.' }
+    return { gasto: { monto: dif, moneda, categoriaId, concepto } }
+  }
+  if (motivo === 'descuento') {
+    return { descuento: { monto: -dif, moneda, categoriaId: eleccion.categoriaId ?? null, concepto } }
+  }
+  if (motivo === 'revisar') return { error: 'Corregí las compras del resumen antes de seguir.' }
+  return {} // 'parcial': lo que falta sigue pendiente
 }

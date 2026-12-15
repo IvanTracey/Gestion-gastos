@@ -5,7 +5,7 @@ import { collection, doc, Timestamp } from 'firebase/firestore'
 import { db } from '../../firebase/config.js'
 import { NOMBRE_MAX } from '../opciones.js'
 
-export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
+export const TIPOS_MOVIMIENTO = ['gasto', 'ingreso', 'pagoResumen', 'ajuste', 'descuento']
 export const MONEDAS = ['ARS', 'USD']
 export const ESTADOS = ['pagado', 'pendiente']
 export const TIPOS_MEDIO_PAGO = ['efectivo', 'cuenta', 'credito']

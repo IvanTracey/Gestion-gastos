@@ -386,6 +386,63 @@ describe('Pago de resumen', () => {
   })
 })
 
+describe('Confirmar el resumen y descuentos (PR #18)', () => {
+  const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), datos)
+  const descuento = (datos = {}) => ({
+    tipo: 'descuento',
+    monto: 3000,
+    moneda: 'ARS',
+    estado: 'pagado',
+    fecha: Timestamp.now(),
+    fechaVto: null,
+    concepto: 'Promo supermercado',
+    categoriaId: null,
+    medioPagoId: 'visa',
+    impactoSaldo: 0,
+    ...datos,
+  })
+  const periodoRef = doc(db, 'users', ana.uid, 'periodos', 'visa-2027-02')
+  const periodo = (datos = {}) => ({
+    medioPagoId: 'visa',
+    fechaCierre: Timestamp.fromDate(new Date(2027, 0, 25, 12)),
+    fechaVto: Timestamp.fromDate(new Date(2027, 1, 5, 12)),
+    ...datos,
+  })
+
+  beforeAll(async () => {
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa'), medio('Visa', 'credito'))
+  })
+
+  it('acepta un descuento en la tarjeta, sin tocar el saldo', async () => {
+    await expect(crear(descuento())).resolves.toBeDefined()
+    await expect(crear(descuento({ categoriaId: 'g-super' }))).resolves.toBeDefined()
+  })
+
+  it('rechaza un descuento que mueve el saldo, pendiente o fuera de una tarjeta', async () => {
+    await esperarDenegado(crear(descuento({ impactoSaldo: 3000 })))
+    await esperarDenegado(crear(descuento({ estado: 'pendiente', fechaVto: Timestamp.now() })))
+    await esperarDenegado(crear(descuento({ medioPagoId: 'efectivo' })))
+  })
+
+  it('guarda en el período el total del banco y el saldo anterior', async () => {
+    await setDoc(
+      periodoRef,
+      periodo({
+        totalBanco: { ARS: 52300, USD: 9.99 },
+        saldoAnterior: { ARS: 20000, USD: 0 },
+        confirmadoEn: Timestamp.now(),
+      }),
+    )
+  })
+
+  it('rechaza montos negativos, de otra moneda o que no son números', async () => {
+    await esperarDenegado(setDoc(periodoRef, periodo({ totalBanco: { ARS: -1, USD: 0 } })))
+    await esperarDenegado(setDoc(periodoRef, periodo({ totalBanco: { ARS: 1, USD: 0, EUR: 5 } })))
+    await esperarDenegado(setDoc(periodoRef, periodo({ saldoAnterior: { ARS: 'mucho', USD: 0 } })))
+    await esperarDenegado(setDoc(periodoRef, periodo({ confirmadoEn: 'ayer' })))
+  })
+})
+
 describe('Documento del usuario (PR #15)', () => {
   const usuario = () => doc(db, 'users', ana.uid)
 

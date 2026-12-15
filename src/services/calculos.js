@@ -39,16 +39,30 @@ export function sumarImpactos(movimientos, moneda) {
   return movimientos.filter((m) => m.moneda === moneda).reduce((suma, m) => suma + (m.impactoSaldo ?? 0), 0)
 }
 
+// Cuánto cuenta un movimiento como gasto: la compra suma y el descuento de la
+// tarjeta (PR #18) resta. Lo demás (ingresos, pagos de resumen, ajustes) no es gasto.
+export function montoComoGasto(mov) {
+  if (mov.estado !== 'pagado') return 0
+  if (mov.tipo === 'gasto') return mov.monto
+  if (mov.tipo === 'descuento') return -mov.monto
+  return 0
+}
+
+// Id del renglón de los descuentos sin categoría.
+export const ID_DESCUENTOS = 'descuentos'
+
 // Total gastado por categoría. Acá SÍ entran las compras con crédito:
 // la tarjeta es solo el medio de pago. Los pagos de resumen y los ajustes no
 // son gastos, así que no suman. Los pendientes tampoco: todavía no se gastaron
-// (se ven aparte, en "Pendiente").
+// (se ven aparte, en "Pendiente"). Un descuento resta de su categoría; sin
+// categoría, va a "descuentos" (en negativo).
 export function totalPorCategoria(movimientos, moneda) {
   const totales = {}
   for (const mov of movimientos) {
-    if (mov.tipo !== 'gasto' || mov.moneda !== moneda || mov.estado !== 'pagado') continue
-    const clave = mov.categoriaId ?? 'sinCategoria'
-    totales[clave] = (totales[clave] ?? 0) + mov.monto
+    const monto = montoComoGasto(mov)
+    if (!monto || mov.moneda !== moneda) continue
+    const clave = mov.categoriaId ?? (mov.tipo === 'descuento' ? ID_DESCUENTOS : 'sinCategoria')
+    totales[clave] = Math.round(((totales[clave] ?? 0) + monto) * 100) / 100
   }
   return totales
 }
@@ -149,7 +163,7 @@ export function totalesPorMoneda(movimientos) {
     if (mov.estado === 'pendiente') {
       if (mov.tipo === 'ingreso') t.aCobrar += mov.monto
       else t.aPagar += mov.monto
-    } else if (mov.tipo === 'gasto') t.gastos += mov.monto
+    } else if (mov.tipo === 'gasto' || mov.tipo === 'descuento') t.gastos += montoComoGasto(mov)
     else if (mov.tipo === 'ingreso') t.ingresos += mov.monto
   }
   return totales
@@ -160,8 +174,8 @@ export function totalesPorMoneda(movimientos) {
 export function totalComprasCredito(movimientos, mediosPago, moneda) {
   const esCredito = new Set(mediosPago.filter((m) => m.tipo === 'credito').map((m) => m.id))
   return movimientos
-    .filter((m) => m.tipo === 'gasto' && m.estado === 'pagado' && m.moneda === moneda && esCredito.has(m.medioPagoId))
-    .reduce((suma, m) => suma + m.monto, 0)
+    .filter((m) => m.moneda === moneda && esCredito.has(m.medioPagoId))
+    .reduce((suma, m) => suma + montoComoGasto(m), 0)
 }
 
 // Filtros de la lista de movimientos. Cada filtro vacío (null) no filtra.
@@ -171,7 +185,11 @@ export const TIPOS_FILTRO = ['gasto', 'ingreso', 'agendado']
 export function filtrarMovimientos(movimientos, { tipo = null, categoriaId = null, medioPagoId = null } = {}) {
   return movimientos.filter(
     (m) =>
-      (!tipo || (tipo === 'agendado' ? m.estado === 'pendiente' : m.tipo === tipo)) &&
+      // El filtro "Gastos" incluye los descuentos de la tarjeta (restan gasto).
+      (!tipo ||
+        (tipo === 'agendado'
+          ? m.estado === 'pendiente'
+          : m.tipo === tipo || (tipo === 'gasto' && m.tipo === 'descuento'))) &&
       (!categoriaId || m.categoriaId === categoriaId) &&
       (!medioPagoId || m.medioPagoId === medioPagoId),
   )
