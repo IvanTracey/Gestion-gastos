@@ -55,6 +55,8 @@ src/
     ElegirFecha.jsx      Hoy | Ayer | Otra (sin fechas futuras)
     MarcarPagado.jsx     Confirmar el pago o cobro de algo agendado
     FilaPendiente.jsx    Una fila de la Agenda
+    ListaPorMes.jsx      Lista de la Agenda (A pagar / A cobrar) agrupada por mes
+    Proyeccion.jsx       "Fin de {mes}: te quedaría $ X" de la Agenda
     Filtros.jsx          Panel de filtros de Movimientos (tipo, categoría, medio)
     EditarCategoria.jsx  Renombrar, color, subcategorías y quitar una categoría
     ElegirSugeridas.jsx  Marcar/desmarcar las categorías sugeridas
@@ -68,9 +70,17 @@ src/
                            DatosProvider + useDatos → categorías, medios de pago y perfil, en vivo
                            AvisosProvider + useAvisos → avisos flotantes en cualquier pantalla
   firebase/config.js     Conexión con Firebase (lee el .env) y emuladores
+  hooks/                 useHoy, useResumenes, useConexion, useBorrarMovimiento
   services/
     authService.js       Login, registro, recuperar contraseña y cerrar sesión
-    gastosService.js     Capa de datos: el único archivo que habla con Firestore
+    gastosService.js     Capa de datos: junta todo lo de datos/ (las pantallas importan de acá)
+    datos/               Lo único que habla con Firestore, por tema:
+      base.js              rutas, ids nuevos y conversión de documentos
+      cuenta.js            bienvenida, documento del usuario y descarga de datos
+      movimientos.js       crear, editar, borrar, marcar pagado, saldo y ajustes
+      categorias.js        categorías, subcategorías y contarUsos
+      mediosPago.js        medios de pago
+      periodos.js          fechas de las tarjetas y pago de resumen
     calculos.js          Saldo, impactoSaldo, totales por categoría y pendientes (funciones puras)
     formato.js           Montos ("12.500,50") y fechas al estilo argentino
     opciones.js          Orden de las opciones del formulario y detección de duplicados
@@ -79,6 +89,7 @@ src/
     *.test.js            Tests de las funciones puras
 tests/reglas.test.js     Tests de las reglas de seguridad (con emuladores)
 firestore.rules          Reglas de seguridad: cada usuario accede solo a sus datos
+.github/workflows/       Revisión automática en cada PR (GitHub Actions)
 firebase.json            Configuración de Hosting y Firestore
 ```
 
