@@ -1,0 +1,86 @@
+# Revisión automática: GitHub Actions
+#
+# GitHub lee este archivo y, cada vez que se abre o se actualiza un PR (o llega
+# algo a main), alquila una compu Linux limpia, baja el repo y corre los pasos
+# de abajo. Si alguno falla, el PR muestra una ✗ roja; si todo pasa, un ✓ verde.
+# Es lo mismo que correrías vos a mano, pero sin olvidarte y en una compu que no
+# tiene nada raro instalado (si anda ahí, anda en cualquier lado).
+#
+# El repo es privado: el plan gratuito de GitHub trae 2000 minutos por mes y
+# cada corrida usa pocos minutos (los dos trabajos se suman).
+
+name: Revisión
+
+# Cuándo corre.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Si subís otro commit al mismo PR mientras todavía corre, cancela la corrida
+# vieja: solo importa la última versión.
+concurrency:
+  group: revision-${{ github.ref }}
+  cancel-in-progress: true
+
+# Solo puede leer el código: no puede tocar nada del repo.
+permissions:
+  contents: read
+
+jobs:
+  # 1) Lint + tests + build. Corre en un par de minutos.
+  app:
+    name: Lint, tests y build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm # guarda node_modules descargados entre corridas: más rápido
+
+      - name: Instalar dependencias
+        # npm ci instala EXACTAMENTE lo de package-lock.json (no actualiza nada).
+        run: npm ci
+
+      - name: Lint (errores comunes en el código)
+        run: npm run lint
+
+      - name: Tests de la lógica
+        run: npm test
+
+      - name: Build (que la app compile)
+        run: npm run build
+
+  # 2) Tests de las reglas de seguridad, con los emuladores de Firebase.
+  # Va aparte porque necesita Java y tarda un poco más. Corren las dos a la vez.
+  reglas:
+    name: Tests de reglas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar Java (el emulador de Firestore corre sobre Java)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Guardar el emulador entre corridas (así no se descarga cada vez)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: emuladores-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      - name: Tests de reglas (proyecto "demo-": nunca toca la base real)
+        run: npm run test:reglas

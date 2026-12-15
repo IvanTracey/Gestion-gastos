@@ -21,6 +21,10 @@ App para registrar gastos e ingresos, ver en qué se va la plata y saber si lleg
 - `npm test`: tests de los cálculos (saldo, totales por categoría, pendientes). No necesitan nada más.
 - `npm run test:reglas`: tests de las reglas de seguridad de Firestore. Levantan los emuladores locales de Firebase, así que necesitan **Java** instalado.
 
+### Revisión automática (GitHub Actions)
+
+En cada PR y en cada push a `main`, GitHub corre solo el lint, los tests, el build y los tests de reglas (`.github/workflows/revision.yml`). El resultado aparece en el PR como ✓ o ✗; tocando "Details" se ve en qué paso falló. Mergear solo con ✓.
+
 ## Emuladores
 
 Los emuladores son versiones locales de Auth y Firestore, para probar sin tocar los datos reales.
