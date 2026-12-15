@@ -432,11 +432,38 @@ export function diferenciaACargar(dif, moneda, eleccion, ids) {
   if (dif > 0) {
     const categoriaId = motivo === 'cargos' ? ids.cargos : motivo === 'otros' ? ids.otros : eleccion.categoriaId
     if (!categoriaId) return { error: 'Elegí la categoría del gasto que no cargaste.' }
-    return { gasto: { monto: dif, moneda, categoriaId, concepto } }
+    // La subcategoría solo vale para "Un gasto que no cargué" (la de cargos y "Otros" no se eligen).
+    const subcategoriaId = motivo === 'faltante' ? (eleccion.subcategoriaId ?? null) : null
+    return { gasto: { monto: dif, moneda, categoriaId, subcategoriaId, concepto } }
   }
   if (motivo === 'descuento') {
-    return { descuento: { monto: -dif, moneda, categoriaId: eleccion.categoriaId ?? null, concepto } }
+    const categoriaId = eleccion.categoriaId ?? null
+    const subcategoriaId = categoriaId ? (eleccion.subcategoriaId ?? null) : null
+    return { descuento: { monto: -dif, moneda, categoriaId, subcategoriaId, concepto } }
   }
   if (motivo === 'revisar') return { error: 'Corregí las compras del resumen antes de seguir.' }
   return {} // 'parcial': lo que falta sigue pendiente
+}
+
+// ---------------------------------------------------------------------------
+// "Ese resumen ya lo pagué" al cargar una compra de un resumen vencido
+// ---------------------------------------------------------------------------
+// Fechas para leer las compras de un período: desde el día después del cierre
+// anterior hasta el fin del día de cierre.
+export function rangoDelPeriodo(periodo) {
+  const inicio = periodo.inicio ?? mismoDiaMeses(periodo.cierre, -1)
+  return { desde: new Date(finDelDia(inicio).getTime() + 1), hasta: new Date(finDelDia(periodo.cierre).getTime() + 1) }
+}
+
+// ¿Ese resumen tiene compras cargadas que NO están marcadas como ya pagadas?
+// Entonces es un resumen que se está usando en la app (por ejemplo, uno que
+// todavía falta pagar): la compra nueva se suma a lo que falta, no se da por
+// pagada. Si no tiene compras, o todas son "ya pagadas", es carga de datos
+// viejos: la compra nueva se da por pagada, como antes. `excluirId`: la
+// compra que se está editando (no cuenta).
+export function resumenEnUso(movimientos, medioId, excluirId = null) {
+  return movimientos.some(
+    (m) =>
+      m.tipo === 'gasto' && m.estado === 'pagado' && m.medioPagoId === medioId && !m.yaPagada && m.id !== excluirId,
+  )
 }

@@ -21,7 +21,7 @@ import DiferenciaResumen from './DiferenciaResumen.jsx'
 // resumen cerrado, primero se confirma y después se paga.
 //
 // Cómo: muestra lo esperado (compras − descuentos + saldo anterior sin pagar).
-// "Sí, coincide" confirma de un toque. "No, dice otro monto" pide el total del
+// "Sí, coincide" confirma de un toque. "No, mi resumen dice otro monto" pide el total del
 // banco y, por cada diferencia, qué fue: se carga en el mismo momento (un gasto
 // que faltaba, cargos, un descuento), así después de confirmar todo da justo.
 // También es "Modificar" de un resumen ya confirmado.
@@ -79,16 +79,16 @@ export default function ConfirmarResumen({ item, onListo, onRevisarCompras }) {
     <div className="form-carga">
       {item.confirmacion === 'cambio' && (
         <p className="aviso" role="status">
-          <strong>! Cambió desde que lo confirmaste.</strong> El banco decía{' '}
-          {totalPesosDolares(propioDelBanco(item.periodo))} por las compras de este resumen y ahora suman{' '}
+          <strong>! Cambió desde que lo confirmaste.</strong> Tu resumen decía{' '}
+          {totalPesosDolares(propioDelBanco(item.periodo))} por las compras de este período y lo que cargaste ahora suma{' '}
           {totalPesosDolares(item.total)}. Puede ser una compra que cargaste o corregiste después.
         </p>
       )}
 
-      {/* La cuenta, con números: así se entiende qué se compara con el banco. */}
+      {/* La cuenta, con números: así se entiende qué se compara con el resumen. */}
       <dl className="cuenta-resumen">
         <div>
-          <dt>Según tus compras</dt>
+          <dt>Lo que cargaste</dt>
           <dd>{totalPesosDolares(item.total)}</dd>
         </div>
         {hayAnterior && (
@@ -106,13 +106,13 @@ export default function ConfirmarResumen({ item, onListo, onRevisarCompras }) {
       </dl>
       {hayAnterior && (
         <p className="campo-ayuda">
-          El banco suma lo que quedó sin pagar del resumen anterior. Al pagar, se cancela primero lo más viejo.
+          Tu resumen suma lo que quedó sin pagar del anterior. Al pagar, se cancela primero lo más viejo.
         </p>
       )}
 
       {!otroMonto ? (
         <>
-          <p className="subtitulo">¿Es lo que dice el resumen del banco?</p>
+          <p className="subtitulo">¿Coincide con el total de tu resumen?</p>
           {error && (
             <p className="error" role="alert">
               {error}
@@ -122,12 +122,12 @@ export default function ConfirmarResumen({ item, onListo, onRevisarCompras }) {
             Sí, coincide
           </button>
           <button type="button" className="boton-secundario" onClick={() => setOtroMonto(true)}>
-            No, dice otro monto
+            No, mi resumen dice otro monto
           </button>
         </>
       ) : (
         <form className="form-carga" onSubmit={confirmarOtro} noValidate>
-          <p className="subtitulo">¿Cuánto dice el resumen del banco?</p>
+          <p className="subtitulo">¿Qué total dice tu resumen?</p>
           {['ARS', 'USD'].map((moneda) => (
             <div key={moneda} className="parte-resumen">
               <label className="campo">
@@ -156,13 +156,15 @@ export default function ConfirmarResumen({ item, onListo, onRevisarCompras }) {
                   onCambiar={(el) => setElecciones((prev) => ({ ...prev, [moneda]: el }))}
                   categoriasGasto={categoriasGasto}
                   textos={{
-                    mas: (plata) => `El banco dice ${plata} más de lo que cargaste. ¿Qué fue?`,
-                    menos: (plata) => `El banco dice ${plata} menos. ¿Qué pasó?`,
+                    mas: (plata) => `Tu resumen dice ${plata} más de lo que cargaste. ¿Qué fue?`,
+                    menos: (plata) => `Tu resumen dice ${plata} menos de lo que cargaste. ¿Qué pasó?`,
                   }}
                 />
               )}
               {difs[moneda] === 0 && banco[moneda] > 0 && (
-                <p className="etiqueta-pagado">✓ Coincide: {formatearMoneda(banco[moneda], moneda)}</p>
+                <p className="etiqueta-pagado">
+                  ✓ Coincide con lo que cargaste ({formatearMoneda(banco[moneda], moneda)})
+                </p>
               )}
             </div>
           ))}

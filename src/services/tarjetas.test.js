@@ -22,6 +22,8 @@ import {
   repartirPago,
   saldoAnteriorDe,
   totalEsperado,
+  rangoDelPeriodo,
+  resumenEnUso,
 } from './tarjetas.js'
 
 const f = (a, m, d, h = 0) => new Date(a, m - 1, d, h)
@@ -415,13 +417,49 @@ describe('confirmar el resumen con el del banco (PR #18)', () => {
     expect(diferenciaACargar(0, 'ARS', null, ids)).toEqual({})
     expect(diferenciaACargar(500, 'ARS', null, ids).error).toBeTruthy()
     expect(diferenciaACargar(500, 'ARS', { motivo: 'cargos' }, ids)).toEqual({
-      gasto: { monto: 500, moneda: 'ARS', categoriaId: 'g-cargos', concepto: '' },
+      gasto: { monto: 500, moneda: 'ARS', categoriaId: 'g-cargos', subcategoriaId: null, concepto: '' },
     })
     expect(diferenciaACargar(500, 'ARS', { motivo: 'faltante' }, ids).error).toMatch(/categoría/)
     expect(diferenciaACargar(-3000, 'ARS', { motivo: 'descuento', concepto: ' Promo super ' }, ids)).toEqual({
-      descuento: { monto: 3000, moneda: 'ARS', categoriaId: null, concepto: 'Promo super' },
+      descuento: { monto: 3000, moneda: 'ARS', categoriaId: null, subcategoriaId: null, concepto: 'Promo super' },
+    })
+    // Un gasto que faltaba, con subcategoría.
+    expect(
+      diferenciaACargar(800, 'ARS', { motivo: 'faltante', categoriaId: 'super', subcategoriaId: 'verduleria' }, ids),
+    ).toEqual({
+      gasto: { monto: 800, moneda: 'ARS', categoriaId: 'super', subcategoriaId: 'verduleria', concepto: '' },
     })
     expect(diferenciaACargar(-3000, 'ARS', { motivo: 'parcial' }, ids)).toEqual({})
     expect(diferenciaACargar(-3000, 'ARS', { motivo: 'revisar' }, ids).error).toBeTruthy()
+  })
+})
+
+describe('"Ese resumen ya lo pagué" (PR #18)', () => {
+  const compra = (datos) => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda: 'ARS',
+    monto: 10,
+    ...datos,
+  })
+
+  it('si el resumen tiene compras sin marcar como pagadas, se está usando: la compra nueva se suma a lo que falta', () => {
+    expect(resumenEnUso([compra({ id: 'a' })], 'visa')).toBe(true)
+  })
+
+  it('sin compras, o todas ya pagadas: carga de datos viejos, se da por pagada', () => {
+    expect(resumenEnUso([], 'visa')).toBe(false)
+    expect(resumenEnUso([compra({ id: 'a', yaPagada: true })], 'visa')).toBe(false)
+    // Otra tarjeta, un ingreso o la misma compra que se está editando no cuentan.
+    expect(resumenEnUso([compra({ id: 'a', medioPagoId: 'master' })], 'visa')).toBe(false)
+    expect(resumenEnUso([compra({ id: 'a', tipo: 'ingreso' })], 'visa')).toBe(false)
+    expect(resumenEnUso([compra({ id: 'a' })], 'visa', 'a')).toBe(false)
+  })
+
+  it('el rango de un período va del día después del cierre anterior al fin del día de cierre', () => {
+    const { desde, hasta } = rangoDelPeriodo({ inicio: f(2026, 10, 23), cierre: f(2026, 11, 23) })
+    expect(desde).toEqual(new Date(2026, 9, 24))
+    expect(hasta).toEqual(new Date(2026, 10, 24))
   })
 })

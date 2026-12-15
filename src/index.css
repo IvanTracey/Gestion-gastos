@@ -941,3 +941,4 @@ button:disabled { opacity: 0.6; }
 .estado-confirmacion.columna { flex-direction: column; align-items: stretch; }
 .estado-confirmacion p { margin: 0; }
 .compra-periodo-monto.positivo, .categoria-mes-monto.positivo { color: var(--exito); }
+.etiqueta-suave { color: var(--texto-suave); font-size: 0.8rem; }

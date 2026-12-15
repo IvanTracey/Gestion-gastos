@@ -14,7 +14,7 @@ const SI_ES_MENOS = [
 ]
 
 // `dif` > 0: el banco (o lo pagado) dice más; < 0: dice menos.
-// `eleccion`: { motivo, categoriaId, concepto }. `textos`: { mas, menos } para el título.
+// `eleccion`: { motivo, categoriaId, subcategoriaId, concepto }. `textos`: { mas, menos } para el título.
 // `extraMenos`: opciones de más para cuando es menos (al pagar: "Pagué solo una parte").
 // `ayudas`: textos de ayuda por motivo (los propios de cada pantalla).
 export default function DiferenciaResumen({
@@ -31,6 +31,8 @@ export default function DiferenciaResumen({
   const opciones = dif > 0 ? SI_ES_MAS : [...extraMenos, ...SI_ES_MENOS]
   const motivo = eleccion?.motivo
   const plata = formatearMoneda(Math.abs(dif), moneda)
+  const categoria = categoriasGasto.find((c) => c.id === eleccion?.categoriaId)
+  const subcategorias = (categoria?.subcategorias ?? []).filter((x) => !x.archivada)
 
   return (
     <Bloque titulo={dif > 0 ? textos.mas(plata) : textos.menos(plata)}>
@@ -39,7 +41,7 @@ export default function DiferenciaResumen({
           <Chip
             key={op.valor}
             activo={motivo === op.valor}
-            onClick={() => cambiar({ motivo: op.valor, categoriaId: null, concepto: '' })}
+            onClick={() => cambiar({ motivo: op.valor, categoriaId: null, subcategoriaId: null, concepto: '' })}
           >
             {op.texto}
           </Chip>
@@ -60,22 +62,43 @@ export default function DiferenciaResumen({
                 activo={eleccion.categoriaId === c.id}
                 // En el descuento la categoría es opcional: tocarla de nuevo la desmarca.
                 onClick={() =>
-                  cambiar({ categoriaId: motivo === 'descuento' && eleccion.categoriaId === c.id ? null : c.id })
+                  cambiar({
+                    categoriaId: motivo === 'descuento' && eleccion.categoriaId === c.id ? null : c.id,
+                    subcategoriaId: null,
+                  })
                 }
               >
                 {c.nombre}
               </Chip>
             ))}
           </div>
-          <input
-            placeholder={
-              motivo === 'descuento' ? 'Concepto (opcional). Ej.: promo supermercado' : 'Concepto (opcional)'
-            }
-            aria-label={motivo === 'descuento' ? 'Concepto del descuento' : 'Concepto del gasto que faltaba'}
-            value={eleccion.concepto ?? ''}
-            maxLength={80}
-            onChange={(e) => cambiar({ concepto: e.target.value })}
-          />
+          {/* Subcategorías de la categoría elegida, si tiene (opcionales). */}
+          {subcategorias.length > 0 && (
+            <>
+              <span className="campo-ayuda">Subcategoría (opcional)</span>
+              <div className="chips">
+                {subcategorias.map((sub) => (
+                  <Chip
+                    key={sub.id}
+                    activo={eleccion.subcategoriaId === sub.id}
+                    onClick={() => cambiar({ subcategoriaId: eleccion.subcategoriaId === sub.id ? null : sub.id })}
+                  >
+                    {sub.nombre}
+                  </Chip>
+                ))}
+              </div>
+            </>
+          )}
+          <label className="campo">
+            <span>Concepto (opcional)</span>
+            <input
+              placeholder={motivo === 'descuento' ? 'Ej.: promo supermercado 20%' : 'Ej.: farmacia'}
+              value={eleccion.concepto ?? ''}
+              maxLength={80}
+              autoComplete="off"
+              onChange={(e) => cambiar({ concepto: e.target.value })}
+            />
+          </label>
         </>
       )}
       {motivo === 'cargos' && (

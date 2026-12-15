@@ -140,6 +140,9 @@ export default function DetallePeriodo({
             <h3 className="subtitulo">Compras</h3>
             <span className="seccion-total">{totalPesosDolares(datos)}</span>
           </div>
+          {/* Si algo no se paga en este resumen, la cuenta se muestra: así se
+              entiende por qué "Pagar" no es igual al total de las compras. */}
+          {pendiente && datos.compras.length > 0 && <CuentaDelPago datos={datos} pendiente={pendiente} />}
           {datos.compras.length === 0 ? (
             <p className="texto-suave chico">Todavía no hay compras en este resumen.</p>
           ) : (
@@ -148,7 +151,9 @@ export default function DetallePeriodo({
                 m.tipo === 'descuento' ? (
                   <li key={m.id} className="compra-periodo">
                     <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
-                    <span className="compra-periodo-nombre">{m.concepto || 'Descuento'}</span>
+                    <span className="compra-periodo-nombre">
+                      {m.concepto ? `Descuento · ${m.concepto}` : 'Descuento'}
+                    </span>
                     <span className="compra-periodo-monto positivo">−{formatearMoneda(m.monto, m.moneda)}</span>
                   </li>
                 ) : (
@@ -156,6 +161,7 @@ export default function DetallePeriodo({
                     <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
                     <span className="compra-periodo-nombre">
                       {m.concepto || categoriasPorId[m.categoriaId]?.nombre || 'Sin categoría'}
+                      {m.yaPagada && <span className="etiqueta-suave"> · ya pagada</span>}
                     </span>
                     <span className="compra-periodo-monto">{formatearMoneda(m.monto, m.moneda)}</span>
                   </li>
@@ -175,7 +181,7 @@ function EstadoConfirmacion({ item, onConfirmar }) {
   if (item.confirmacion === 'ok') {
     return (
       <div className="estado-confirmacion">
-        <span className="etiqueta-pagado">✓ Confirmado con el banco</span>
+        <span className="etiqueta-pagado">✓ Total confirmado</span>
         <button type="button" className="boton-texto" onClick={onConfirmar}>
           Modificar
         </button>
@@ -186,18 +192,51 @@ function EstadoConfirmacion({ item, onConfirmar }) {
     <div className="estado-confirmacion columna">
       {item.confirmacion === 'cambio' ? (
         <p className="alerta-texto">
-          ! Cambió desde que lo confirmaste: el banco decía {totalPesosDolares(propioDelBanco(item.periodo))} y tus
-          compras ahora suman {totalPesosDolares(item.total)}.
+          ! Cambió desde que lo confirmaste: tu resumen decía {totalPesosDolares(propioDelBanco(item.periodo))} y lo que
+          cargaste ahora suma {totalPesosDolares(item.total)}.
         </p>
       ) : (
         <p className="texto-suave">
-          Antes de pagar, confirmá que el total coincide con el resumen del banco. Así los errores no se arrastran al
-          mes siguiente.
+          Antes de pagar, confirmá que lo que cargaste coincide con el total de tu resumen. Así los errores no se
+          arrastran al mes siguiente.
         </p>
       )}
       <button type="button" className="boton-primario" onClick={onConfirmar}>
         {item.confirmacion === 'cambio' ? 'Confirmar de nuevo' : 'Confirmar resumen'}
       </button>
     </div>
+  )
+}
+
+// "Compras $ 40.000 − Ya pagadas $ 10 − Pagos $ 0 = Falta pagar $ 39.990".
+// Se muestra solo si lo que falta no es igual al total (si no, no aporta).
+function CuentaDelPago({ datos, pendiente }) {
+  const yaPagado = datos.yaPagado ?? { ARS: 0, USD: 0 }
+  const pagos = pendiente.cubierto ?? { ARS: 0, USD: 0 }
+  const hay = (x) => x.ARS > 0 || x.USD > 0
+  if (!hay(yaPagado) && !hay(pagos)) return null
+  return (
+    <dl className="cuenta-resumen">
+      <div>
+        <dt>Compras</dt>
+        <dd>{totalPesosDolares(datos)}</dd>
+      </div>
+      {hay(yaPagado) && (
+        <div>
+          <dt>Marcadas como ya pagadas</dt>
+          <dd>−{totalPesosDolares(yaPagado)}</dd>
+        </div>
+      )}
+      {hay(pagos) && (
+        <div>
+          <dt>Ya pagaste</dt>
+          <dd>−{totalPesosDolares(pagos)}</dd>
+        </div>
+      )}
+      <div className="cuenta-resumen-total">
+        <dt>Falta pagar</dt>
+        <dd>{totalPesosDolares(pendiente.soloEste ?? pendiente.montos)}</dd>
+      </div>
+    </dl>
   )
 }

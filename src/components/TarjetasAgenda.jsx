@@ -18,9 +18,7 @@ function FilaPeriodo({ titulo, datos, pendiente, onTocar }) {
         </span>
         {tieneCompras && !pendiente && <span className="etiqueta-pagado">✓ Pagado</span>}
         {parcial && <span className="etiqueta-pendiente">Falta {totalPesosDolares(pendiente.montos)}</span>}
-        {pendiente?.confirmacion === 'falta' && (
-          <span className="etiqueta-pendiente">Falta confirmar con el banco</span>
-        )}
+        {pendiente?.confirmacion === 'falta' && <span className="etiqueta-pendiente">Falta confirmar el total</span>}
         {pendiente?.confirmacion === 'cambio' && (
           <span className="etiqueta-pendiente">! Cambió desde que lo confirmaste</span>
         )}
