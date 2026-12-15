@@ -79,6 +79,11 @@ export function inicioDeMes(fecha) {
   return new Date(fecha.getFullYear(), fecha.getMonth(), 1)
 }
 
+// ¿Las dos fechas caen el mismo día (del calendario local)?
+export function mismoDia(a, b) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+}
+
 // Mismo día 1, `n` meses después (o antes, con n negativo).
 export function sumarMeses(fecha, n) {
   return new Date(fecha.getFullYear(), fecha.getMonth() + n, 1)

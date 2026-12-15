@@ -71,6 +71,8 @@ export function resumirRespaldo(r, hoy = new Date()) {
         ? `, ${cuantos(r.mediosPago.length - mediosActivos, 'archivado', 'archivados')}`
         : ''),
   )
+  // Los respaldos anteriores al PR #15 no traen los períodos de las tarjetas.
+  if (r.periodos) lineas.push(`Resúmenes de tarjeta con fechas cargadas: ${r.periodos.length}`)
   return lineas
 }
 

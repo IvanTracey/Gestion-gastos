@@ -21,10 +21,11 @@ import {
   totalComprasCredito,
   totalesPorMoneda,
 } from '../services/calculos.js'
-import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
+import { formatearMoneda, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharMovimientos, escucharPendientes, obtenerSaldos } from '../services/gastosService.js'
 import { resumenPorCategoria } from '../services/presentacion.js'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
+import { useHoy } from '../hooks/useHoy.js'
 import { useResumenes } from '../hooks/useResumenes.js'
 
 const VACIO = []
@@ -85,10 +86,12 @@ function CardPorMes({ titulo, grupos, tipo, mes, plata, filas }) {
 
 export default function Inicio() {
   const { uid, categorias, mediosPago, periodos, perfil } = useDatos()
-  // El mes y la moneda inicial se calculan una sola vez, al abrir la pantalla.
-  // Se fijan al abrir la pantalla (son dependencias de los listeners: no pueden cambiar en cada render).
-  const [hoy] = useState(() => new Date())
-  const [mes] = useState(() => inicioDeMes(new Date()))
+  // `hoy` cambia solo cuando cambia el día (ver useHoy) y `mes` solo cuando
+  // cambia el mes: son dependencias de los listeners, no pueden cambiar en cada render.
+  const hoy = useHoy()
+  const anio = hoy.getFullYear()
+  const numeroMes = hoy.getMonth()
+  const mes = useMemo(() => new Date(anio, numeroMes, 1), [anio, numeroMes])
   const [moneda, setMoneda] = useState(() => (perfil.ultimaCarga?.moneda === 'USD' ? 'USD' : 'ARS'))
 
   const [movimientos, setMovimientos] = useState(null) // null = cargando

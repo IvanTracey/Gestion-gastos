@@ -386,6 +386,56 @@ describe('Pago de resumen', () => {
   })
 })
 
+describe('Documento del usuario (PR #15)', () => {
+  const usuario = () => doc(db, 'users', ana.uid)
+
+  it('acepta lo que guarda la app: bienvenida, última carga y última copia', async () => {
+    await setDoc(usuario(), { inicializado: true, eligioCategorias: false, cargoSaldo: true }, { merge: true })
+    await setDoc(
+      usuario(),
+      { ultimaCarga: { tipo: 'gasto', moneda: 'ARS', porTipo: { gasto: { categoriaId: 'x', medioPagoId: 'y' } } } },
+      { merge: true },
+    )
+    await setDoc(usuario(), { ultimaCopia: Timestamp.now() }, { merge: true })
+  })
+
+  it('acepta la última carga en el formato viejo (cuentas creadas antes)', async () => {
+    await setDoc(
+      usuario(),
+      { ultimaCarga: { tipo: 'gasto', categoriaId: 'x', medioPagoId: 'y', moneda: 'ARS' } },
+      { merge: true },
+    )
+  })
+
+  it('rechaza campos que no son del modelo o con el tipo equivocado', async () => {
+    await esperarDenegado(setDoc(usuario(), { basura: 'x'.repeat(1000) }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { inicializado: 'si' }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { nombre: 'x'.repeat(41) }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { ultimaCarga: { porTipo: { ahorro: {} } } }, { merge: true }))
+  })
+})
+
+describe('Textos con largo máximo (PR #15)', () => {
+  const crear = (datos) => addDoc(collection(db, 'users', ana.uid, 'movimientos'), datos)
+
+  it('acepta un concepto de hasta 80 letras', async () => {
+    await expect(crear({ ...movimientoValido(), concepto: 'x'.repeat(80) })).resolves.toBeDefined()
+  })
+
+  it('rechaza un concepto larguísimo o que no es texto', async () => {
+    await esperarDenegado(crear({ ...movimientoValido(), concepto: 'x'.repeat(81) }))
+    await esperarDenegado(crear({ ...movimientoValido(), concepto: 123 }))
+    await esperarDenegado(crear({ ...movimientoValido(), categoriaId: 'x'.repeat(65) }))
+  })
+})
+
+describe('Carpetas que la app no usa', () => {
+  it('"resumenes" quedó cerrada hasta que se construya la conciliación', async () => {
+    await esperarDenegado(setDoc(doc(db, 'users', ana.uid, 'resumenes', 'r1'), { total: 1 }))
+    await esperarDenegado(getDoc(doc(db, 'users', ana.uid, 'resumenes', 'r1')))
+  })
+})
+
 describe('Sin sesión', () => {
   it('nadie sin login puede leer nada', async () => {
     await signOut(auth)

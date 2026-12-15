@@ -19,7 +19,8 @@ import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { collection, doc, getDoc, getDocs, getFirestore, terminate, Timestamp } from 'firebase/firestore'
 import { resumirRespaldo } from './resumen-respaldo.mjs'
 
-const COLECCIONES = ['movimientos', 'categorias', 'mediosPago']
+// periodos: las fechas de cierre y vencimiento de las tarjetas (desde el PR #13).
+const COLECCIONES = ['movimientos', 'categorias', 'mediosPago', 'periodos']
 
 // Lee el .env del proyecto (las mismas claves que usa la app).
 async function leerEnv() {

@@ -19,6 +19,12 @@ service cloud.firestore {
       return n is string && n.size() > 0 && n.size() <= 40;
     }
 
+    // Texto opcional: si el campo está, es texto y no pasa de `max` letras.
+    // d.get(campo, null) devuelve null si el campo no existe.
+    function textoOpcional(d, campo, max) {
+      return d.get(campo, null) == null || (d[campo] is string && d[campo].size() <= max);
+    }
+
     function diaValido(d) {
       return d is int && d >= 1 && d <= 31;
     }
@@ -53,6 +59,12 @@ service cloud.firestore {
         && d.monto is number
         && (d.tipo == 'ajuste' || d.monto > 0)
         && d.estado in ['pagado', 'pendiente']
+        // Textos con largo máximo: nadie puede guardar un "concepto" de 1 MB.
+        // (El formulario corta en 80; los ids de Firestore tienen 20 letras.)
+        && textoOpcional(d, 'concepto', 80)
+        && textoOpcional(d, 'categoriaId', 64)
+        && textoOpcional(d, 'subcategoriaId', 64)
+        && textoOpcional(d, 'medioPagoId', 64)
         && d.fecha is timestamp
         && (d.estado == 'pagado' || d.fechaVto is timestamp)
         // Lo pagado no puede tener fecha futura (lo futuro se agenda como pendiente).
@@ -120,9 +132,44 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito';
     }
 
+    // ---------------- Documento del usuario ----------------
+
+    // Nombre, pasos de la bienvenida, última carga (para precargar el
+    // formulario) y fecha de la última copia. Lista cerrada, como en el resto.
+    // ultimaCarga acepta también los campos del formato viejo (categoriaId y
+    // medioPagoId sueltos): las cuentas creadas antes todavía los tienen, y si
+    // no se aceptaran, esas cuentas ya no podrían guardar nada en este documento.
+    function usuarioValido(d) {
+      return d.keys().hasOnly(['nombre', 'creadoEn', 'inicializado', 'eligioCategorias', 'eligioMedios',
+          'cargoSaldo', 'ultimaCarga', 'ultimaCopia'])
+        && (!('nombre' in d) || nombreValido(d.nombre))
+        && (!('creadoEn' in d) || d.creadoEn is timestamp)
+        && (!('ultimaCopia' in d) || d.ultimaCopia is timestamp)
+        && (!('inicializado' in d) || d.inicializado is bool)
+        && (!('eligioCategorias' in d) || d.eligioCategorias is bool)
+        && (!('eligioMedios' in d) || d.eligioMedios is bool)
+        && (!('cargoSaldo' in d) || d.cargoSaldo is bool)
+        && (!('ultimaCarga' in d) || ultimaCargaValida(d.ultimaCarga));
+    }
+
+    function ultimaCargaValida(u) {
+      return u is map
+        && u.keys().hasOnly(['tipo', 'moneda', 'porTipo', 'categoriaId', 'medioPagoId'])
+        && (!('porTipo' in u) || (u.porTipo is map
+          && u.porTipo.keys().hasOnly(['gasto', 'ingreso'])
+          && (!('gasto' in u.porTipo) || ultimosValidos(u.porTipo.gasto))
+          && (!('ingreso' in u.porTipo) || ultimosValidos(u.porTipo.ingreso))));
+    }
+
+    function ultimosValidos(x) {
+      return x is map && x.keys().hasOnly(['categoriaId', 'medioPagoId'])
+        && textoOpcional(x, 'categoriaId', 64) && textoOpcional(x, 'medioPagoId', 64);
+    }
+
     match /users/{uid} {
-      // El documento del usuario (nombre visible, últimos valores usados).
-      allow read, write: if esDueno(uid);
+      allow read: if esDueno(uid);
+      allow create, update: if esDueno(uid) && usuarioValido(request.resource.data);
+      // Borrar el documento del usuario no se permite desde la app.
 
       match /movimientos/{id} {
         allow read, delete: if esDueno(uid);
@@ -164,10 +211,9 @@ service cloud.firestore {
         allow delete: if esDueno(uid);
       }
 
-      // Paso 2 del MVP (conciliación de tarjetas). Se valida cuando se construya.
-      match /resumenes/{id} {
-        allow read, write: if esDueno(uid);
-      }
+      // Cualquier otra carpeta (por ejemplo, una que la app todavía no usa)
+      // queda cerrada: como no hay un "match" para ella, todo se rechaza.
+      // Cuando se construya la conciliación se abre la suya, con validación.
     }
   }
 }

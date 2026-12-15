@@ -108,6 +108,7 @@ function Parte({ moneda, pendiente, parte, onCambiar, categoriasGasto }) {
                 placeholder="Concepto (opcional)"
                 aria-label="Concepto del gasto que faltaba"
                 value={parte.concepto ?? ''}
+                maxLength={80}
                 onChange={(e) => cambiar({ concepto: e.target.value })}
               />
             </>

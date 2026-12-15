@@ -55,6 +55,7 @@ export default function Registro() {
           autoComplete="given-name"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
+          maxLength={40}
           required
         />
         <span className="campo-ayuda">Es el nombre que vas a ver en la app.</span>

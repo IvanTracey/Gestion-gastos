@@ -20,6 +20,7 @@ import {
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 import { escucharPendientes, marcarResumenPagadoAntes, obtenerSaldos } from '../services/gastosService.js'
 import { comprasPorPeriodo, faltanFechasTarjeta } from '../services/tarjetas.js'
+import { useHoy } from '../hooks/useHoy.js'
 import { useResumenes } from '../hooks/useResumenes.js'
 import PagarResumen from '../components/PagarResumen.jsx'
 import { useBorrarMovimiento } from '../hooks/useBorrarMovimiento.js'
@@ -183,7 +184,7 @@ export default function Agenda() {
   const [pendientes, setPendientes] = useState(null) // null = cargando
   const [elegido, setElegido] = useState(null)
   const [editando, setEditando] = useState(false) // en el panel: marcar como pagado o editar
-  const [hoy] = useState(() => new Date())
+  const hoy = useHoy() // se actualiza si la app queda abierta de un día para otro
   // Tarjetas: compras y pagos de los últimos meses, y los resúmenes que faltan pagar.
   const { movimientos: compras, tarjetas, resumenes } = useResumenes(hoy)
   // Panel de un período ({ medio, periodo, datos }; sin periodo = cargar fechas)
