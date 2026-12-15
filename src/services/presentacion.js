@@ -92,3 +92,10 @@ export function totalPesosDolares({ ARS, USD }) {
     .filter(Boolean)
     .join(' · ')
 }
+
+// Total de una sección por moneda: "$ 45.000 · US$ 20" (los dólares solo si hay).
+export function totalTexto(movs, sumar) {
+  const ars = sumar(movs, 'ARS')
+  const usd = sumar(movs, 'USD')
+  return [formatearMoneda(ars, 'ARS'), usd ? formatearMoneda(usd, 'USD') : null].filter(Boolean).join(' · ')
+}

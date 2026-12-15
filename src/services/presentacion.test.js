@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { describir, montoConSigno, resumenPorCategoria, textoEstado } from './presentacion.js'
+import { formatearMoneda } from './formato.js'
+import { describir, montoConSigno, resumenPorCategoria, textoEstado, totalTexto } from './presentacion.js'
 
 const categorias = {
   serv: { id: 'serv', nombre: 'Servicios', color: '#fff', subcategorias: [{ id: 'luz', nombre: 'Luz' }] },
@@ -73,5 +74,19 @@ describe('resumenPorCategoria', () => {
       { id: 'serv', nombre: 'Servicios', color: '#fff', monto: 300, porcentaje: 75 },
       { id: 'borrada', nombre: 'Sin categoría', color: undefined, monto: 100, porcentaje: 25 },
     ])
+  })
+})
+
+describe('totalTexto (subtotales de la Agenda)', () => {
+  const sumar = (movs, moneda) => movs.filter((m) => m.moneda === moneda).reduce((s, m) => s + m.monto, 0)
+  it('solo pesos: no muestra dólares en cero', () => {
+    expect(totalTexto([{ moneda: 'ARS', monto: 45000 }], sumar)).toBe(formatearMoneda(45000, 'ARS'))
+  })
+  it('pesos y dólares, separados por un punto', () => {
+    const movs = [
+      { moneda: 'ARS', monto: 45000 },
+      { moneda: 'USD', monto: 20 },
+    ]
+    expect(totalTexto(movs, sumar)).toBe(`${formatearMoneda(45000, 'ARS')} · ${formatearMoneda(20, 'USD')}`)
   })
 })
