@@ -401,7 +401,8 @@ describe('Confirmar el resumen y descuentos (PR #18)', () => {
     impactoSaldo: 0,
     ...datos,
   })
-  const periodoRef = doc(db, 'users', ana.uid, 'periodos', 'visa-2027-02')
+  // Función (no constante): `ana` recién existe cuando corre el beforeAll de arriba.
+  const periodoRef = () => doc(db, 'users', ana.uid, 'periodos', 'visa-2027-02')
   const periodo = (datos = {}) => ({
     medioPagoId: 'visa',
     fechaCierre: Timestamp.fromDate(new Date(2027, 0, 25, 12)),
@@ -426,7 +427,7 @@ describe('Confirmar el resumen y descuentos (PR #18)', () => {
 
   it('guarda en el período el total del banco y el saldo anterior', async () => {
     await setDoc(
-      periodoRef,
+      periodoRef(),
       periodo({
         totalBanco: { ARS: 52300, USD: 9.99 },
         saldoAnterior: { ARS: 20000, USD: 0 },
@@ -436,10 +437,10 @@ describe('Confirmar el resumen y descuentos (PR #18)', () => {
   })
 
   it('rechaza montos negativos, de otra moneda o que no son números', async () => {
-    await esperarDenegado(setDoc(periodoRef, periodo({ totalBanco: { ARS: -1, USD: 0 } })))
-    await esperarDenegado(setDoc(periodoRef, periodo({ totalBanco: { ARS: 1, USD: 0, EUR: 5 } })))
-    await esperarDenegado(setDoc(periodoRef, periodo({ saldoAnterior: { ARS: 'mucho', USD: 0 } })))
-    await esperarDenegado(setDoc(periodoRef, periodo({ confirmadoEn: 'ayer' })))
+    await esperarDenegado(setDoc(periodoRef(), periodo({ totalBanco: { ARS: -1, USD: 0 } })))
+    await esperarDenegado(setDoc(periodoRef(), periodo({ totalBanco: { ARS: 1, USD: 0, EUR: 5 } })))
+    await esperarDenegado(setDoc(periodoRef(), periodo({ saldoAnterior: { ARS: 'mucho', USD: 0 } })))
+    await esperarDenegado(setDoc(periodoRef(), periodo({ confirmadoEn: 'ayer' })))
   })
 })
 
