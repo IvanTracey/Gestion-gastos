@@ -6,11 +6,12 @@ import FormularioMovimiento from '../components/FormularioMovimiento.jsx'
 import MarcarPagado from '../components/MarcarPagado.jsx'
 import { Segmentado } from '../components/Opciones.jsx'
 import TarjetasAgenda from '../components/TarjetasAgenda.jsx'
+import ConfirmarResumen from '../components/ConfirmarResumen.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { grupoDeVencimiento, totalACobrar, totalAPagar } from '../services/calculos.js'
 import { escucharPendientes, marcarResumenPagadoAntes, obtenerSaldos } from '../services/gastosService.js'
-import { comprasPorPeriodo, faltanFechasTarjeta } from '../services/tarjetas.js'
+import { comprasPorPeriodo, conAnteriores, faltanFechasTarjeta, necesitaConfirmar } from '../services/tarjetas.js'
 import { useHoy } from '../hooks/useHoy.js'
 import { useResumenes } from '../hooks/useResumenes.js'
 import PagarResumen from '../components/PagarResumen.jsx'
@@ -53,6 +54,11 @@ export default function Agenda() {
   // y panel para pagar un resumen (el item de "A pagar").
   const [resumen, setResumen] = useState(null)
   const [pagando, setPagando] = useState(null)
+  const [confirmando, setConfirmando] = useState(null) // resumen que se confirma con el que llega
+  // Después de confirmar, el panel sigue con el pago de ese resumen (no corta
+  // el flujo). Se guarda el id y no el item: así se usa el item actualizado,
+  // con las diferencias que se acaban de cargar.
+  const [pagarTrasConfirmar, setPagarTrasConfirmar] = useState(null)
   // Saldo para la proyección: se pide al abrir, al volver a la app y después de marcar algo.
   const [saldos, setSaldos] = useState(null)
   const [problemaSaldo, setProblemaSaldo] = useState(false)
@@ -106,14 +112,43 @@ export default function Agenda() {
 
   const categoriasPorId = useMemo(() => Object.fromEntries(categorias.map((c) => [c.id, c])), [categorias])
   const aPagar = useMemo(() => conResumenes.filter((m) => m.tipo !== 'ingreso').sort(porVencimiento), [conResumenes])
-  // Tocar un item: un resumen se paga en su panel; lo agendado, en el de siempre.
-  const tocarItem = (item) => (item.esResumen ? setPagando(item) : setElegido(item))
+  // Tocar un item: lo agendado, en el panel de siempre. Un resumen cerrado sin
+  // confirmar se confirma primero (PR #18); si no, se paga (junto con el saldo
+  // anterior sin pagar, si hay).
+  function tocarItem(item) {
+    if (!item.esResumen) return setElegido(item)
+    if (necesitaConfirmar(item)) return setConfirmando(item)
+    setPagando(conAnteriores(item))
+  }
+
+  function alConfirmarResumen(listo) {
+    // Un resumen viejo (de "Ver resúmenes anteriores", más de 5 meses) no está
+    // en la lista que se actualiza sola: para ese se usa el mismo item.
+    const enLista = resumenes?.some((r) => r.id === confirmando.id)
+    setPagarTrasConfirmar({ id: confirmando.id, respaldo: enLista ? null : confirmando })
+    setConfirmando(null)
+    mostrarAviso({ mensaje: 'Total confirmado.' })
+    listo.catch((e) => {
+      setPagarTrasConfirmar(null)
+      mostrarAviso({ mensaje: `No se pudo confirmar: ${e.message}`, error: true })
+    })
+  }
+
+  // El resumen recién confirmado, tal como está ahora (si ya no falta nada, no hay nada que pagar).
+  const recienConfirmado = pagarTrasConfirmar
+    ? (resumenes?.find((r) => r.id === pagarTrasConfirmar.id) ?? pagarTrasConfirmar.respaldo)
+    : null
+  const paraPagar = pagando ?? (recienConfirmado ? conAnteriores(recienConfirmado) : null)
+  const cerrarPago = () => {
+    setPagando(null)
+    setPagarTrasConfirmar(null)
+  }
 
   // Compras de un período (para el panel del resumen).
   const datosDe = (medio, periodo) => comprasPorPeriodo([periodo], compras ?? [], medio.id)[periodo.clave]
 
   function alPagar(listo) {
-    setPagando(null)
+    cerrarPago()
     mostrarAviso({ mensaje: 'Resumen pagado' })
     listo
       .then(() => setVersion((v) => v + 1))
@@ -121,7 +156,8 @@ export default function Agenda() {
   }
 
   function yaEstabaPagado(item) {
-    setPagando(null)
+    cerrarPago()
+    setResumen(null)
     const falla = (e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true })
     marcarResumenPagadoAntes(uid, item.periodo).catch(falla)
     mostrarAviso({
@@ -248,19 +284,42 @@ export default function Agenda() {
       )}
 
       <BottomSheet
-        abierto={Boolean(pagando)}
-        onCerrar={() => setPagando(null)}
-        titulo={pagando ? `Pagar ${pagando.medio.nombre} · vence el ${fechaCortaVto(pagando.fechaVto)}` : ''}
+        abierto={Boolean(paraPagar)}
+        onCerrar={cerrarPago}
+        titulo={paraPagar ? `Pagar ${paraPagar.medio.nombre} · vence el ${fechaCortaVto(paraPagar.fechaVto)}` : ''}
       >
-        {pagando && (
+        {paraPagar && (
           <PagarResumen
-            key={pagando.id}
-            item={pagando}
+            // Si cambia lo que falta (por ejemplo, recién se cargó una diferencia
+            // al confirmar), el formulario arranca de nuevo con los montos nuevos.
+            key={`${paraPagar.id}-${paraPagar.montos.ARS}-${paraPagar.montos.USD}`}
+            item={paraPagar}
             onListo={alPagar}
-            onYaPagado={() => yaEstabaPagado(pagando)}
+            onYaPagado={() => yaEstabaPagado(paraPagar)}
             onRevisarCompras={() => {
-              const { medio, periodo } = pagando
-              setPagando(null)
+              const { medio, periodo } = paraPagar
+              cerrarPago()
+              setResumen({ medio, periodo, datos: datosDe(medio, periodo) })
+            }}
+          />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        abierto={Boolean(confirmando)}
+        onCerrar={() => setConfirmando(null)}
+        titulo={
+          confirmando ? `Confirmar ${confirmando.medio.nombre} · vence el ${fechaCortaVto(confirmando.fechaVto)}` : ''
+        }
+      >
+        {confirmando && (
+          <ConfirmarResumen
+            key={confirmando.id}
+            item={confirmando}
+            onListo={alConfirmarResumen}
+            onRevisarCompras={() => {
+              const { medio, periodo } = confirmando
+              setConfirmando(null)
               setResumen({ medio, periodo, datos: datosDe(medio, periodo) })
             }}
           />
@@ -294,6 +353,11 @@ export default function Agenda() {
               setResumen(null)
               setPagando(item)
             }}
+            onConfirmar={(item) => {
+              setResumen(null)
+              setConfirmando(item)
+            }}
+            onYaPagado={yaEstabaPagado}
             onListo={() => setResumen(null)}
           />
         )}

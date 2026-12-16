@@ -288,3 +288,25 @@ describe('los resúmenes de tarjeta cuentan como un pago más', () => {
     expect(totalAPagar(items, 'ARS')).toBe(150000)
   })
 })
+
+describe('descuentos de la tarjeta (PR #18)', () => {
+  const movs = [
+    mov({ tipo: 'gasto', monto: 20000, categoriaId: 'super', medioPagoId: 'visa' }),
+    mov({ tipo: 'descuento', monto: 3000, categoriaId: 'super', medioPagoId: 'visa' }),
+    mov({ tipo: 'descuento', monto: 500, categoriaId: null, medioPagoId: 'visa' }),
+  ]
+
+  it('restan de su categoría; sin categoría, van a "descuentos"', () => {
+    expect(totalPorCategoria(movs, 'ARS')).toEqual({ super: 17000, descuentos: -500 })
+  })
+
+  it('bajan lo gastado y lo comprometido con la tarjeta, pero no el saldo', () => {
+    expect(totalesPorMoneda(movs).ARS.gastos).toBe(16500)
+    expect(totalComprasCredito(movs, medios, 'ARS')).toBe(16500)
+    expect(calcularImpactoSaldo(movs[1], medios[2])).toBe(0)
+  })
+
+  it('el filtro "Gastos" los incluye', () => {
+    expect(filtrarMovimientos(movs, { tipo: 'gasto' })).toHaveLength(3)
+  })
+})

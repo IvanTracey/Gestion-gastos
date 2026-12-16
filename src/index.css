@@ -927,3 +927,18 @@ button:disabled { opacity: 0.6; }
 .historial { border-top: 1px solid var(--borde); padding-top: 4px; display: flex; flex-direction: column; }
 .historial-boton { align-self: flex-start; padding-left: 0; }
 .historial-adeuda { color: var(--peligro); font-weight: 700; }
+
+/* ---------------- Confirmar el resumen (PR #18) ---------------- */
+/* La cuenta que se compara con el banco: compras + saldo anterior = total. */
+.cuenta-resumen { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.cuenta-resumen div { display: flex; justify-content: space-between; gap: 12px; }
+.cuenta-resumen dt { color: var(--texto-suave); }
+.cuenta-resumen dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.cuenta-resumen-total { border-top: 1px solid var(--borde); padding-top: 4px; font-weight: 600; }
+.cuenta-resumen-total dt { color: inherit; }
+/* Arriba del panel del resumen: "Falta confirmar", "! Cambió" o "✓ Confirmado · Modificar". */
+.estado-confirmacion { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.estado-confirmacion.columna { flex-direction: column; align-items: stretch; }
+.estado-confirmacion p { margin: 0; }
+.compra-periodo-monto.positivo, .categoria-mes-monto.positivo { color: var(--exito); }
+.etiqueta-suave { color: var(--texto-suave); font-size: 0.8rem; }

@@ -11,21 +11,10 @@ import {
 } from '../services/formato.js'
 import { ID_CARGOS_TARJETA, pagarResumen } from '../services/gastosService.js'
 import { mediosDisponibles, ordenarCategorias } from '../services/opciones.js'
-import { diferenciaPago, montoCubierto } from '../services/tarjetas.js'
+import { diferenciaACargar, diferenciaPago, montoCubierto } from '../services/tarjetas.js'
 import ElegirFecha from './ElegirFecha.jsx'
 import { Bloque, Chip, Segmentado } from './Opciones.jsx'
-
-// Qué pudo pasar con la diferencia entre lo pagado y el resumen.
-const SI_PAGASTE_MAS = [
-  { valor: 'faltante', texto: 'Un gasto que no cargué' },
-  { valor: 'cargos', texto: 'Impuestos y cargos de la tarjeta' },
-  { valor: 'otros', texto: 'Otros' },
-]
-const SI_PAGASTE_MENOS = [
-  { valor: 'parcial', texto: 'Pagué solo una parte' },
-  { valor: 'descuento', texto: 'Me hicieron un descuento' },
-  { valor: 'revisar', texto: 'Hay un gasto de más' },
-]
+import DiferenciaResumen from './DiferenciaResumen.jsx'
 
 // Una parte del pago: los pesos del resumen, o los dólares (que se pueden
 // pagar con dólares o con pesos). Si lo pagado no coincide, pregunta qué fue.
@@ -80,56 +69,21 @@ function Parte({ moneda, pendiente, parte, onCambiar, categoriasGasto }) {
       {parte.texto === '' && !conPesos && <p className="campo-ayuda">Si lo dejás vacío, esta parte queda pendiente.</p>}
 
       {dif !== 0 && (
-        <Bloque
-          titulo={
-            dif > 0
-              ? `Pagaste ${formatearMoneda(dif, moneda)} más de lo cargado. ¿Qué fue?`
-              : `Pagaste ${formatearMoneda(-dif, moneda)} menos. ¿Qué pasó?`
-          }
-        >
-          <div className="chips">
-            {(dif > 0 ? SI_PAGASTE_MAS : SI_PAGASTE_MENOS).map((op) => (
-              <Chip key={op.valor} activo={parte.motivo === op.valor} onClick={() => cambiar({ motivo: op.valor })}>
-                {op.texto}
-              </Chip>
-            ))}
-          </div>
-          {parte.motivo === 'faltante' && (
-            <>
-              <span className="campo-ayuda">¿De qué categoría era?</span>
-              <div className="chips">
-                {categoriasGasto.slice(0, 8).map((c) => (
-                  <Chip key={c.id} activo={parte.categoriaId === c.id} onClick={() => cambiar({ categoriaId: c.id })}>
-                    {c.nombre}
-                  </Chip>
-                ))}
-              </div>
-              <input
-                placeholder="Concepto (opcional)"
-                aria-label="Concepto del gasto que faltaba"
-                value={parte.concepto ?? ''}
-                maxLength={80}
-                onChange={(e) => cambiar({ concepto: e.target.value })}
-              />
-            </>
-          )}
-          {parte.motivo === 'cargos' && (
-            <p className="campo-ayuda">Se carga un gasto “Impuestos y cargos de tarjeta” por la diferencia.</p>
-          )}
-          {parte.motivo === 'otros' && <p className="campo-ayuda">Se carga un gasto en “Otros” por la diferencia.</p>}
-          {parte.motivo === 'parcial' && (
-            <p className="campo-ayuda">
-              Lo que falta ({formatearMoneda(-dif, moneda)}) sigue en “A pagar”. Los intereses aparecen en el próximo
-              resumen: cargalos ahí como “Impuestos y cargos de la tarjeta”.
-            </p>
-          )}
-          {parte.motivo === 'descuento' && (
-            <p className="campo-ayuda">
-              El resumen queda pagado. Tu saldo baja lo que pagaste de verdad; los gastos por categoría conservan el
-              monto de cada compra.
-            </p>
-          )}
-        </Bloque>
+        <DiferenciaResumen
+          dif={dif}
+          moneda={moneda}
+          eleccion={parte}
+          onCambiar={onCambiar}
+          categoriasGasto={categoriasGasto}
+          textos={{
+            mas: (plata) => `Pagaste ${plata} más de lo cargado. ¿Qué fue?`,
+            menos: (plata) => `Pagaste ${plata} menos. ¿Qué pasó?`,
+          }}
+          extraMenos={[{ valor: 'parcial', texto: 'Pagué solo una parte' }]}
+          ayudas={{
+            parcial: `Lo que falta (${formatearMoneda(-dif, moneda)}) sigue en “A pagar”. Los intereses aparecen en el próximo resumen: cargalos ahí como “Impuestos y cargos de la tarjeta”.`,
+          }}
+        />
       )}
     </div>
   )
@@ -170,6 +124,7 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
     setError('')
     const pagos = []
     const gastos = []
+    const descuentos = []
     for (const moneda of ['ARS', 'USD']) {
       const parte = partes[moneda]
       if (!parte || parte.texto === '') continue
@@ -182,29 +137,22 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
         continue
       }
       const dif = diferenciaPago(pagado, pendiente)
-      if (dif !== 0 && !parte.motivo) {
-        return setError(
-          dif > 0 ? 'Elegí qué fue lo que pagaste de más.' : 'Elegí qué pasó con lo que pagaste de menos.',
-        )
-      }
-      if (dif > 0) {
-        const categoriaId =
-          parte.motivo === 'cargos' ? ID_CARGOS_TARJETA : parte.motivo === 'otros' ? otros?.id : parte.categoriaId
-        if (!categoriaId) return setError('Elegí la categoría del gasto que no cargaste.')
-        gastos.push({ monto: dif, moneda, categoriaId, concepto: parte.concepto?.trim() ?? '' })
-      }
+      const cargar = diferenciaACargar(dif, moneda, parte, { cargos: ID_CARGOS_TARJETA, otros: otros?.id })
+      if (cargar.error) return setError(cargar.error)
+      if (cargar.gasto) gastos.push(cargar.gasto)
+      if (cargar.descuento) descuentos.push(cargar.descuento)
       pagos.push({
         moneda,
         monto: pagado,
         cubreMoneda: moneda,
-        cubreMonto: montoCubierto(pagado, pendiente, parte.motivo),
+        cubreMonto: montoCubierto(pagado, pendiente),
       })
     }
     if (pagos.length === 0) return setError('Ingresá cuánto pagaste.')
     if (!medioPagoId) return setError('Elegí con qué lo pagaste.')
     try {
       const fecha = resolverFecha(cuando, fechaOtra)
-      onListo(pagarResumen(uid, { item, partes: pagos, medioPagoId, fecha, gastos, categorias }))
+      onListo(pagarResumen(uid, { item, partes: pagos, medioPagoId, fecha, gastos, descuentos, categorias }))
     } catch (err) {
       setError(err.message)
     }
@@ -215,6 +163,14 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
       {item.abierto && (
         <p className="aviso" role="status">
           Este resumen todavía no cerró: puede sumar compras hasta el {fechaCorta(item.periodo.cierre)}.
+        </p>
+      )}
+
+      {item.anteriores?.length > 0 && (
+        <p className="campo-ayuda">
+          {item.anteriores.length === 1
+            ? 'Incluye lo que quedó sin pagar del resumen anterior: se cancela primero lo más viejo.'
+            : 'Incluye lo que quedó sin pagar de resúmenes anteriores: se cancela primero lo más viejo.'}
         </p>
       )}
 

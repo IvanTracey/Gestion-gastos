@@ -16,6 +16,11 @@ function FilaResumen({ item, onTocar }) {
             {vencido ? '! Vencido' : 'Vence'} el {fechaCorta(item.fechaVto)}
             {item.abierto && ` · abierto hasta el ${fechaCorta(item.periodo.cierre)}`}
           </span>
+          {/* Un resumen cerrado se confirma con el que llega antes de pagarlo (PR #18). */}
+          {item.confirmacion === 'falta' && <span className="etiqueta-pendiente">Falta confirmar el total</span>}
+          {item.confirmacion === 'cambio' && (
+            <span className="etiqueta-pendiente">! Cambió desde que lo confirmaste</span>
+          )}
         </span>
         {/* Pesos y dólares uno abajo del otro, así el nombre no se corta. */}
         <span className="fila-mov-monto apilado">

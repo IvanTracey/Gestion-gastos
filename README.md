@@ -56,6 +56,8 @@ src/
     MarcarPagado.jsx     Confirmar el pago o cobro de algo agendado
     FilaPendiente.jsx    Una fila de la Agenda
     ListaPorMes.jsx      Lista de la Agenda (A pagar / A cobrar) agrupada por mes
+    ConfirmarResumen.jsx Confirmar un resumen con el del banco antes de pagarlo
+    DiferenciaResumen.jsx "¿Qué fue la diferencia?" (gasto que faltaba, cargos, descuento…)
     Proyeccion.jsx       "Fin de {mes}: te quedaría $ X" de la Agenda
     Filtros.jsx          Panel de filtros de Movimientos (tipo, categoría, medio)
     EditarCategoria.jsx  Renombrar, color, subcategorías y quitar una categoría
@@ -80,7 +82,7 @@ src/
       movimientos.js       crear, editar, borrar, marcar pagado, saldo y ajustes
       categorias.js        categorías, subcategorías y contarUsos
       mediosPago.js        medios de pago
-      periodos.js          fechas de las tarjetas y pago de resumen
+      periodos.js          fechas de las tarjetas, confirmar y pagar el resumen
     calculos.js          Saldo, impactoSaldo, totales por categoría y pendientes (funciones puras)
     formato.js           Montos ("12.500,50") y fechas al estilo argentino
     opciones.js          Orden de las opciones del formulario y detección de duplicados

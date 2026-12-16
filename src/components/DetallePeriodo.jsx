@@ -3,7 +3,13 @@ import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { fechaAInput, fechaCorta, fechaDesdeInput, formatearMoneda } from '../services/formato.js'
 import { guardarPeriodo } from '../services/gastosService.js'
-import { validarFechasResumen } from '../services/tarjetas.js'
+import {
+  conAnteriores,
+  necesitaConfirmar,
+  propioDelBanco,
+  saldoAnteriorDe,
+  validarFechasResumen,
+} from '../services/tarjetas.js'
 import FechasResumen, { AYUDA_FECHAS } from './FechasResumen.jsx'
 import { totalPesosDolares } from '../services/presentacion.js'
 
@@ -11,7 +17,20 @@ import { totalPesosDolares } from '../services/presentacion.js'
 // compras que lo forman. Sin `periodo`, es "Cargar fechas" de una tarjeta que
 // todavía no tiene ninguna.
 // `pendiente`: lo que falta pagar de este resumen (null si no falta nada).
-export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId, pendiente, onPagar, onListo }) {
+// Un resumen cerrado se confirma con el del banco antes de pagarlo (PR #18):
+// `onConfirmar(pendiente)` abre ConfirmarResumen. `onYaPagado` (solo vencidos):
+// lo pagado antes de usar la app, que no necesita confirmarse.
+export default function DetallePeriodo({
+  medio,
+  periodo,
+  datos,
+  categoriasPorId,
+  pendiente,
+  onPagar,
+  onConfirmar,
+  onYaPagado,
+  onListo,
+}) {
   const { uid } = useDatos()
   const { mostrarAviso } = useAvisos()
   const inicial = {
@@ -45,11 +64,33 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
     }
   }
 
+  const confirmar = necesitaConfirmar(pendiente)
+  const anterior = saldoAnteriorDe(pendiente)
+  const hayAnterior = anterior.ARS > 0 || anterior.USD > 0
+
   return (
     <div className="form-carga">
+      {pendiente && !pendiente.abierto && (
+        <EstadoConfirmacion item={pendiente} onConfirmar={() => onConfirmar(pendiente)} />
+      )}
       {pendiente && (
-        <button type="button" className="boton-primario" onClick={() => onPagar(pendiente)}>
-          Pagar resumen · {totalPesosDolares(pendiente.montos)}
+        <>
+          <button
+            type="button"
+            className={confirmar ? 'boton-secundario' : 'boton-primario'}
+            disabled={confirmar}
+            onClick={() => onPagar(conAnteriores(pendiente))}
+          >
+            Pagar resumen · {totalPesosDolares(conAnteriores(pendiente).montos)}
+          </button>
+          {hayAnterior && (
+            <p className="campo-ayuda">Incluye {totalPesosDolares(anterior)} del resumen anterior sin pagar.</p>
+          )}
+        </>
+      )}
+      {pendiente?.vencido && onYaPagado && (
+        <button type="button" className="boton-texto" onClick={() => onYaPagado(pendiente)}>
+          Ya estaba pagado (lo pagué antes de usar la app)
         </button>
       )}
       {yaPagado && <p className="etiqueta-pagado">✓ Este resumen está pagado</p>}
@@ -99,23 +140,103 @@ export default function DetallePeriodo({ medio, periodo, datos, categoriasPorId,
             <h3 className="subtitulo">Compras</h3>
             <span className="seccion-total">{totalPesosDolares(datos)}</span>
           </div>
+          {/* Si algo no se paga en este resumen, la cuenta se muestra: así se
+              entiende por qué "Pagar" no es igual al total de las compras. */}
+          {pendiente && datos.compras.length > 0 && <CuentaDelPago datos={datos} pendiente={pendiente} />}
           {datos.compras.length === 0 ? (
             <p className="texto-suave chico">Todavía no hay compras en este resumen.</p>
           ) : (
             <ul className="lista compras-periodo">
-              {datos.compras.map((m) => (
-                <li key={m.id} className="compra-periodo">
-                  <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
-                  <span className="compra-periodo-nombre">
-                    {m.concepto || categoriasPorId[m.categoriaId]?.nombre || 'Sin categoría'}
-                  </span>
-                  <span className="compra-periodo-monto">{formatearMoneda(m.monto, m.moneda)}</span>
-                </li>
-              ))}
+              {datos.compras.map((m) =>
+                m.tipo === 'descuento' ? (
+                  <li key={m.id} className="compra-periodo">
+                    <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
+                    <span className="compra-periodo-nombre">
+                      {m.concepto ? `Descuento o reintegro · ${m.concepto}` : 'Descuento o reintegro'}
+                    </span>
+                    <span className="compra-periodo-monto positivo">−{formatearMoneda(m.monto, m.moneda)}</span>
+                  </li>
+                ) : (
+                  <li key={m.id} className="compra-periodo">
+                    <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
+                    <span className="compra-periodo-nombre">
+                      {m.concepto || categoriasPorId[m.categoriaId]?.nombre || 'Sin categoría'}
+                      {m.yaPagada && <span className="etiqueta-suave"> · ya pagada</span>}
+                    </span>
+                    <span className="compra-periodo-monto">{formatearMoneda(m.monto, m.moneda)}</span>
+                  </li>
+                ),
+              )}
             </ul>
           )}
         </>
       )}
     </div>
+  )
+}
+
+// Arriba del panel de un resumen cerrado: si falta confirmarlo, si cambió desde
+// que se confirmó, o "✓ Confirmado" con "Modificar".
+function EstadoConfirmacion({ item, onConfirmar }) {
+  if (item.confirmacion === 'ok') {
+    return (
+      <div className="estado-confirmacion">
+        <span className="etiqueta-pagado">✓ Total confirmado</span>
+        <button type="button" className="boton-texto" onClick={onConfirmar}>
+          Modificar
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="estado-confirmacion columna">
+      {item.confirmacion === 'cambio' ? (
+        <p className="alerta-texto">
+          ! Cambió desde que lo confirmaste: tu resumen decía {totalPesosDolares(propioDelBanco(item.periodo))} y lo que
+          cargaste ahora suma {totalPesosDolares(item.total)}.
+        </p>
+      ) : (
+        <p className="texto-suave">
+          Antes de pagar, confirmá que lo que cargaste coincide con el total de tu resumen. Así los errores no se
+          arrastran al mes siguiente.
+        </p>
+      )}
+      <button type="button" className="boton-primario" onClick={onConfirmar}>
+        {item.confirmacion === 'cambio' ? 'Confirmar de nuevo' : 'Confirmar resumen'}
+      </button>
+    </div>
+  )
+}
+
+// "Compras $ 40.000 − Ya pagadas $ 10 − Pagos $ 0 = Falta pagar $ 39.990".
+// Se muestra solo si lo que falta no es igual al total (si no, no aporta).
+function CuentaDelPago({ datos, pendiente }) {
+  const yaPagado = datos.yaPagado ?? { ARS: 0, USD: 0 }
+  const pagos = pendiente.cubierto ?? { ARS: 0, USD: 0 }
+  const hay = (x) => x.ARS > 0 || x.USD > 0
+  if (!hay(yaPagado) && !hay(pagos)) return null
+  return (
+    <dl className="cuenta-resumen">
+      <div>
+        <dt>Compras</dt>
+        <dd>{totalPesosDolares(datos)}</dd>
+      </div>
+      {hay(yaPagado) && (
+        <div>
+          <dt>Marcadas como ya pagadas</dt>
+          <dd>−{totalPesosDolares(yaPagado)}</dd>
+        </div>
+      )}
+      {hay(pagos) && (
+        <div>
+          <dt>Ya pagaste</dt>
+          <dd>−{totalPesosDolares(pagos)}</dd>
+        </div>
+      )}
+      <div className="cuenta-resumen-total">
+        <dt>Falta pagar</dt>
+        <dd>{totalPesosDolares(pendiente.soloEste ?? pendiente.montos)}</dd>
+      </div>
+    </dl>
   )
 }

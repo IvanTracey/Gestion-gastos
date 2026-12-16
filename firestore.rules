@@ -41,6 +41,8 @@ service cloud.firestore {
         d.estado == 'pendiente' ? d.impactoSaldo == 0
         : (d.tipo == 'ingreso' || d.tipo == 'ajuste') ? d.impactoSaldo == d.monto
         : d.tipo == 'pagoResumen' ? d.impactoSaldo == 0 - d.monto
+        // El descuento de la tarjeta no mueve plata: achica lo que vas a pagar.
+        : d.tipo == 'descuento' ? d.impactoSaldo == 0
         : d.medioPagoId is string
           && (getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito'
               ? d.impactoSaldo == 0
@@ -54,7 +56,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
           'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada'])
-        && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste']
+        && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste', 'descuento']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
         && (d.tipo == 'ajuste' || d.monto > 0)
@@ -72,6 +74,7 @@ service cloud.firestore {
         && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd'))
         && impactoCorrecto(uid, d)
         && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
+        && (d.tipo != 'descuento' || descuentoValido(uid, d))
         // yaPagada: compra con tarjeta de un resumen que ya venció y se dio por pagado.
         && (!('yaPagada' in d) || (d.yaPagada is bool && (d.yaPagada == false
             || (d.tipo == 'gasto' && d.estado == 'pagado'))));
@@ -87,6 +90,13 @@ service cloud.firestore {
         && d.cubreMonto is number && d.cubreMonto > 0
         && d.medioPagoId is string
         && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo != 'credito';
+    }
+
+    // Descuento de la tarjeta (PR #18): ya aplicado y siempre en una tarjeta de crédito.
+    function descuentoValido(uid, d) {
+      return d.estado == 'pagado'
+        && d.medioPagoId is string
+        && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito';
     }
 
     // ---------------- Categorías ----------------
@@ -120,9 +130,20 @@ service cloud.firestore {
               : d.diaCierre == null && d.diaVencimiento == null);
     }
 
+    // { ARS, USD }: dos montos de cero o más (el total del banco y el saldo anterior).
+    function montosValidos(m) {
+      return m is map && m.keys().hasOnly(['ARS', 'USD']) && m.keys().hasAll(['ARS', 'USD'])
+        && m.ARS is number && m.ARS >= 0 && m.USD is number && m.USD >= 0;
+    }
+
     function periodoValido(uid, id, d) {
-      return d.keys().hasOnly(['medioPagoId', 'fechaCierre', 'fechaVto', 'pagadoAntes'])
+      return d.keys().hasOnly(['medioPagoId', 'fechaCierre', 'fechaVto', 'pagadoAntes',
+          'totalBanco', 'saldoAnterior', 'confirmadoEn'])
         && (!('pagadoAntes' in d) || d.pagadoAntes is bool)
+        // Confirmación con el resumen del banco (PR #18).
+        && (!('totalBanco' in d) || montosValidos(d.totalBanco))
+        && (!('saldoAnterior' in d) || montosValidos(d.saldoAnterior))
+        && (!('confirmadoEn' in d) || d.confirmadoEn is timestamp)
         && d.keys().hasAll(['medioPagoId', 'fechaCierre', 'fechaVto'])
         && d.medioPagoId is string
         && id.matches(d.medioPagoId + '-[0-9]{4}-[0-9]{2}')

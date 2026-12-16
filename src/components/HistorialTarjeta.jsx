@@ -3,7 +3,7 @@ import { useDatos } from '../context/useDatos.js'
 import { fechaCorta, nombreMes } from '../services/formato.js'
 import { escucharMovimientos } from '../services/gastosService.js'
 import { totalPesosDolares } from '../services/presentacion.js'
-import { historialTarjeta, mismoDiaMeses, soloDia } from '../services/tarjetas.js'
+import { estadoConfirmacion, historialTarjeta, mismoDiaMeses, soloDia } from '../services/tarjetas.js'
 
 const MESES_POR_TANDA = 12
 const MESES_MAXIMO = 60
@@ -48,6 +48,10 @@ export default function HistorialTarjeta({ medio, periodos, hoy, adeuda = false,
           montos: r.falta,
           total: r.total,
           cubierto: { ARS: r.total.ARS - r.falta.ARS, USD: r.total.USD - r.falta.USD },
+          // Para confirmarlo con el banco antes de pagarlo (PR #18). Los
+          // anteriores de un resumen viejo no se suman: se ven uno por uno acá.
+          confirmacion: estadoConfirmacion(r.periodo, r.total),
+          anteriores: [],
         }
       : null
 

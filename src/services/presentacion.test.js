@@ -90,3 +90,30 @@ describe('totalTexto (subtotales de la Agenda)', () => {
     expect(totalTexto(movs, sumar)).toBe(`${formatearMoneda(45000, 'ARS')} · ${formatearMoneda(20, 'USD')}`)
   })
 })
+
+describe('descuentos en "En qué gastaste" (PR #18)', () => {
+  const cats = { super: { nombre: 'Supermercado', color: '#0a0' }, ropa: { nombre: 'Ropa', color: '#00a' } }
+  const pagado = (datos) => ({ moneda: 'ARS', estado: 'pagado', ...datos })
+
+  it('el descuento con categoría baja esa categoría; el que no tiene va al final, sin porcentaje', () => {
+    const movs = [
+      pagado({ tipo: 'gasto', monto: 20000, categoriaId: 'super' }),
+      pagado({ tipo: 'gasto', monto: 10000, categoriaId: 'ropa' }),
+      pagado({ tipo: 'descuento', monto: 5000, categoriaId: 'super' }),
+      pagado({ tipo: 'descuento', monto: 1000, categoriaId: null }),
+    ]
+    expect(resumenPorCategoria(movs, 'ARS', cats).map((c) => [c.nombre, c.monto, c.porcentaje])).toEqual([
+      ['Supermercado', 15000, 60],
+      ['Ropa', 10000, 40],
+      ['Descuentos y reintegros', -1000, null],
+    ])
+  })
+
+  it('se muestran como algo que suma, con su concepto', () => {
+    const d = pagado({ tipo: 'descuento', monto: 3000, concepto: 'Promo super', categoriaId: null })
+    expect(montoConSigno(d).startsWith('+')).toBe(true)
+    expect(describir(d, cats, {}).titulo).toBe('Promo super')
+    expect(describir({ ...d, concepto: '' }, cats, {}).titulo).toBe('Descuento o reintegro')
+    expect(textoEstado(d)).toBe(null)
+  })
+})

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDatos } from '../context/useDatos.js'
 import {
   crearCategoria,
@@ -6,6 +6,7 @@ import {
   actualizarMovimiento,
   crearMovimiento,
   crearSubcategoria,
+  escucharMovimientos,
   MONEDAS,
   reactivarCategoria,
   reactivarMedioPago,
@@ -21,7 +22,7 @@ import {
   parsearMonto,
   resolverFecha,
 } from '../services/formato.js'
-import { resumenVencidoDeCompra } from '../services/tarjetas.js'
+import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../services/tarjetas.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -96,9 +97,10 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   // "Hoy" en formato de calendario, calculado una vez al abrir el panel.
   const [hoyTexto] = useState(() => fechaAInput(new Date()))
   const [fechaOtra, setFechaOtra] = useState(inicial.fechaOtra ?? hoyTexto)
-  // Compra con tarjeta de un resumen que ya venció: se da por pagada de entrada
-  // (lo normal es que ya se haya pagado). Se puede desmarcar.
-  const [yaPagada, setYaPagada] = useState(original?.yaPagada ?? true)
+  // Compra con tarjeta de un resumen que ya venció: "Ese resumen ya lo pagué".
+  // Si el usuario no lo tocó, arranca según el resumen (ver más abajo).
+  const [yaPagadaElegida, setYaPagadaElegida] = useState(original ? Boolean(original.yaPagada) : null)
+  const [resumenUsado, setResumenUsado] = useState(false)
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -127,6 +129,25 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       return null // fecha incompleta o inválida: todavía no se sabe
     }
   })()
+
+  // Si ese resumen vencido ya tiene compras sin marcar como pagadas, se está
+  // usando en la app (por ejemplo, falta pagarlo): la compra se suma a lo que
+  // falta. Si no, es carga de datos viejos y se da por pagada. Se lee solo
+  // cuando hace falta (una compra con tarjeta de un resumen vencido).
+  const claveVencido = resumenVencido?.clave ?? null
+  const desdeVencido = resumenVencido ? rangoDelPeriodo(resumenVencido).desde.getTime() : null
+  const hastaVencido = resumenVencido ? rangoDelPeriodo(resumenVencido).hasta.getTime() : null
+  const idOriginal = original?.id ?? null
+  useEffect(() => {
+    if (!claveVencido || !uid || !medioPagoId) return
+    return escucharMovimientos(
+      uid,
+      { desde: new Date(desdeVencido), hasta: new Date(hastaVencido) },
+      (movs) => setResumenUsado(resumenEnUso(movs, medioPagoId, idOriginal)),
+      () => setResumenUsado(false),
+    )
+  }, [uid, claveVencido, desdeVencido, hastaVencido, medioPagoId, idOriginal])
+  const yaPagada = yaPagadaElegida ?? !resumenUsado
 
   const avisar = (bloque, texto) => setNotas((n) => ({ ...n, [bloque]: texto }))
   // Si el servidor rechaza una creación, lo mostramos abajo del formulario.
@@ -370,13 +391,17 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       <Interruptor
         activo={agendar}
         onCambiar={setAgendar}
-        texto={tipo === 'gasto' ? 'Lo pago más adelante' : 'Lo cobro más adelante'}
+        // "Agendar" y no "lo pago más adelante": una compra con tarjeta también
+        // se paga más adelante, pero ya es un gasto hecho (va con la tarjeta).
+        texto={tipo === 'gasto' ? 'Agendar gasto futuro' : 'Agendar cobro futuro'}
         detalle={
-          agendar
-            ? tipo === 'gasto'
-              ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en la Agenda.'
-              : 'Elegís dónde entró la plata cuando lo marques como cobrado, en la Agenda.'
-            : null
+          tipo === 'gasto'
+            ? agendar
+              ? 'Va a A pagar con su vencimiento. Cuando lo pagues, lo marcás como pagado en la Agenda. Si es una compra con tarjeta, apagalo.'
+              : 'Para algo que todavía tenés que pagar (por ejemplo, la luz). Si lo pagaste con tarjeta, dejalo apagado: la compra entra en el resumen.'
+            : agendar
+              ? 'Va a A cobrar con la fecha en que lo esperás. Cuando lo cobres, lo marcás como cobrado en la Agenda.'
+              : null
         }
       />
 
@@ -429,9 +454,13 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           {resumenVencido && (
             <Interruptor
               activo={yaPagada}
-              onCambiar={setYaPagada}
+              onCambiar={setYaPagadaElegida}
               texto="Ese resumen ya lo pagué"
-              detalle={`La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)}. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`}
+              detalle={
+                yaPagada
+                  ? `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y queda como pagada. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`
+                  : `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y se suma a lo que falta pagar. Si ese resumen ya lo pagaste, marcalo.`
+              }
             />
           )}
         </>

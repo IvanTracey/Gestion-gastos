@@ -13,7 +13,13 @@ import { nombreMes } from './formato.js'
 import { NOMBRES_TIPO_MEDIO } from './opciones.js'
 import { textoEstado } from './presentacion.js'
 
-const NOMBRES_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso', pagoResumen: 'Pago de resumen', ajuste: 'Ajuste de saldo' }
+const NOMBRES_TIPO = {
+  gasto: 'Gasto',
+  ingreso: 'Ingreso',
+  pagoResumen: 'Pago de resumen',
+  ajuste: 'Ajuste de saldo',
+  descuento: 'Descuento o reintegro',
+}
 const SIMBOLO = { ARS: '$', USD: 'US$' }
 const FORMATO = { ARS: '#,##0', USD: '#,##0.00' }
 
@@ -24,9 +30,12 @@ const claveMes = (fecha) => `${fecha.getFullYear()}-${String(fecha.getMonth() + 
 const redondear = (n) => Math.round(n * 100) / 100
 
 // Lo que cuenta como gasto o ingreso del mes (igual que en el inicio):
-// gastos pagados (incluye compras con tarjeta) e ingresos cobrados.
-// Lo agendado sin pagar, los ajustes y los pagos de resumen no cuentan.
-const cuentaEnTotales = (m) => m.estado === 'pagado' && (m.tipo === 'gasto' || m.tipo === 'ingreso')
+// gastos pagados (incluye compras con tarjeta), sus descuentos (restan) e
+// ingresos cobrados. Lo agendado sin pagar, los ajustes y los pagos de resumen no cuentan.
+const cuentaEnTotales = (m) =>
+  m.estado === 'pagado' && (m.tipo === 'gasto' || m.tipo === 'descuento' || m.tipo === 'ingreso')
+// Lo que suma al total: el descuento, en negativo.
+const montoEnTotales = (m) => (m.tipo === 'descuento' ? -m.monto : m.monto)
 
 const titulo = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#E8EEF4' })
 const numero = (value, moneda, extra = {}) => ({ value, type: Number, format: FORMATO[moneda], ...extra })
@@ -53,7 +62,7 @@ export function totalesPorMes(movimientos) {
     const mes = (totales[claveMes(m.fecha)] ??= {})
     const t = (mes[m.moneda] ??= { ingresos: 0, gastos: 0 })
     t[m.tipo === 'ingreso' ? 'ingresos' : 'gastos'] = redondear(
-      t[m.tipo === 'ingreso' ? 'ingresos' : 'gastos'] + m.monto,
+      t[m.tipo === 'ingreso' ? 'ingresos' : 'gastos'] + montoEnTotales(m),
     )
   }
   return totales
@@ -111,12 +120,15 @@ export function hojaPorCategoria(movimientos, categorias) {
   // Agrupamos por tipo + categoría + moneda.
   const grupos = new Map()
   for (const m of movimientos.filter(cuentaEnTotales)) {
-    const clave = `${m.tipo}|${m.categoriaId ?? ''}|${m.moneda}`
+    // Un descuento va en el renglón de su categoría (resta); sin categoría, en "Descuentos".
+    const tipo = m.tipo === 'descuento' ? 'gasto' : m.tipo
+    const sinCategoria = m.tipo === 'descuento' ? 'Descuentos y reintegros' : 'Sin categoría'
+    const clave = `${tipo}|${m.categoriaId ?? (m.tipo === 'descuento' ? 'descuentos' : '')}|${m.moneda}`
     let g = grupos.get(clave)
     if (!g) {
       g = {
-        tipo: m.tipo,
-        categoria: porId.get(m.categoriaId)?.nombre ?? 'Sin categoría',
+        tipo,
+        categoria: porId.get(m.categoriaId)?.nombre ?? sinCategoria,
         moneda: m.moneda,
         porMes: {},
         total: 0,
@@ -124,8 +136,8 @@ export function hojaPorCategoria(movimientos, categorias) {
       grupos.set(clave, g)
     }
     const mes = claveMes(m.fecha)
-    g.porMes[mes] = redondear((g.porMes[mes] ?? 0) + m.monto)
-    g.total = redondear(g.total + m.monto)
+    g.porMes[mes] = redondear((g.porMes[mes] ?? 0) + montoEnTotales(m))
+    g.total = redondear(g.total + montoEnTotales(m))
   }
 
   // Primero los gastos y después los ingresos; dentro, de mayor a menor.

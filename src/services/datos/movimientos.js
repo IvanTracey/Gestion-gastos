@@ -38,6 +38,9 @@ function validarMovimiento(m) {
   if (!ESTADOS.includes(m.estado)) throw new Error('Estado inválido')
   if (m.estado === 'pendiente' && !m.fechaVto) throw new Error('Un pendiente necesita fecha de vencimiento')
   if (m.tipo === 'gasto' && m.estado === 'pagado' && !m.medioPagoId) throw new Error('Elegí con qué pagaste')
+  // Descuento de la tarjeta (PR #18): siempre ya aplicado y en una tarjeta.
+  if (m.tipo === 'descuento' && (m.estado !== 'pagado' || !m.medioPagoId))
+    throw new Error('Un descuento tiene que estar en una tarjeta')
   // Lo pagado (o cobrado) ya pasó: hoy o antes. Lo que es a futuro se agenda como pendiente.
   if (m.estado === 'pagado' && esFutura(m.fecha))
     throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
