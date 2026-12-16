@@ -152,7 +152,7 @@ export default function DetallePeriodo({
                   <li key={m.id} className="compra-periodo">
                     <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
                     <span className="compra-periodo-nombre">
-                      {m.concepto ? `Descuento · ${m.concepto}` : 'Descuento'}
+                      {m.concepto ? `Descuento o reintegro · ${m.concepto}` : 'Descuento o reintegro'}
                     </span>
                     <span className="compra-periodo-monto positivo">−{formatearMoneda(m.monto, m.moneda)}</span>
                   </li>

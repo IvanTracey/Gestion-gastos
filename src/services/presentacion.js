@@ -16,11 +16,11 @@ export function describir(mov, categoriasPorId, mediosPorId) {
       : mov.tipo === 'pagoResumen'
         ? 'Pago de resumen'
         : mov.tipo === 'descuento'
-          ? (categoria?.nombre ?? 'Descuento')
+          ? (categoria?.nombre ?? 'Descuento o reintegro')
           : (categoria?.nombre ?? 'Sin categoría')
 
   return {
-    titulo: mov.concepto || subcategoria?.nombre || (mov.tipo === 'descuento' ? 'Descuento' : nombreCategoria),
+    titulo: mov.concepto || subcategoria?.nombre || (mov.tipo === 'descuento' ? 'Descuento o reintegro' : nombreCategoria),
     detalle: [
       mov.concepto || subcategoria ? nombreCategoria : null,
       mov.concepto ? subcategoria?.nombre : null,
@@ -63,7 +63,7 @@ export function resumenPorCategoria(movimientos, moneda, categoriasPorId) {
     }))
     .sort((a, b) => b.monto - a.monto)
   const descuentos = Math.round(Object.values(totales).reduce((a, m) => a + (m < 0 ? m : 0), 0) * 100) / 100
-  if (descuentos < 0) lista.push({ id: ID_DESCUENTOS, nombre: 'Descuentos', monto: descuentos, porcentaje: null })
+  if (descuentos < 0) lista.push({ id: ID_DESCUENTOS, nombre: 'Descuentos y reintegros', monto: descuentos, porcentaje: null })
   return lista
 }
 

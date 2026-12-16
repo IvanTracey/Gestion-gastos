@@ -391,13 +391,17 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       <Interruptor
         activo={agendar}
         onCambiar={setAgendar}
-        texto={tipo === 'gasto' ? 'Lo pago más adelante' : 'Lo cobro más adelante'}
+        // "Agendar" y no "lo pago más adelante": una compra con tarjeta también
+        // se paga más adelante, pero ya es un gasto hecho (va con la tarjeta).
+        texto={tipo === 'gasto' ? 'Agendar gasto futuro' : 'Agendar cobro futuro'}
         detalle={
-          agendar
-            ? tipo === 'gasto'
-              ? 'Elegís cómo lo pagaste cuando lo marques como pagado, en la Agenda.'
-              : 'Elegís dónde entró la plata cuando lo marques como cobrado, en la Agenda.'
-            : null
+          tipo === 'gasto'
+            ? agendar
+              ? 'Va a A pagar con su vencimiento. Cuando lo pagues, lo marcás como pagado en la Agenda. Si es una compra con tarjeta, apagalo.'
+              : 'Para algo que todavía tenés que pagar (por ejemplo, la luz). Si lo pagaste con tarjeta, dejalo apagado: la compra entra en el resumen.'
+            : agendar
+              ? 'Va a A cobrar con la fecha en que lo esperás. Cuando lo cobres, lo marcás como cobrado en la Agenda.'
+              : null
         }
       />
 

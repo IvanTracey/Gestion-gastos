@@ -122,9 +122,11 @@ export default function Agenda() {
   }
 
   function alConfirmarResumen(listo) {
-    const id = confirmando.id
+    // Un resumen viejo (de "Ver resúmenes anteriores", más de 5 meses) no está
+    // en la lista que se actualiza sola: para ese se usa el mismo item.
+    const enLista = resumenes?.some((r) => r.id === confirmando.id)
+    setPagarTrasConfirmar({ id: confirmando.id, respaldo: enLista ? null : confirmando })
     setConfirmando(null)
-    setPagarTrasConfirmar(id)
     mostrarAviso({ mensaje: 'Total confirmado.' })
     listo.catch((e) => {
       setPagarTrasConfirmar(null)
@@ -133,7 +135,9 @@ export default function Agenda() {
   }
 
   // El resumen recién confirmado, tal como está ahora (si ya no falta nada, no hay nada que pagar).
-  const recienConfirmado = pagarTrasConfirmar ? resumenes?.find((r) => r.id === pagarTrasConfirmar) : null
+  const recienConfirmado = pagarTrasConfirmar
+    ? (resumenes?.find((r) => r.id === pagarTrasConfirmar.id) ?? pagarTrasConfirmar.respaldo)
+    : null
   const paraPagar = pagando ?? (recienConfirmado ? conAnteriores(recienConfirmado) : null)
   const cerrarPago = () => {
     setPagando(null)

@@ -8,7 +8,7 @@ const NOMBRE_TIPO = {
   ingreso: 'Ingreso',
   ajuste: 'Ajuste de saldo',
   pagoResumen: 'Pago de resumen',
-  descuento: 'Descuento de la tarjeta',
+  descuento: 'Descuento o reintegro de la tarjeta',
 }
 
 // Detalle de un movimiento, dentro del panel que sube desde abajo.

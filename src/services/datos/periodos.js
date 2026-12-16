@@ -54,7 +54,7 @@ export const ID_CARGOS_TARJETA = 'g-cargos-tarjeta'
 // confirmación. Todas son movimientos con la tarjeta, fechados dentro del
 // período (el día de cierre, o hoy si todavía no cerró), así el resumen da justo:
 //   - `gastos`: "Un gasto que no cargué", "Impuestos y cargos" u "Otros".
-//   - `descuentos` (PR #18): "Me hicieron un descuento", con concepto y
+//   - `descuentos` (PR #18): "Un descuento o reintegro", con concepto y
 //     categoría opcionales. Resta del resumen (y de su categoría, si tiene).
 // `categorias`: las del usuario (para crear o reactivar la de cargos si hace falta).
 function agregarDiferencias(lote, uid, { tarjeta, periodo, gastos = [], descuentos = [], categorias = [] }) {

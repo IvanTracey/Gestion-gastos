@@ -18,7 +18,7 @@ const NOMBRES_TIPO = {
   ingreso: 'Ingreso',
   pagoResumen: 'Pago de resumen',
   ajuste: 'Ajuste de saldo',
-  descuento: 'Descuento',
+  descuento: 'Descuento o reintegro',
 }
 const SIMBOLO = { ARS: '$', USD: 'US$' }
 const FORMATO = { ARS: '#,##0', USD: '#,##0.00' }
@@ -122,7 +122,7 @@ export function hojaPorCategoria(movimientos, categorias) {
   for (const m of movimientos.filter(cuentaEnTotales)) {
     // Un descuento va en el renglón de su categoría (resta); sin categoría, en "Descuentos".
     const tipo = m.tipo === 'descuento' ? 'gasto' : m.tipo
-    const sinCategoria = m.tipo === 'descuento' ? 'Descuentos' : 'Sin categoría'
+    const sinCategoria = m.tipo === 'descuento' ? 'Descuentos y reintegros' : 'Sin categoría'
     const clave = `${tipo}|${m.categoriaId ?? (m.tipo === 'descuento' ? 'descuentos' : '')}|${m.moneda}`
     let g = grupos.get(clave)
     if (!g) {

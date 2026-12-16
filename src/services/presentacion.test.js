@@ -105,7 +105,7 @@ describe('descuentos en "En qué gastaste" (PR #18)', () => {
     expect(resumenPorCategoria(movs, 'ARS', cats).map((c) => [c.nombre, c.monto, c.porcentaje])).toEqual([
       ['Supermercado', 15000, 60],
       ['Ropa', 10000, 40],
-      ['Descuentos', -1000, null],
+      ['Descuentos y reintegros', -1000, null],
     ])
   })
 
@@ -113,7 +113,7 @@ describe('descuentos en "En qué gastaste" (PR #18)', () => {
     const d = pagado({ tipo: 'descuento', monto: 3000, concepto: 'Promo super', categoriaId: null })
     expect(montoConSigno(d).startsWith('+')).toBe(true)
     expect(describir(d, cats, {}).titulo).toBe('Promo super')
-    expect(describir({ ...d, concepto: '' }, cats, {}).titulo).toBe('Descuento')
+    expect(describir({ ...d, concepto: '' }, cats, {}).titulo).toBe('Descuento o reintegro')
     expect(textoEstado(d)).toBe(null)
   })
 })

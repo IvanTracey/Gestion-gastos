@@ -9,7 +9,7 @@ const SI_ES_MAS = [
   { valor: 'otros', texto: 'Otros' },
 ]
 const SI_ES_MENOS = [
-  { valor: 'descuento', texto: 'Me hicieron un descuento' },
+  { valor: 'descuento', texto: 'Un descuento o reintegro' },
   { valor: 'revisar', texto: 'Hay un gasto de más' },
 ]
 
@@ -51,9 +51,7 @@ export default function DiferenciaResumen({
       {(motivo === 'faltante' || motivo === 'descuento') && (
         <>
           <span className="campo-ayuda">
-            {motivo === 'faltante'
-              ? '¿De qué categoría era?'
-              : '¿En qué categoría? (opcional: si elegís una, baja lo gastado ahí)'}
+            {motivo === 'faltante' ? '¿De qué categoría era?' : 'Categoría (opcional)'}
           </span>
           <div className="chips">
             {categoriasGasto.slice(0, 8).map((c) => (
@@ -109,8 +107,8 @@ export default function DiferenciaResumen({
       {motivo === 'otros' && <p className="campo-ayuda">Se carga un gasto en “Otros” por la diferencia.</p>}
       {motivo === 'descuento' && (
         <p className="campo-ayuda">
-          Se carga un descuento de {plata} en la tarjeta: el resumen baja y, si elegiste categoría, también lo gastado
-          ahí.
+          Se carga un descuento o reintegro de {plata} en la tarjeta y el resumen baja. Con categoría, también baja lo
+          gastado ahí; sin categoría, va a “Descuentos y reintegros”.
         </p>
       )}
       {motivo && ayudas[motivo] && <p className="campo-ayuda">{ayudas[motivo]}</p>}
