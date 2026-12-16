@@ -161,6 +161,12 @@ export default function DetallePeriodo({
                     <span className="texto-suave chico">{fechaCorta(m.fecha)}</span>
                     <span className="compra-periodo-nombre">
                       {m.concepto || categoriasPorId[m.categoriaId]?.nombre || 'Sin categoría'}
+                      {m.compra && (
+                        <span className="etiqueta-suave">
+                          {' '}
+                          · {m.compra.cuota}/{m.compra.cuotas}
+                        </span>
+                      )}
                       {m.yaPagada && <span className="etiqueta-suave"> · ya pagada</span>}
                     </span>
                     <span className="compra-periodo-monto">{formatearMoneda(m.monto, m.moneda)}</span>

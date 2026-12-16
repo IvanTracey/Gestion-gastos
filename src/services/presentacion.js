@@ -1,6 +1,7 @@
 // Cómo se muestra un movimiento en pantalla (textos y signo del monto).
 // Funciones puras, probadas en presentacion.test.js.
 import { ID_DESCUENTOS, totalPorCategoria } from './calculos.js'
+import { textoCuota } from './cuotas.js'
 import { formatearMoneda } from './formato.js'
 
 // Textos que describen un movimiento, a partir de sus ids.
@@ -20,11 +21,13 @@ export function describir(mov, categoriasPorId, mediosPorId) {
           : (categoria?.nombre ?? 'Sin categoría')
 
   return {
-    titulo: mov.concepto || subcategoria?.nombre || (mov.tipo === 'descuento' ? 'Descuento o reintegro' : nombreCategoria),
+    titulo:
+      mov.concepto || subcategoria?.nombre || (mov.tipo === 'descuento' ? 'Descuento o reintegro' : nombreCategoria),
     detalle: [
       mov.concepto || subcategoria ? nombreCategoria : null,
       mov.concepto ? subcategoria?.nombre : null,
       medio?.nombre,
+      textoCuota(mov), // "cuota 3/12" (PR #20)
     ]
       .filter(Boolean)
       .join(' · '),
@@ -63,7 +66,8 @@ export function resumenPorCategoria(movimientos, moneda, categoriasPorId) {
     }))
     .sort((a, b) => b.monto - a.monto)
   const descuentos = Math.round(Object.values(totales).reduce((a, m) => a + (m < 0 ? m : 0), 0) * 100) / 100
-  if (descuentos < 0) lista.push({ id: ID_DESCUENTOS, nombre: 'Descuentos y reintegros', monto: descuentos, porcentaje: null })
+  if (descuentos < 0)
+    lista.push({ id: ID_DESCUENTOS, nombre: 'Descuentos y reintegros', monto: descuentos, porcentaje: null })
   return lista
 }
 

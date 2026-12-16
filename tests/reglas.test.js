@@ -18,6 +18,7 @@ import {
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { deleteApp, initializeApp, setLogLevel } from 'firebase/app'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -441,6 +442,56 @@ describe('Confirmar el resumen y descuentos (PR #18)', () => {
     await esperarDenegado(setDoc(periodoRef(), periodo({ totalBanco: { ARS: 1, USD: 0, EUR: 5 } })))
     await esperarDenegado(setDoc(periodoRef(), periodo({ saldoAnterior: { ARS: 'mucho', USD: 0 } })))
     await esperarDenegado(setDoc(periodoRef(), periodo({ confirmadoEn: 'ayer' })))
+  })
+})
+
+describe('Compras en cuotas (PR #20)', () => {
+  const ref = () => doc(collection(db, 'users', ana.uid, 'movimientos'))
+  const hace = (dias) => Timestamp.fromDate(new Date(Date.now() - dias * 86400000))
+  const dentroDe = (meses) => Timestamp.fromDate(new Date(Date.now() + meses * 30 * 86400000))
+  const cuota = (k, datos = {}, compra = {}) => ({
+    tipo: 'gasto',
+    monto: 25000,
+    moneda: 'ARS',
+    estado: 'pagado',
+    fecha: k === 1 ? hace(2) : dentroDe(k - 1),
+    fechaVto: null,
+    concepto: 'Heladera',
+    categoriaId: 'g-casa',
+    medioPagoId: 'visa',
+    impactoSaldo: 0,
+    compra: { id: 'heladera', cuota: k, cuotas: 12, total: 300000, fecha: hace(2), pagadasAntes: 0, ...compra },
+    ...datos,
+  })
+
+  beforeAll(async () => {
+    await setDoc(doc(db, 'users', ana.uid, 'mediosPago', 'visa'), medio('Visa', 'credito'))
+  })
+
+  it('acepta las 12 cuotas en un solo lote, con fechas de los meses que vienen', async () => {
+    const lote = writeBatch(db)
+    for (let k = 1; k <= 12; k++) lote.set(ref(), cuota(k))
+    await expect(lote.commit()).resolves.toBeUndefined()
+  })
+
+  it('acepta solo las que faltan, si ya había cuotas pagadas', async () => {
+    await expect(setDoc(ref(), cuota(5, {}, { pagadasAntes: 4 }))).resolves.toBeUndefined()
+    await esperarDenegado(setDoc(ref(), cuota(3, {}, { pagadasAntes: 4 })))
+  })
+
+  it('rechaza cuotas con efectivo, una compra futura o datos que no cierran', async () => {
+    await esperarDenegado(setDoc(ref(), cuota(2, { medioPagoId: 'efectivo', impactoSaldo: -25000 })))
+    await esperarDenegado(setDoc(ref(), cuota(2, {}, { fecha: dentroDe(1) })))
+    await esperarDenegado(setDoc(ref(), cuota(2, {}, { cuotas: 1 })))
+    await esperarDenegado(setDoc(ref(), cuota(13)))
+    await esperarDenegado(setDoc(ref(), cuota(2, {}, { cuotas: 61 })))
+    await esperarDenegado(setDoc(ref(), cuota(2, { estado: 'pendiente', fechaVto: dentroDe(1) })))
+  })
+
+  it('un gasto común con fecha futura sigue rechazado', async () => {
+    const comun = cuota(2)
+    delete comun.compra
+    await esperarDenegado(setDoc(ref(), comun))
   })
 })
 

@@ -10,7 +10,7 @@ import ElegirCategorias from '../pages/ElegirCategorias.jsx'
 import ElegirMedios from '../pages/ElegirMedios.jsx'
 import SaldoInicial from '../pages/SaldoInicial.jsx'
 import { firebaseConfigurado } from '../firebase/config.js'
-import { deshacerMovimiento } from '../services/gastosService.js'
+import { deshacerCompra, deshacerMovimiento } from '../services/gastosService.js'
 
 const TEXTO_GUARDADO = {
   gasto: { pagado: 'Gasto guardado', pendiente: 'Pago agendado' },
@@ -29,14 +29,15 @@ export default function Layout() {
   const cerrarCarga = useCallback(() => setCargaAbierta(false), [])
 
   // El formulario ya guardó en el celular: cerramos el panel y ofrecemos deshacer.
-  function alGuardar({ id, tipo, estado, categoriaId, listo }) {
+  // `ids` y `cuotas`: una compra en cuotas (PR #20); "Deshacer" borra todas.
+  function alGuardar({ id, ids, cuotas, tipo, estado, categoriaId, listo }) {
     setCargaAbierta(false)
     mostrarAviso({
-      mensaje: TEXTO_GUARDADO[tipo][estado],
+      mensaje: ids ? `Compra en ${cuotas} cuotas guardada` : TEXTO_GUARDADO[tipo][estado],
       accion: {
         texto: 'Deshacer',
         alTocar: () => {
-          deshacerMovimiento(uid, id, categoriaId).catch((e) =>
+          ;(ids ? deshacerCompra(uid, ids, categoriaId) : deshacerMovimiento(uid, id, categoriaId)).catch((e) =>
             mostrarAviso({ mensaje: `No se pudo deshacer: ${e.message}`, error: true }),
           )
           mostrarAviso({ mensaje: 'Listo, no se guardó.' })

@@ -55,7 +55,7 @@ service cloud.firestore {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
-          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada'])
+          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada', 'compra'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste', 'descuento']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
@@ -71,7 +71,10 @@ service cloud.firestore {
         && (d.estado == 'pagado' || d.fechaVto is timestamp)
         // Lo pagado no puede tener fecha futura (lo futuro se agenda como pendiente).
         // Un día de margen: el "hoy" del celular puede ir adelantado respecto del servidor.
-        && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd'))
+        // Excepción: las cuotas de una compra (PR #20) llevan la fecha del mes en
+        // que caen; lo que no puede ser futuro es la compra (ver compraValida).
+        && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd') || 'compra' in d)
+        && (!('compra' in d) || compraValida(uid, d))
         && impactoCorrecto(uid, d)
         && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
         && (d.tipo != 'descuento' || descuentoValido(uid, d))
@@ -90,6 +93,25 @@ service cloud.firestore {
         && d.cubreMonto is number && d.cubreMonto > 0
         && d.medioPagoId is string
         && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo != 'credito';
+    }
+
+    // Cuota de una compra con tarjeta (PR #20): { id, cuota, cuotas, total, fecha, pagadasAntes }.
+    // Solo gastos pagados con tarjeta de crédito; de 2 a 60 cuotas; la compra
+    // no puede ser futura; no se crean las cuotas que ya estaban pagadas.
+    function compraValida(uid, d) {
+      let c = d.compra;
+      return c is map
+        && c.keys().hasOnly(['id', 'cuota', 'cuotas', 'total', 'fecha', 'pagadasAntes'])
+        && c.keys().hasAll(['id', 'cuota', 'cuotas', 'total', 'fecha', 'pagadasAntes'])
+        && c.id is string && c.id.size() > 0 && c.id.size() <= 64
+        && c.cuotas is int && c.cuotas >= 2 && c.cuotas <= 60
+        && c.pagadasAntes is int && c.pagadasAntes >= 0 && c.pagadasAntes < c.cuotas
+        && c.cuota is int && c.cuota > c.pagadasAntes && c.cuota <= c.cuotas
+        && c.total is number && c.total > 0
+        && c.fecha is timestamp && c.fecha <= request.time + duration.value(1, 'd')
+        && d.tipo == 'gasto' && d.estado == 'pagado'
+        && d.medioPagoId is string
+        && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito';
     }
 
     // Descuento de la tarjeta (PR #18): ya aplicado y siempre en una tarjeta de crédito.

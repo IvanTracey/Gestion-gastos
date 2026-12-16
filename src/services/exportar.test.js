@@ -102,17 +102,25 @@ describe('exportar: hojas', () => {
   it('Movimientos: todo el detalle, con el día local y los ids al final', () => {
     const hoja = hojaMovimientos(movimientos, cats, medios, new Date(2026, 11, 13))
     expect(hoja.data).toHaveLength(movimientos.length + 1)
-    const compra = hoja.data.find((f) => f[12] === 'c')
+    const compra = hoja.data.find((f) => f[13] === 'c')
     expect(compra[0].value.toISOString().slice(0, 10)).toBe('2026-12-02') // aunque fue a las 22 h
     expect(compra[6]).toBe('Visa MP')
     expect(compra[7]).toBe('Crédito')
-    const alquiler = hoja.data.find((f) => f[12] === 'd')
+    const alquiler = hoja.data.find((f) => f[13] === 'd')
     expect(alquiler[2]).toBe('Vencido') // vencía el 10 y "hoy" es 13
     expect(alquiler[4]).toBe('Alquiler')
-    expect(alquiler[10].value.toISOString().slice(0, 10)).toBe('2026-12-10')
-    const ajuste = hoja.data.find((f) => f[12] === 'e')
+    expect(alquiler[11].value.toISOString().slice(0, 10)).toBe('2026-12-10')
+    const ajuste = hoja.data.find((f) => f[13] === 'e')
     expect(ajuste[1]).toBe('Ajuste de saldo')
     expect(ajuste[3]).toBe('')
+    // Columna "Cuota" (PR #20): vacía si no es una compra en cuotas.
+    expect(compra[10]).toBe('')
+    const enCuotas = hojaMovimientos(
+      [{ ...movimientos[0], compra: { id: 'x', cuota: 3, cuotas: 12, total: 1, fecha: new Date(), pagadasAntes: 0 } }],
+      cats,
+      medios,
+    )
+    expect(enCuotas.data[1][10]).toBe('3/12')
   })
 })
 

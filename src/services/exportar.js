@@ -177,6 +177,7 @@ export const COLUMNAS_MOVIMIENTOS = [
   ['Tipo de medio', 16],
   ['Moneda', 8],
   ['Monto', 13],
+  ['Cuota', 8], // "3/12" en las compras en cuotas (PR #20)
   ['Vence', 12],
   ['Efecto en el saldo', 16],
   ['ID (no modificar)', 22],
@@ -206,6 +207,7 @@ export function hojaMovimientos(movimientos, categorias, medios, hoy = new Date(
       medio ? NOMBRES_TIPO_MEDIO[medio.tipo] : '',
       m.moneda,
       numero(m.monto, m.moneda),
+      m.compra ? `${m.compra.cuota}/${m.compra.cuotas}` : '',
       fecha(m.estado === 'pendiente' ? m.fechaVto : null),
       numero(m.impactoSaldo ?? 0, m.moneda),
       m.id,

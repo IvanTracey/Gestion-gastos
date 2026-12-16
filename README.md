@@ -57,6 +57,7 @@ src/
     FilaPendiente.jsx    Una fila de la Agenda
     ListaPorMes.jsx      Lista de la Agenda (A pagar / A cobrar) agrupada por mes
     ConfirmarResumen.jsx Confirmar un resumen con el del banco antes de pagarlo
+    CuotasQueVienen.jsx  Agenda → Tarjetas: lo comprometido en cuotas en los próximos resúmenes
     DiferenciaResumen.jsx "¿Qué fue la diferencia?" (gasto que faltaba, cargos, descuento…)
     Proyeccion.jsx       "Fin de {mes}: te quedaría $ X" de la Agenda
     Filtros.jsx          Panel de filtros de Movimientos (tipo, categoría, medio)
@@ -75,11 +76,12 @@ src/
   hooks/                 useHoy, useResumenes, useConexion, useBorrarMovimiento
   services/
     authService.js       Login, registro, recuperar contraseña y cerrar sesión
+    cuotas.js            Compras en cuotas: valor de cada cuota, fechas y cuotas que vienen
     gastosService.js     Capa de datos: junta todo lo de datos/ (las pantallas importan de acá)
     datos/               Lo único que habla con Firestore, por tema:
       base.js              rutas, ids nuevos y conversión de documentos
       cuenta.js            bienvenida, documento del usuario y descarga de datos
-      movimientos.js       crear, editar, borrar, marcar pagado, saldo y ajustes
+      movimientos.js       crear, editar, borrar, marcar pagado, saldo, ajustes y compras en cuotas
       categorias.js        categorías, subcategorías y contarUsos
       mediosPago.js        medios de pago
       periodos.js          fechas de las tarjetas, confirmar y pagar el resumen

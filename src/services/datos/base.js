@@ -25,6 +25,8 @@ export function aObjeto(snap) {
   for (const clave of ['fecha', 'fechaVto', 'fechaCierre', 'creadoEn']) {
     if (datos[clave] instanceof Timestamp) datos[clave] = datos[clave].toDate()
   }
+  // Cuotas (PR #20): la fecha de la compra va dentro de `compra`.
+  if (datos.compra?.fecha instanceof Timestamp) datos.compra = { ...datos.compra, fecha: datos.compra.fecha.toDate() }
   return { id: snap.id, ...datos }
 }
 

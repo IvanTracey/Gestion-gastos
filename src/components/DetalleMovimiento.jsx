@@ -1,5 +1,5 @@
 import ConfirmarBorrado from './ConfirmarBorrado.jsx'
-import { etiquetaDia, fechaCorta } from '../services/formato.js'
+import { etiquetaDia, fechaCorta, formatearMoneda } from '../services/formato.js'
 import { NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
 
@@ -38,6 +38,16 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
     ['Estado', textoEstado(mov)],
     [mov.estado === 'pendiente' ? 'Cargado' : 'Fecha', etiquetaDia(mov.fecha)],
     [mov.tipo === 'ingreso' ? 'Esperado' : 'Vence', mov.fechaVto ? fechaCorta(mov.fechaVto) : null],
+    // Cuotas (PR #20): de qué compra es esta cuota.
+    ['Cuota', mov.compra ? `${mov.compra.cuota} de ${mov.compra.cuotas}` : null],
+    ['Total de la compra', mov.compra ? formatearMoneda(mov.compra.total, mov.moneda) : null],
+    ['Fecha de compra', mov.compra ? fechaCorta(mov.compra.fecha) : null],
+    [
+      'Quedan',
+      mov.compra && mov.compra.cuota < mov.compra.cuotas
+        ? `${mov.compra.cuotas - mov.compra.cuota} cuotas después de esta`
+        : null,
+    ],
   ].filter(([, valor]) => valor)
 
   return (
@@ -60,11 +70,15 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
 
       {(mov.tipo === 'gasto' || mov.tipo === 'ingreso') && (
         <button type="button" className="boton-secundario" onClick={() => onEditar(mov)}>
-          Editar
+          {mov.compra ? `Editar la compra (${mov.compra.cuotas} cuotas)` : 'Editar'}
         </button>
       )}
 
-      <ConfirmarBorrado onBorrar={() => onBorrar(mov)} />
+      {/* Una cuota no se borra sola: se borra la compra entera. */}
+      <ConfirmarBorrado
+        texto={mov.compra ? `Borrar la compra (${mov.compra.cuotas} cuotas)` : undefined}
+        onBorrar={() => onBorrar(mov)}
+      />
     </div>
   )
 }

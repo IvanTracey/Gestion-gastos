@@ -7,6 +7,8 @@ import {
   crearMovimiento,
   crearSubcategoria,
   escucharMovimientos,
+  guardarCompraEnCuotas,
+  movimientosDeCompra,
   MONEDAS,
   reactivarCategoria,
   reactivarMedioPago,
@@ -17,12 +19,14 @@ import {
   fechaAInput,
   fechaDesdeInput,
   formatearEntradaMonto,
+  formatearMoneda,
   montoATexto,
   opcionDeFecha,
   parsearMonto,
   resolverFecha,
 } from '../services/formato.js'
 import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../services/tarjetas.js'
+import { OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -52,18 +56,22 @@ function preferidos(perfil, categorias, medios, tipo) {
 }
 
 // Valores iniciales para editar un movimiento existente.
+// Una cuota (PR #20) se edita como la compra entera: el total, la fecha de la
+// compra y en cuántas cuotas.
 function valoresDe(mov) {
   return {
     tipo: mov.tipo,
     moneda: mov.moneda,
-    montoTexto: montoATexto(mov.monto),
+    montoTexto: montoATexto(mov.compra ? mov.compra.total : mov.monto),
+    cuotas: mov.compra?.cuotas ?? 1,
+    pagadasAntes: mov.compra?.pagadasAntes ?? 0,
     categoriaId: mov.categoriaId,
     subcategoriaId: mov.subcategoriaId ?? null,
     concepto: mov.concepto ?? '',
     medioPagoId: mov.medioPagoId,
     agendar: mov.estado === 'pendiente',
     fechaVto: mov.fechaVto ? fechaAInput(mov.fechaVto) : '',
-    ...opcionDeFecha(mov.fecha),
+    ...opcionDeFecha(mov.compra ? mov.compra.fecha : mov.fecha),
   }
 }
 
@@ -101,6 +109,13 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   // Si el usuario no lo tocó, arranca según el resumen (ver más abajo).
   const [yaPagadaElegida, setYaPagadaElegida] = useState(original ? Boolean(original.yaPagada) : null)
   const [resumenUsado, setResumenUsado] = useState(false)
+  // Cuotas (PR #20), solo para gastos con tarjeta de crédito.
+  const [cuotas, setCuotas] = useState(inicial.cuotas ?? 1)
+  const [cuotasOtra, setCuotasOtra] = useState(
+    OPCIONES_CUOTAS.includes(inicial.cuotas ?? 1) ? null : String(inicial.cuotas), // null: eligió una de las comunes
+  )
+  const [yaPague, setYaPague] = useState((inicial.pagadasAntes ?? 0) > 0)
+  const [pagadasTexto, setPagadasTexto] = useState(inicial.pagadasAntes ? String(inicial.pagadasAntes) : '')
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -121,8 +136,13 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const medioElegido = mediosPago.find((m) => m.id === medioPagoId)
   const esPendiente = agendar
   const fechaTextos = textosFecha(tipo, medioElegido)
+  // En cuotas: solo un gasto ya hecho con tarjeta de crédito.
+  const puedeCuotas = tipo === 'gasto' && !esPendiente && medioElegido?.tipo === 'credito'
+  const cuotasElegidas = !puedeCuotas ? 1 : cuotasOtra === null ? cuotas : Number(cuotasOtra)
+  const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && yaPague ? Number(pagadasTexto || 0) : 0
   const resumenVencido = (() => {
-    if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito') return null
+    // En cuotas, lo ya pagado se indica con "Ya pagué algunas cuotas".
+    if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito' || cuotasElegidas > 1) return null
     try {
       return resumenVencidoDeCompra(medioElegido, periodos, resolverFecha(cuando, fechaOtra))
     } catch {
@@ -236,7 +256,8 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   function calcularFecha() {
     if (esPendiente) return original?.fecha ?? new Date()
     const fecha = resolverFecha(cuando, fechaOtra) // valida (no futura, no vacía)
-    if (original && fechaAInput(fecha) === fechaAInput(original.fecha)) return original.fecha
+    const fechaOriginal = original?.compra ? original.compra.fecha : original?.fecha
+    if (original && fechaAInput(fecha) === fechaAInput(fechaOriginal)) return fechaOriginal
     return fecha
   }
 
@@ -271,6 +292,25 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       if (resumenVencido && yaPagada) datos.yaPagada = true
       else if (original?.yaPagada) datos.yaPagada = false
       const medio = esPendiente ? null : medioElegido
+      // En cuotas (o una cuota que se edita): se guarda la compra entera.
+      if (cuotasElegidas > 1 || original?.compra) {
+        const error = validarCuotas({ cuotas: cuotasElegidas, pagadasAntes })
+        if (error) return setError(error)
+        const opciones = { medio, cuotas: cuotasElegidas, pagadasAntes }
+        if (!original) {
+          const { ids, listo } = guardarCompraEnCuotas(uid, datos, opciones)
+          onGuardado({ id: ids[0], ids, tipo, estado, categoriaId, listo, cuotas: cuotasElegidas })
+          return
+        }
+        // Al editar: se reemplazan las cuotas viejas (o el movimiento común) por las nuevas.
+        const listo = (async () => {
+          const viejos = original.compra ? await movimientosDeCompra(uid, original.compra.id) : [original]
+          return guardarCompraEnCuotas(uid, datos, { ...opciones, reemplaza: viejos, compraId: original.compra?.id })
+            .listo
+        })()
+        onGuardado({ id: original.id, tipo, estado, categoriaId, listo, editado: true })
+        return
+      }
       if (original) {
         const listo = actualizarMovimiento(uid, original, datos, { medio })
         onGuardado({ id: original.id, tipo, estado, categoriaId, listo, editado: true })
@@ -443,8 +483,28 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             )}
           </Bloque>
 
+          {puedeCuotas && (
+            <BloqueCuotas
+              cuotas={cuotas}
+              cuotasOtra={cuotasOtra}
+              cuotasElegidas={cuotasElegidas}
+              onCuotas={(n) => {
+                setCuotas(n)
+                setCuotasOtra(null)
+              }}
+              onOtra={setCuotasOtra}
+              monto={parsearMonto(montoTexto)}
+              moneda={moneda}
+              yaPague={yaPague}
+              onYaPague={setYaPague}
+              pagadasTexto={pagadasTexto}
+              onPagadas={setPagadasTexto}
+              pagadasAntes={pagadasAntes}
+            />
+          )}
+
           <ElegirFecha
-            titulo={fechaTextos.titulo}
+            titulo={cuotasElegidas > 1 ? 'Fecha de compra (la de la cuota 1)' : fechaTextos.titulo}
             ayuda={fechaTextos.ayuda}
             cuando={cuando}
             onCuando={setCuando}
@@ -486,5 +546,88 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
               : 'Guardar ingreso'}
       </button>
     </form>
+  )
+}
+
+// "En cuotas" (PR #20): las más usadas de un toque y "Otra" para escribirla.
+// El monto de arriba es el TOTAL de la compra (con intereses, si tiene): cada
+// cuota es el total dividido por la cantidad.
+function BloqueCuotas({
+  cuotas,
+  cuotasOtra,
+  cuotasElegidas,
+  onCuotas,
+  onOtra,
+  monto,
+  moneda,
+  yaPague,
+  onYaPague,
+  pagadasTexto,
+  onPagadas,
+  pagadasAntes,
+}) {
+  const valida = Number.isInteger(cuotasElegidas) && cuotasElegidas >= 2 && cuotasElegidas <= 60
+  const valores = valida && monto > 0 ? valoresDeCuotas(monto, cuotasElegidas) : null
+  const resto = valores ? valores.slice(pagadasAntes).reduce((a, b) => a + b, 0) : 0
+  const soloNumeros = (texto) => texto.replace(/\D/g, '').slice(0, 2)
+
+  return (
+    <Bloque titulo="Cuotas">
+      <div className="chips">
+        {OPCIONES_CUOTAS.map((n) => (
+          <Chip key={n} activo={cuotasOtra === null && cuotas === n} onClick={() => onCuotas(n)}>
+            {n === 1 ? '1 pago' : n}
+          </Chip>
+        ))}
+        <Chip activo={cuotasOtra !== null} onClick={() => onOtra(cuotasOtra ?? '')}>
+          Otra
+        </Chip>
+      </div>
+      {cuotasOtra !== null && (
+        <label className="campo">
+          <span>¿En cuántas cuotas?</span>
+          <input
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Ej.: 18"
+            value={cuotasOtra}
+            autoFocus
+            onChange={(e) => onOtra(soloNumeros(e.target.value))}
+          />
+        </label>
+      )}
+      {valores && (
+        <p className="campo-ayuda">
+          {cuotasElegidas} cuotas de {formatearMoneda(valores[0], moneda)}. El monto de arriba es el total de la compra,
+          con los intereses si tiene.
+        </p>
+      )}
+      {cuotasElegidas > 1 && (
+        <Interruptor
+          activo={yaPague}
+          onCambiar={onYaPague}
+          texto="Ya pagué algunas cuotas"
+          detalle={
+            yaPague
+              ? valores && pagadasAntes > 0 && pagadasAntes < cuotasElegidas
+                ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1} a la ${cuotasElegidas} (${formatearMoneda(resto, moneda)}). En la fecha, poné la de la compra.`
+                : 'Indicá cuántas ya pagaste. En la fecha, poné la de la compra.'
+              : 'Para una compra que venías pagando antes de usar la app.'
+          }
+        />
+      )}
+      {cuotasElegidas > 1 && yaPague && (
+        <label className="campo">
+          <span>¿Cuántas cuotas ya pagaste?</span>
+          <input
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Ej.: 4"
+            value={pagadasTexto}
+            onChange={(e) => onPagadas(soloNumeros(e.target.value))}
+          />
+        </label>
+      )}
+    </Bloque>
   )
 }

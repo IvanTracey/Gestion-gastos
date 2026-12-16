@@ -5,6 +5,7 @@
 import {
   deleteField,
   getAggregateFromServer,
+  getDocs,
   increment,
   onSnapshot,
   orderBy,
@@ -19,6 +20,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../firebase/config.js'
 import { calcularImpactoSaldo, diferenciaAjuste } from '../calculos.js'
+import { armarCuotas, validarCuotas } from '../cuotas.js'
 import { esFutura } from '../formato.js'
 import { col, docRef, docUsuario, nuevoId, aObjeto, TIPOS_MOVIMIENTO, MONEDAS, ESTADOS } from './base.js'
 
@@ -42,7 +44,12 @@ function validarMovimiento(m) {
   if (m.tipo === 'descuento' && (m.estado !== 'pagado' || !m.medioPagoId))
     throw new Error('Un descuento tiene que estar en una tarjeta')
   // Lo pagado (o cobrado) ya pasó: hoy o antes. Lo que es a futuro se agenda como pendiente.
-  if (m.estado === 'pagado' && esFutura(m.fecha))
+  // Excepción: las cuotas de una compra (PR #20). La compra ya pasó; las cuotas
+  // 2, 3… llevan la fecha del mes en que caen, para entrar en su resumen.
+  if (m.compra) {
+    if (m.tipo !== 'gasto' || m.estado !== 'pagado') throw new Error('Solo un gasto con tarjeta va en cuotas')
+    if (esFutura(m.compra.fecha)) throw new Error('La fecha de la compra no puede ser futura.')
+  } else if (m.estado === 'pagado' && esFutura(m.fecha))
     throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
 }
 
@@ -51,12 +58,14 @@ function validarMovimiento(m) {
 // (También la usa periodos.js, para el pago de resumen.)
 export function aDocumento(movimiento, medio) {
   validarMovimiento(movimiento)
-  return {
+  const documento = {
     ...movimiento,
     fecha: Timestamp.fromDate(movimiento.fecha),
     fechaVto: movimiento.fechaVto ? Timestamp.fromDate(movimiento.fechaVto) : null,
     impactoSaldo: calcularImpactoSaldo(movimiento, medio),
   }
+  if (movimiento.compra) documento.compra = { ...movimiento.compra, fecha: Timestamp.fromDate(movimiento.compra.fecha) }
+  return documento
 }
 
 // Datos para actualizar un movimiento existente: el documento final (validado
@@ -246,6 +255,8 @@ export function restaurarMovimiento(uid, mov) {
   for (const clave of ['fecha', 'fechaVto', 'fechaCierre', 'creadoEn']) {
     if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
   }
+  if (datos.compra?.fecha instanceof Date)
+    datos.compra = { ...datos.compra, fecha: Timestamp.fromDate(datos.compra.fecha) }
   const lote = writeBatch(db)
   lote.set(docRef(uid, 'movimientos', mov.id), datos)
   if (mov.categoriaId) lote.update(docRef(uid, 'categorias', mov.categoriaId), { usos: increment(1) })
@@ -281,4 +292,120 @@ export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio
   const final = { ...movimiento, estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? null }
   const datos = aActualizacion(final, medio) // valida: si algo está mal, el error sale acá mismo
   return updateDoc(docRef(uid, 'movimientos', movimiento.id), datos)
+}
+
+// ---------------------------------------------------------------------------
+// Compras en cuotas (PR #20)
+// ---------------------------------------------------------------------------
+// Una compra en cuotas son varios movimientos (uno por cuota) con el mismo
+// `compra.id` (ver cuotas.js). Se crean, se editan y se borran juntos, en un
+// solo lote: o se guardan todas las cuotas o ninguna.
+
+// Las cuotas de una compra, leídas del servidor (o de la copia del celular).
+export async function movimientosDeCompra(uid, compraId) {
+  const snap = await getDocs(query(col(uid, 'movimientos'), where('compra.id', '==', compraId)))
+  return snap.docs.map(aObjeto)
+}
+
+// Guarda una compra con tarjeta en `cuotas` cuotas (o en 1, como un movimiento
+// común). `datos`: el movimiento con `monto` = TOTAL de la compra y `fecha` =
+// la de la compra. `reemplaza`: movimientos que se borran en el mismo lote
+// (al editar: las cuotas viejas, o el movimiento común que pasa a ser en cuotas).
+// `compraId`: al editar, se conserva el de la compra.
+// Devuelve { id, ids, listo }: id de la compra, ids de los movimientos nuevos.
+export function guardarCompraEnCuotas(
+  uid,
+  datos,
+  { medio, cuotas, pagadasAntes = 0, reemplaza = [], compraId = null },
+) {
+  const error = validarCuotas({ cuotas, pagadasAntes })
+  if (error) throw new Error(error)
+  const movimiento = { concepto: '', categoriaId: null, subcategoriaId: null, fechaVto: null, ...datos }
+  delete movimiento.compra
+  delete movimiento.yaPagada // en cuotas, lo ya pagado se indica con pagadasAntes
+
+  const id = compraId ?? nuevoId(uid, 'movimientos')
+  const documentos =
+    cuotas === 1
+      ? [aDocumento(movimiento, medio)]
+      : armarCuotas({ total: movimiento.monto, cuotas, fecha: movimiento.fecha, pagadasAntes }).map((c) =>
+          aDocumento(
+            {
+              ...movimiento,
+              monto: c.monto,
+              fecha: c.fecha,
+              compra: { id, cuota: c.cuota, cuotas, total: movimiento.monto, fecha: movimiento.fecha, pagadasAntes },
+            },
+            medio,
+          ),
+        )
+
+  const lote = writeBatch(db)
+  for (const viejo of reemplaza) lote.delete(docRef(uid, 'movimientos', viejo.id))
+  const ids = documentos.map((documento) => {
+    const nuevo = nuevoId(uid, 'movimientos')
+    lote.set(docRef(uid, 'movimientos', nuevo), { ...documento, creadoEn: serverTimestamp() })
+    return nuevo
+  })
+  // Una compra cuenta como un uso de su categoría (no uno por cuota).
+  const antes = reemplaza[0]?.categoriaId ?? null
+  const despues = movimiento.categoriaId
+  if (antes !== despues) {
+    if (antes) lote.update(docRef(uid, 'categorias', antes), { usos: increment(-1) })
+    if (despues) lote.update(docRef(uid, 'categorias', despues), { usos: increment(1) })
+  } else if (!reemplaza.length && despues) {
+    lote.update(docRef(uid, 'categorias', despues), { usos: increment(1) })
+  }
+  if (!reemplaza.length) {
+    lote.set(
+      docUsuario(uid),
+      {
+        ultimaCarga: {
+          tipo: 'gasto',
+          moneda: movimiento.moneda,
+          porTipo: { gasto: { categoriaId: movimiento.categoriaId, medioPagoId: movimiento.medioPagoId } },
+        },
+      },
+      { merge: true },
+    )
+  }
+  return { id, ids, listo: lote.commit() }
+}
+
+// "Deshacer" justo después de cargar una compra en cuotas: borra las cuotas recién creadas.
+export function deshacerCompra(uid, ids, categoriaId = null) {
+  const lote = writeBatch(db)
+  for (const id of ids) lote.delete(docRef(uid, 'movimientos', id))
+  if (categoriaId) lote.update(docRef(uid, 'categorias', categoriaId), { usos: increment(-1) })
+  return lote.commit()
+}
+
+// Borra todas las cuotas de una compra. Devuelve las cuotas borradas, para "Deshacer".
+export async function borrarCompra(uid, compraId) {
+  const cuotas = await movimientosDeCompra(uid, compraId)
+  const lote = writeBatch(db)
+  for (const m of cuotas) lote.delete(docRef(uid, 'movimientos', m.id))
+  const categoriaId = cuotas[0]?.categoriaId
+  if (categoriaId) lote.update(docRef(uid, 'categorias', categoriaId), { usos: increment(-1) })
+  await lote.commit()
+  return cuotas
+}
+
+// "Deshacer" después de borrar una compra: vuelve a escribir todas sus cuotas.
+export function restaurarCompra(uid, cuotas) {
+  const lote = writeBatch(db)
+  for (const mov of cuotas) {
+    const datos = { ...mov }
+    delete datos.id
+    delete datos.comentario
+    for (const clave of ['fecha', 'fechaVto', 'creadoEn']) {
+      if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
+    }
+    if (datos.compra?.fecha instanceof Date)
+      datos.compra = { ...datos.compra, fecha: Timestamp.fromDate(datos.compra.fecha) }
+    lote.set(docRef(uid, 'movimientos', mov.id), datos)
+  }
+  const categoriaId = cuotas[0]?.categoriaId
+  if (categoriaId) lote.update(docRef(uid, 'categorias', categoriaId), { usos: increment(1) })
+  return lote.commit()
 }

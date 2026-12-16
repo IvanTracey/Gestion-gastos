@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
-import { borrarMovimiento, restaurarMovimiento } from '../services/gastosService.js'
+import { borrarCompra, borrarMovimiento, restaurarCompra, restaurarMovimiento } from '../services/gastosService.js'
 
 // Borra un movimiento (escritura optimista) y ofrece "Deshacer" en el aviso.
 // Lo usan Movimientos y la Agenda, así se comporta igual en los dos lugares.
@@ -10,6 +10,24 @@ export function useBorrarMovimiento() {
   const { mostrarAviso } = useAvisos()
   return useCallback(
     (mov) => {
+      // Una cuota (PR #20): se borra la compra entera, y "Deshacer" la recupera entera.
+      if (mov.compra) {
+        const borradas = borrarCompra(uid, mov.compra.id)
+        borradas.catch((e) => mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }))
+        mostrarAviso({
+          mensaje: `Compra en ${mov.compra.cuotas} cuotas borrada`,
+          accion: {
+            texto: 'Deshacer',
+            alTocar: () => {
+              borradas
+                .then((cuotas) => restaurarCompra(uid, cuotas))
+                .catch((e) => mostrarAviso({ mensaje: `No se pudo deshacer: ${e.message}`, error: true }))
+              mostrarAviso({ mensaje: 'Listo, la recuperamos.' })
+            },
+          },
+        })
+        return
+      }
       borrarMovimiento(uid, mov.id, mov.categoriaId).catch((e) =>
         mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }),
       )
