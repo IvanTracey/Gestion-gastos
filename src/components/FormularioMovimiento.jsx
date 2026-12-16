@@ -396,12 +396,14 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
         texto={tipo === 'gasto' ? 'Agendar gasto futuro' : 'Agendar cobro futuro'}
         detalle={
           tipo === 'gasto'
-            ? agendar
-              ? 'Va a A pagar con su vencimiento. Cuando lo pagues, lo marcás como pagado en la Agenda. Si es una compra con tarjeta, apagalo.'
-              : 'Para algo que todavía tenés que pagar (por ejemplo, la luz). Si lo pagaste con tarjeta, dejalo apagado: la compra entra en el resumen.'
+            ? // La advertencia de la tarjeta va solo con el switch prendido: el
+              // error es prenderlo por una compra con tarjeta ("la pago después").
+              agendar
+              ? 'Va a la Agenda, en “A pagar”. Si es una compra con tarjeta, apagalo: la compra entra en el resumen.'
+              : 'Prendelo para agendar algo que todavía tenés que pagar (por ejemplo, la luz que aún no vence).'
             : agendar
-              ? 'Va a A cobrar con la fecha en que lo esperás. Cuando lo cobres, lo marcás como cobrado en la Agenda.'
-              : null
+              ? 'Va a la Agenda, en “A cobrar”, con la fecha en que lo esperás.'
+              : 'Prendelo para agendar algo que todavía tenés que cobrar (por ejemplo, el sueldo del mes que viene).'
         }
       />
 
