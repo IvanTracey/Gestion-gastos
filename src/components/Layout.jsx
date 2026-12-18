@@ -10,6 +10,7 @@ import ElegirCategorias from '../pages/ElegirCategorias.jsx'
 import ElegirMedios from '../pages/ElegirMedios.jsx'
 import SaldoInicial from '../pages/SaldoInicial.jsx'
 import { firebaseConfigurado } from '../firebase/config.js'
+import { useRegistrarCargos } from '../hooks/useRegistrarCargos.js'
 import { deshacerCompra, deshacerFijo, deshacerMovimiento, deshacerPagoFijo } from '../services/gastosService.js'
 
 const TEXTO_GUARDADO = {
@@ -23,6 +24,8 @@ export default function Layout() {
   const { uid, cargando, error, reintentar, perfil, mediosPago, periodos } = useDatos()
   const [cargaAbierta, setCargaAbierta] = useState(false)
   const { mostrarAviso } = useAvisos()
+  // Fijos con tarjeta: el día que vencen se registran solos en su resumen.
+  useRegistrarCargos()
 
   // useCallback mantiene la misma función entre renders, así el efecto de
   // BottomSheet no se vuelve a ejecutar sin necesidad.

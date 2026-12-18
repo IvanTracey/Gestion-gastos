@@ -8,6 +8,7 @@ import {
   increment,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -76,6 +77,8 @@ export function crearFijo(uid, datos, { pagado = null, reemplaza = null } = {}) 
     montos: [{ desde: datos.desde, monto: datos.monto }],
     omitidos: [],
   }
+  // Con tarjeta de crédito: se registra solo en su resumen (ver fijos.js).
+  if (datos.medioPagoId) ficha.medioPagoId = datos.medioPagoId
   const lote = writeBatch(db)
   lote.set(docRef(uid, 'fijos', id), {
     ...ficha,
@@ -189,6 +192,30 @@ export function restaurarFijo(uid, fijo) {
   lote.set(docRef(uid, 'fijos', fijo.id), datos)
   lote.update(docRef(uid, 'categorias', fijo.categoriaId), { usos: increment(1) })
   return lote.commit()
+}
+
+// Registra los cargos de los fijos con tarjeta que ya vencieron (ver
+// cargosARegistrar). En una TRANSACCIÓN: lee del servidor si cada cargo ya
+// existe y crea solo los que faltan. Como el id es fijo, si el celular y la
+// compu lo intentan a la vez, uno de los dos no crea nada. Necesita conexión.
+// Devuelve { nuevos, existentes } (ids).
+export function registrarCargos(uid, cargos) {
+  return runTransaction(db, async (t) => {
+    const refs = cargos.map((c) => docRef(uid, 'movimientos', c.id))
+    const snaps = await Promise.all(refs.map((r) => t.get(r)))
+    const nuevos = []
+    const existentes = []
+    const usos = {}
+    cargos.forEach((c, i) => {
+      if (snaps[i].exists()) return existentes.push(c.id)
+      t.set(refs[i], { ...aDocumento(c.datos, c.medio), creadoEn: serverTimestamp() })
+      usos[c.datos.categoriaId] = (usos[c.datos.categoriaId] ?? 0) + 1
+      nuevos.push(c)
+    })
+    for (const [categoriaId, n] of Object.entries(usos))
+      t.update(docRef(uid, 'categorias', categoriaId), { usos: increment(n) })
+    return { nuevos, existentes }
+  })
 }
 
 // El historial de montos, como lo guarda Firestore (para crearMovimiento al

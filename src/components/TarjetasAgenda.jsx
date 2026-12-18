@@ -1,6 +1,7 @@
 import { estadoTarjeta } from '../services/tarjetas.js'
 import HistorialTarjeta from './HistorialTarjeta.jsx'
 import CuotasQueVienen from './CuotasQueVienen.jsx'
+import FijosDeTarjeta from './FijosDeTarjeta.jsx'
 import { fechaCorta } from '../services/formato.js'
 import { totalPesosDolares } from '../services/presentacion.js'
 
@@ -88,6 +89,7 @@ export default function TarjetasAgenda({
                 onTocar={(p, d) => onVerPeriodo(medio, p, d)}
               />
             )}
+            <FijosDeTarjeta medio={medio} hoy={hoy} />
             <CuotasQueVienen medio={medio} periodos={periodos} hoy={hoy} />
             <HistorialTarjeta
               medio={medio}

@@ -286,10 +286,17 @@ export function restaurarMovimiento(uid, mov) {
 // nueva (el contador que ordena las más usadas en el formulario).
 // Escritura optimista: devuelve la promesa sin esperarla; los datos se validan
 // antes, así un error se ve al instante.
-export function actualizarMovimiento(uid, original, cambios, { medio = null } = {}) {
+// `montosFijo` ({ id, montos }): el pago de un fijo cuyo monto se actualiza
+// desde ahora ("¿Actualizo el monto desde ahora?"), en el mismo lote.
+export function actualizarMovimiento(uid, original, cambios, { medio = null, montosFijo = null } = {}) {
   const datos = aActualizacion({ ...original, ...cambios }, medio)
   const lote = writeBatch(db)
   lote.update(docRef(uid, 'movimientos', original.id), datos)
+  if (montosFijo) {
+    lote.update(docRef(uid, 'fijos', montosFijo.id), {
+      montos: montosFijo.montos.map((m) => ({ desde: Timestamp.fromDate(m.desde), monto: m.monto })),
+    })
+  }
   const antes = original.categoriaId
   const despues = datos.categoriaId
   if (antes !== despues) {

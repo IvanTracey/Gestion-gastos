@@ -23,6 +23,8 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
   const ficha = mov.fijo ? fijos.find((f) => f.id === mov.fijo.id) : null
   const sigueRepitiendo = ficha && (!ficha.hasta || ficha.hasta >= mov.fijo.fecha)
   const esCobro = mov.tipo === 'ingreso'
+  // Un cargo que se registró solo (fijo con tarjeta): si se borra sin más, se volvería a registrar.
+  const esCargo = Boolean(ficha?.medioPagoId) && ficha.medioPagoId === mov.medioPagoId
 
   const filas = [
     ['Tipo', NOMBRE_TIPO[mov.tipo]],
@@ -87,11 +89,19 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
           termina el fijo desde ese vencimiento (por ejemplo, se dio de baja). */}
       {mov.fijo ? (
         <>
-          <ConfirmarBorrado
-            texto={esCobro ? 'Borrar este cobro' : 'Borrar este pago'}
-            aviso={`Vuelve a la Agenda como ${esCobro ? 'cobro' : 'pago'} pendiente del ${fechaCorta(mov.fijo.fecha)}.`}
-            onBorrar={() => onBorrar(mov)}
-          />
+          {esCargo ? (
+            <ConfirmarBorrado
+              texto="Borrar este cargo"
+              aviso={`No se vuelve a cargar el del ${fechaCorta(mov.fijo.fecha)}; los próximos, sí.`}
+              onBorrar={() => onBorrar(mov, { omitir: ficha })}
+            />
+          ) : (
+            <ConfirmarBorrado
+              texto={esCobro ? 'Borrar este cobro' : 'Borrar este pago'}
+              aviso={`Vuelve a la Agenda como ${esCobro ? 'cobro' : 'pago'} pendiente del ${fechaCorta(mov.fijo.fecha)}.`}
+              onBorrar={() => onBorrar(mov)}
+            />
+          )}
           {sigueRepitiendo && (
             <ConfirmarBorrado
               texto="Borrar y dejar de repetir"

@@ -1,10 +1,12 @@
 import { useCallback } from 'react'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
+import { claveDia } from '../services/fijos.js'
 import {
   borrarCompra,
   borrarFijo,
   borrarMovimiento,
+  omitirVencimientos,
   restaurarCompra,
   restaurarFijo,
   restaurarMovimiento,
@@ -20,7 +22,7 @@ export function useBorrarMovimiento() {
   const { uid } = useDatos()
   const { mostrarAviso } = useAvisos()
   return useCallback(
-    (mov, { dejarDeRepetir = null } = {}) => {
+    (mov, { dejarDeRepetir = null, omitir = null } = {}) => {
       const falla = (verbo) => (e) => mostrarAviso({ mensaje: `No se pudo ${verbo}: ${e.message}`, error: true })
       // Una cuota (PR #20): se borra la compra entera, y "Deshacer" la recupera entera.
       if (mov.compra) {
@@ -48,6 +50,24 @@ export function useBorrarMovimiento() {
       borrarMovimiento(uid, mov.id, mov.categoriaId).catch((e) =>
         mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }),
       )
+      // El cargo de un fijo con tarjeta: además se anota "este mes no", si no se
+      // volvería a registrar solo la próxima vez que se abra la app.
+      if (omitir) {
+        const claves = [claveDia(mov.fijo.fecha)]
+        omitirVencimientos(uid, omitir.id, claves).catch(falla('guardar'))
+        mostrarAviso({
+          mensaje: 'Cargo borrado: ese no se vuelve a cargar',
+          accion: {
+            texto: 'Deshacer',
+            alTocar: () => {
+              restaurarMovimiento(uid, mov).catch(falla('deshacer'))
+              omitirVencimientos(uid, omitir.id, claves, true).catch(falla('deshacer'))
+              mostrarAviso({ mensaje: 'Listo, lo recuperamos.' })
+            },
+          },
+        })
+        return
+      }
       if (dejarDeRepetir) {
         // Desde el primer vencimiento: el fijo no queda con nada, se borra la ficha.
         // Si no, termina el día anterior a ese vencimiento.

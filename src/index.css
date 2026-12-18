@@ -278,6 +278,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   flex-direction: column;
   gap: 8px;
 }
+.aviso-info { font-size: 0.85rem; color: var(--texto-suave); border-left: 3px solid var(--acento-fuerte); padding: 6px 10px; margin: 6px 0 0; }
+.aviso-info svg { vertical-align: -2px; }
 .lista-ocurrencias { display: flex; flex-direction: column; gap: 8px; }
 
 .enlace { color: var(--acento); text-decoration: none; text-align: center; }
@@ -961,3 +963,7 @@ button:disabled { opacity: 0.6; }
 .fila-cuota { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--borde); }
 .fila-cuota:last-child { border-bottom: 0; }
 .fila-cuota-nombre { overflow-wrap: anywhere; }
+/* "Fijos en esta tarjeta": cada fila es un botón que despliega sus opciones. */
+.fila-fijo-tarjeta { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--borde); padding-bottom: 8px; }
+.fila-fijo-tarjeta:last-child { border-bottom: 0; }
+.boton-fila { width: 100%; background: transparent; border: 0; color: inherit; text-align: left; font: inherit; border-bottom: 0; }

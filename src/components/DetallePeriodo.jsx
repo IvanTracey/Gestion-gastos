@@ -168,8 +168,15 @@ export default function DetallePeriodo({
                         </span>
                       )}
                       {m.yaPagada && <span className="etiqueta-suave"> · ya pagada</span>}
+                      {/* Fijo con tarjeta que todavía no venció: se carga solo ese día. */}
+                      {m.estimado && (
+                        <span className="etiqueta-suave"> · fijo, se carga solo el {fechaCorta(m.fecha)}</span>
+                      )}
                     </span>
-                    <span className="compra-periodo-monto">{formatearMoneda(m.monto, m.moneda)}</span>
+                    <span className="compra-periodo-monto">
+                      {m.estimado && '≈ '}
+                      {formatearMoneda(m.monto, m.moneda)}
+                    </span>
                   </li>
                 ),
               )}

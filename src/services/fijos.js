@@ -14,9 +14,10 @@
 //   tipo ('gasto' | 'ingreso'), concepto, categoriaId, subcategoriaId, moneda,
 //   aproximado (el monto varía: luz, gas), frecuencia, desde (primer vencimiento),
 //   hasta (último vencimiento posible, o null), montos ([{ desde, monto }]: el
-//   historial; vale el último que empezó), omitidos (['2027-01-10', …]: "este mes no").
+//   historial; vale el último que empezó), omitidos (['2027-01-10', …]: "este mes no"),
+//   medioPagoId (opcional, solo gastos): una tarjeta de crédito. Ver "Fijos con tarjeta".
 
-import { mismoDiaMeses } from './tarjetas.js'
+import { mismoDiaMeses, resumenVencidoDeCompra } from './tarjetas.js'
 import { inicioDeMes, sumarMeses } from './formato.js'
 
 // En orden creciente. La elegida por defecto en el formulario es Mensual.
@@ -118,6 +119,8 @@ export function pendientesDeFijos(fijos, movimientos, hoy = new Date()) {
   const hechos = cubiertos(movimientos)
   const items = []
   for (const fijo of fijos) {
+    // Los de tarjeta no van a "A pagar": se registran solos y entran en el resumen.
+    if (conTarjeta(fijo)) continue
     const fechas = ocurrenciasEntre(fijo, desde, hasta)
     if (!fechas.some((f) => f >= soloDia(hoy))) {
       const proxima = proximaOcurrencia(fijo, hasta)
@@ -242,5 +245,99 @@ export function validarFijo({ tipo, monto, moneda, categoriaId, frecuencia, desd
   if (!PORFRECUENCIA[frecuencia]) return 'Elegí cada cuánto se repite.'
   if (!(desde instanceof Date) || Number.isNaN(desde.getTime()))
     return tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.'
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Fijos con tarjeta de crédito (PR 2 de los fijos)
+// ---------------------------------------------------------------------------
+// Un fijo con `medioPagoId` (Netflix en la Visa, la luz adherida a la tarjeta)
+// no va a "A pagar": EL DÍA QUE VENCE se registra solo como una compra con esa
+// tarjeta y entra en su resumen, como si el usuario la hubiera cargado.
+//   - Cada cargo tiene un id fijo ("fijo-{id}-2027-01-15"): antes de guardarlo
+//     se pregunta al servidor si ya existe, así dos dispositivos no lo duplican.
+//   - Antes de esa fecha no existe: se ve en Agenda → Tarjetas y cuenta como ≈
+//     en el resumen al que va a entrar (cargosFuturos).
+//   - Borrar un cargo lo anota como "este mes no": si no, se volvería a registrar.
+
+export const conTarjeta = (fijo) => Boolean(fijo.medioPagoId)
+
+export const idDeCargo = (fijoId, fecha) => `fijo-${fijoId}-${claveDia(fecha)}`
+
+// El movimiento de un cargo (como lo guarda crearMovimiento, con fechas Date).
+export function cargoDeFijo(fijo, fecha) {
+  return {
+    tipo: 'gasto',
+    monto: montoVigente(fijo, fecha),
+    moneda: fijo.moneda,
+    fecha,
+    estado: 'pagado',
+    concepto: fijo.concepto ?? '',
+    categoriaId: fijo.categoriaId,
+    subcategoriaId: fijo.subcategoriaId ?? null,
+    medioPagoId: fijo.medioPagoId,
+    fechaVto: null,
+    fijo: { id: fijo.id, fecha },
+  }
+}
+
+// Los cargos que ya tendrían que estar registrados (de hoy para atrás, hasta
+// MESES_ATRAS meses), sin los omitidos ni los `conocidos` (ids que ya se sabe
+// que existen). Cada uno: { id, datos, medio }.
+// Un cargo de ANTES de crear el fijo que cae en un resumen ya vencido se da por
+// pagado (`yaPagada`), como una compra vieja: ese resumen ya se pagó.
+export function cargosARegistrar(fijos, mediosPago, guardados, hoy = new Date(), conocidos = new Set()) {
+  const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
+  const desde = sumarMeses(inicioDeMes(hoy), -MESES_ATRAS)
+  const cargos = []
+  for (const fijo of fijos) {
+    if (!conTarjeta(fijo)) continue
+    const medio = mediosPago.find((m) => m.id === fijo.medioPagoId && m.tipo === 'credito')
+    if (!medio) continue
+    const creado = soloDia(fijo.creadoEn ?? hoy)
+    for (const fecha of ocurrenciasEntre(fijo, desde, manana)) {
+      const id = idDeCargo(fijo.id, fecha)
+      if (fijo.omitidos.includes(claveDia(fecha)) || conocidos.has(id)) continue
+      const datos = cargoDeFijo(fijo, fecha)
+      if (fecha < creado && resumenVencidoDeCompra(medio, guardados, fecha, hoy)) datos.yaPagada = true
+      cargos.push({ id, datos, medio })
+    }
+  }
+  return cargos
+}
+
+// Los cargos que vienen (de mañana hasta `hasta`), como compras "estimadas":
+// así el resumen abierto (y el libre y la proyección) ya los cuentan, con ≈.
+export function cargosFuturos(fijos, hoy, hasta) {
+  const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
+  const lista = []
+  for (const fijo of fijos) {
+    if (!conTarjeta(fijo)) continue
+    for (const fecha of ocurrenciasEntre(fijo, manana, hasta)) {
+      if (fijo.omitidos.includes(claveDia(fecha))) continue
+      lista.push({ ...cargoDeFijo(fijo, fecha), id: idDeCargo(fijo.id, fecha), estimado: true, esFijo: true })
+    }
+  }
+  return lista
+}
+
+// El próximo cargo de un fijo con tarjeta (para "Fijos en esta tarjeta"), sin los omitidos.
+export function proximoCargo(fijo, hoy = new Date()) {
+  const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
+  const fechas = ocurrenciasEntre(fijo, manana, mismoDiaMeses(manana, 14))
+  return fechas.find((f) => !fijo.omitidos.includes(claveDia(f))) ?? null
+}
+
+// Al cargar con "+" una compra con tarjeta: ¿es un fijo que ya se registra solo
+// en esa tarjeta? (mismo medio y categoría, y subcategoría si el fijo tiene).
+// Devuelve { fijo, fecha } con el cargo de este mes, o null.
+export function cargoParecido(fijos, { medioPagoId, categoriaId, subcategoriaId }, hoy = new Date()) {
+  if (!medioPagoId || !categoriaId) return null
+  for (const fijo of fijos) {
+    if (fijo.medioPagoId !== medioPagoId || fijo.categoriaId !== categoriaId) continue
+    if (fijo.subcategoriaId && fijo.subcategoriaId !== subcategoriaId) continue
+    const [fecha] = ocurrenciasEntre(fijo, inicioDeMes(hoy), sumarMeses(inicioDeMes(hoy), 1))
+    if (fecha) return { fijo, fecha }
+  }
   return null
 }
