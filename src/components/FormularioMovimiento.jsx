@@ -26,7 +26,7 @@ import {
   resolverFecha,
 } from '../services/formato.js'
 import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../services/tarjetas.js'
-import { OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
+import { armarCuotas, cuotasVencidas, OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -140,6 +140,23 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const puedeCuotas = tipo === 'gasto' && !esPendiente && medioElegido?.tipo === 'credito'
   const cuotasElegidas = !puedeCuotas ? 1 : cuotasOtra === null ? cuotas : Number(cuotasOtra)
   const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && yaPague ? Number(pagadasTexto || 0) : 0
+  // Fecha de la compra, si ya es válida (para las fechas de las cuotas y la sugerencia).
+  const fechaCompra = (() => {
+    try {
+      return resolverFecha(cuando, fechaOtra)
+    } catch {
+      return null
+    }
+  })()
+  // Cuántas cuotas caen en resúmenes ya vencidos: se sugiere como "ya pagadas".
+  const cuotasOk = Number.isInteger(cuotasElegidas) && cuotasElegidas >= 2 && cuotasElegidas <= 60
+  const sugeridas =
+    puedeCuotas && cuotasOk && fechaCompra
+      ? Math.min(
+          cuotasVencidas(medioElegido, periodos, { cuotas: cuotasElegidas, fecha: fechaCompra }),
+          cuotasElegidas - 1,
+        )
+      : 0
   const resumenVencido = (() => {
     // En cuotas, lo ya pagado se indica con "Ya pagué algunas cuotas".
     if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito' || cuotasElegidas > 1) return null
@@ -496,7 +513,13 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
               monto={parsearMonto(montoTexto)}
               moneda={moneda}
               yaPague={yaPague}
-              onYaPague={setYaPague}
+              onYaPague={(activo) => {
+                setYaPague(activo)
+                // Al prenderlo, propone las que caen en resúmenes ya vencidos.
+                if (activo && !pagadasTexto && sugeridas > 0) setPagadasTexto(String(sugeridas))
+              }}
+              sugeridas={sugeridas}
+              fechaCompra={fechaCompra}
               pagadasTexto={pagadasTexto}
               onPagadas={setPagadasTexto}
               pagadasAntes={pagadasAntes}
@@ -565,11 +588,19 @@ function BloqueCuotas({
   pagadasTexto,
   onPagadas,
   pagadasAntes,
+  sugeridas,
+  fechaCompra,
 }) {
   const valida = Number.isInteger(cuotasElegidas) && cuotasElegidas >= 2 && cuotasElegidas <= 60
   const valores = valida && monto > 0 ? valoresDeCuotas(monto, cuotasElegidas) : null
   const resto = valores ? valores.slice(pagadasAntes).reduce((a, b) => a + b, 0) : 0
   const soloNumeros = (texto) => texto.replace(/\D/g, '').slice(0, 2)
+  // "18/12/26": la fecha de la primera y la última cuota que se cargan, así no hay que contar meses.
+  const diaCorto = (f) => f.toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric', year: '2-digit' })
+  const fechas =
+    valida && fechaCompra && pagadasAntes < cuotasElegidas
+      ? armarCuotas({ total: cuotasElegidas, cuotas: cuotasElegidas, fecha: fechaCompra, pagadasAntes })
+      : null
 
   return (
     <Bloque titulo="Cuotas">
@@ -610,7 +641,7 @@ function BloqueCuotas({
           detalle={
             yaPague
               ? valores && pagadasAntes > 0 && pagadasAntes < cuotasElegidas
-                ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1} a la ${cuotasElegidas} (${formatearMoneda(resto, moneda)}). En la fecha, poné la de la compra.`
+                ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1}${fechas ? ` (${diaCorto(fechas[0].fecha)})` : ''} a la ${cuotasElegidas}${fechas ? ` (${diaCorto(fechas.at(-1).fecha)})` : ''}, ${formatearMoneda(resto, moneda)} en total. En la fecha, poné la de la compra.`
                 : 'Indicá cuántas ya pagaste. En la fecha, poné la de la compra.'
               : 'Para una compra que venías pagando antes de usar la app.'
           }
@@ -619,6 +650,12 @@ function BloqueCuotas({
       {cuotasElegidas > 1 && yaPague && (
         <label className="campo">
           <span>¿Cuántas cuotas ya pagaste?</span>
+          {sugeridas > 0 && (
+            <span className="campo-ayuda">
+              Según las fechas, {sugeridas === 1 ? 'ya venció 1 resumen' : `ya vencieron ${sugeridas} resúmenes`} con
+              cuotas de esta compra.
+            </span>
+          )}
           <input
             inputMode="numeric"
             autoComplete="off"

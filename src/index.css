@@ -942,3 +942,7 @@ button:disabled { opacity: 0.6; }
 .estado-confirmacion p { margin: 0; }
 .compra-periodo-monto.positivo, .categoria-mes-monto.positivo { color: var(--exito); }
 .etiqueta-suave { color: var(--texto-suave); font-size: 0.8rem; }
+/* "Cuotas que vienen" (PR #20): nombre a la izquierda (puede ocupar dos líneas) y monto a la derecha. */
+.fila-cuota { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.fila-cuota:last-child { border-bottom: 0; }
+.fila-cuota-nombre { overflow-wrap: anywhere; }

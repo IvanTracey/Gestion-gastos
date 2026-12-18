@@ -13,7 +13,7 @@
 //   - pagadasAntes: cuotas que ya estaban pagadas al cargarla (por ejemplo, al
 //     empezar a usar la app). Esas no se crean.
 
-import { comprasPorPeriodo, mismoDiaMeses, periodosDeTarjeta, soloDia } from './tarjetas.js'
+import { comprasPorPeriodo, mismoDiaMeses, periodosDeTarjeta, resumenVencidoDeCompra, soloDia } from './tarjetas.js'
 
 // Las más usadas, para elegir de un toque (2: Mercado Pago a veces las da sin interés).
 export const OPCIONES_CUOTAS = [1, 2, 3, 6, 12]
@@ -42,6 +42,15 @@ export function armarCuotas({ total, cuotas, fecha, pagadasAntes = 0 }) {
     lista.push({ cuota: k, monto: valores[k - 1], fecha: dia })
   }
   return lista
+}
+
+// Cuántas cuotas de una compra caen en resúmenes que ya vencieron: lo más
+// probable es que ya estén pagadas. Sirve para sugerir "¿Cuántas cuotas ya
+// pagaste?" (el usuario lo puede cambiar).
+export function cuotasVencidas(medio, guardados, { cuotas, fecha }, hoy = new Date()) {
+  return armarCuotas({ total: cuotas, cuotas, fecha }).filter((c) =>
+    resumenVencidoDeCompra(medio, guardados, c.fecha, hoy),
+  ).length
 }
 
 // "cuota 3/12" (null si no es una cuota).

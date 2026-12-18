@@ -12,7 +12,7 @@ const MESES = 24 // hasta dónde mira (una compra en 24 cuotas entra entera)
 // cada uno de los próximos resúmenes y cuántas cuotas le quedan a cada compra.
 // Como el historial, lee los movimientos futuros recién al abrirse.
 export default function CuotasQueVienen({ medio, periodos, hoy }) {
-  const { uid } = useDatos()
+  const { uid, categorias } = useDatos()
   const [abierto, setAbierto] = useState(false)
   const [movimientos, setMovimientos] = useState(null)
 
@@ -51,8 +51,8 @@ export default function CuotasQueVienen({ medio, periodos, hoy }) {
             </p>
             <ul className="lista">
               {resumenes.map((r) => (
-                <li key={r.periodo.clave} className="compra-periodo">
-                  <span className="compra-periodo-nombre">
+                <li key={r.periodo.clave} className="fila-cuota">
+                  <span className="fila-cuota-nombre">
                     Resumen de {nombreMes(r.periodo.vto).toLowerCase()}
                     <span className="etiqueta-suave"> · vence {fechaCorta(r.periodo.vto)}</span>
                   </span>
@@ -63,9 +63,9 @@ export default function CuotasQueVienen({ medio, periodos, hoy }) {
             <p className="subtitulo chico">Compras en cuotas</p>
             <ul className="lista">
               {compras.map((c) => (
-                <li key={c.id} className="compra-periodo">
-                  <span className="compra-periodo-nombre">
-                    {c.concepto || 'Compra en cuotas'}
+                <li key={c.id} className="fila-cuota">
+                  <span className="fila-cuota-nombre">
+                    {c.concepto || categorias.find((x) => x.id === c.categoriaId)?.nombre || 'Compra en cuotas'}
                     <span className="etiqueta-suave">
                       {' '}
                       · quedan {c.quedan} de {c.cuotas}

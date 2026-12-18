@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { armarCuotas, cuotasQueVienen, textoCuota, validarCuotas, valoresDeCuotas } from './cuotas.js'
+import { armarCuotas, cuotasQueVienen, cuotasVencidas, textoCuota, validarCuotas, valoresDeCuotas } from './cuotas.js'
 
 const f = (a, m, d, h = 0) => new Date(a, m - 1, d, h)
 
@@ -87,5 +87,20 @@ describe('cuotas que vienen', () => {
   it('las compras de un pago (sin cuotas) no aparecen', () => {
     const movs = [{ ...cuota('x', 1, 2, f(2027, 1, 20), 5), compra: undefined }]
     expect(cuotasQueVienen(visa, guardados, movs, f(2026, 12, 16))).toEqual({ resumenes: [], compras: [] })
+  })
+})
+
+describe('sugerir cuántas cuotas ya se pagaron', () => {
+  // Visa: cierra el 23 y vence el 5 (como la Visa Credicoop de Ivan).
+  const visa = { id: 'visa', tipo: 'credito' }
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2026, 12, 23), fechaVto: f(2027, 1, 5) }]
+
+  it('compra del 18/9 en 12 cuotas: al 18/12 ya vencieron los resúmenes de oct, nov y dic', () => {
+    // Cuota 1 (18/9) → vence 5/10; 2 (18/10) → 5/11; 3 (18/11) → 5/12; 4 (18/12) → 5/1, todavía no.
+    expect(cuotasVencidas(visa, guardados, { cuotas: 12, fecha: f(2026, 9, 18) }, f(2026, 12, 18))).toBe(3)
+  })
+
+  it('una compra de este mes: ninguna', () => {
+    expect(cuotasVencidas(visa, guardados, { cuotas: 3, fecha: f(2026, 12, 10) }, f(2026, 12, 18))).toBe(0)
   })
 })
