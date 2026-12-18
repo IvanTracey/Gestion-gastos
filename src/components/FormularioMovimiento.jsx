@@ -641,8 +641,8 @@ function BloqueCuotas({
           detalle={
             yaPague
               ? valores && pagadasAntes > 0 && pagadasAntes < cuotasElegidas
-                ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1}${fechas ? ` (${diaCorto(fechas[0].fecha)})` : ''} a la ${cuotasElegidas}${fechas ? ` (${diaCorto(fechas.at(-1).fecha)})` : ''}, ${formatearMoneda(resto, moneda)} en total. En la fecha, poné la de la compra.`
-                : 'Indicá cuántas ya pagaste. En la fecha, poné la de la compra.'
+                ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1}${fechas ? ` (${diaCorto(fechas[0].fecha)})` : ''} a la ${cuotasElegidas}${fechas ? ` (${diaCorto(fechas.at(-1).fecha)})` : ''}, ${formatearMoneda(resto, moneda)} en total.`
+                : 'Indicá cuántas ya pagaste.'
               : 'Para una compra que venías pagando antes de usar la app.'
           }
         />
