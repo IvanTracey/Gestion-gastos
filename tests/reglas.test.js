@@ -555,8 +555,28 @@ describe('Gastos e ingresos fijos', () => {
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ montos: [] })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ aproximado: 'sí' })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ hasta: Timestamp.fromDate(new Date(2026, 0, 1)) })))
-    await esperarDenegado(setDoc(fijoRef('x'), ficha({ medioPagoId: 'visa' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ otroCampo: 'visa' })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ concepto: 'x'.repeat(81) })))
+  })
+
+  it('con tarjeta: solo gastos y solo con una tarjeta de crédito', async () => {
+    await expect(setDoc(fijoRef('netflix'), ficha({ medioPagoId: 'visa' }))).resolves.toBeUndefined()
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ medioPagoId: 'efectivo' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ medioPagoId: 'no-existe' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ tipo: 'ingreso', medioPagoId: 'visa' })))
+  })
+
+  it('el cargo automático: una compra con la tarjeta, con id fijo y que cubre un vencimiento', async () => {
+    const cargo = doc(db, 'users', ana.uid, 'movimientos', 'fijo-netflix-2027-01-10')
+    const datos = pagoDeFijo({
+      medioPagoId: 'visa',
+      impactoSaldo: 0,
+      fijo: { id: 'netflix', fecha: Timestamp.fromDate(new Date(2027, 0, 10)) },
+    })
+    await expect(setDoc(cargo, datos)).resolves.toBeUndefined()
+    await expect(
+      setDoc(doc(db, 'users', ana.uid, 'movimientos', 'fijo-netflix-2026-10-10'), { ...datos, yaPagada: true }),
+    ).resolves.toBeUndefined()
   })
 
   it('un gasto fijo no se convierte en ingreso', async () => {

@@ -30,7 +30,14 @@ import {
 } from '../services/formato.js'
 import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../services/tarjetas.js'
 import { armarCuotas, cuotasVencidas, OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
-import { agendadoParecido, fijoParecido, FRECUENCIAS, montosDesde, textoFrecuencia } from '../services/fijos.js'
+import {
+  agendadoParecido,
+  cargoParecido,
+  fijoParecido,
+  FRECUENCIAS,
+  montosDesde,
+  textoFrecuencia,
+} from '../services/fijos.js'
 import { useFijos } from '../hooks/useFijos.js'
 import { IconFijo } from './Icons.jsx'
 import {
@@ -86,7 +93,7 @@ function valoresDe(mov) {
 // Se monta cada vez que se abre el panel, así arranca limpio con los últimos
 // valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo, editado }.
 export default function FormularioMovimiento({ onGuardado, original = null }) {
-  const { uid, categorias, mediosPago, periodos, perfil } = useDatos()
+  const { uid, categorias, mediosPago, periodos, perfil, fijos } = useDatos()
 
   // Valores iniciales: se calculan una sola vez, al abrir el panel.
   const [inicial] = useState(() => {
@@ -133,7 +140,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const [pendientesAgenda, setPendientesAgenda] = useState([])
   // "¿Es el pago de Luz?": el id del vencimiento si dijo que sí, `no-{id}` si dijo que no.
   const [respuestaFijo, setRespuestaFijo] = useState(null)
-  const [cambioMonto, setCambioMonto] = useState(null) // ¿cambió el monto del fijo desde ahora?
+  const [cambioMonto, setCambioMonto] = useState(null) // ¿actualizo el monto del fijo desde ahora?
+  // Fijo con tarjeta: la tarjeta en la que se carga solo (null = "Otro (lo elijo al pagar)").
+  const [tarjetaFijoId, setTarjetaFijoId] = useState(null)
   const [hoyForm] = useState(() => new Date())
   const [inicioDeHoy] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)))
   const { pendientes: fijosPendientes } = useFijos(hoyForm, { activo: !original })
@@ -166,7 +175,10 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const fechaPrimerVto = primerVto ? fechaDesdeInput(primerVto) : null
   const primerYaPaso = Boolean(primerVto) && primerVto <= hoyTexto
   // Si el primero es hoy, lo más probable es que se esté cargando porque se pagó.
-  const yaPagoFijo = esFijo && primerYaPaso && (yaPagoFijoElegido ?? primerVto === hoyTexto)
+  // Con tarjeta no se pregunta si ya se pagó: el cargo se registra solo.
+  const tarjetasCredito = mediosPago.filter((m) => m.tipo === 'credito' && !m.archivado)
+  const tarjetaFijo = esFijo && tipo === 'gasto' ? (tarjetasCredito.find((m) => m.id === tarjetaFijoId) ?? null) : null
+  const yaPagoFijo = esFijo && !tarjetaFijo && primerYaPaso && (yaPagoFijoElegido ?? primerVto === hoyTexto)
   // Al crear un fijo: ¿ya había algo agendado a mano igual, en el mismo mes?
   useEffect(() => {
     if (!esFijo || !uid) return
@@ -183,6 +195,15 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const vinculado = Boolean(pagoDeFijo) && respuestaFijo === pagoDeFijo.id
   const montoNum = parsearMonto(montoTexto)
   const montoCambiado = vinculado && !pagoDeFijo.fijo.aproximado && montoNum > 0 && montoNum !== pagoDeFijo.monto
+  // Al editar el pago (o cargo) de un fijo: si cambia el monto, ¿se actualiza desde ahora?
+  const fichaDelOriginal = original?.fijo ? (fijos.find((f) => f.id === original.fijo.id) ?? null) : null
+  const montoEditado = Boolean(fichaDelOriginal) && montoNum > 0 && montoNum !== original.monto
+  const preguntarActualizo = montoCambiado || (montoEditado && !fichaDelOriginal.aproximado)
+  // Al cargar con "+" una compra con tarjeta: ¿es un fijo que ya se carga solo en esa tarjeta?
+  const cargoIgual =
+    !original && !esFijo && medioElegido?.tipo === 'credito'
+      ? cargoParecido(fijos, { medioPagoId: medioElegido.id, categoriaId, subcategoriaId }, hoyForm)
+      : null
 
   // Fecha de la compra, si ya es válida (para las fechas de las cuotas y la sugerencia).
   const fechaCompra = (() => {
@@ -334,8 +355,8 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     if (!(monto > 0)) return setError('Ingresá el monto.')
     if (!categoriaId) return setError('Elegí una categoría.')
     if (esFijo) return guardarFijo(monto)
-    if (montoCambiado && cambioMonto === null)
-      return setError('Contanos si el monto del fijo cambió desde ahora o fue solo esta vez.')
+    if (preguntarActualizo && cambioMonto === null)
+      return setError('Elegí si actualizo el monto del fijo desde ahora o fue solo esta vez.')
     if (!esPendiente && !medioPagoId) {
       return setError(tipo === 'gasto' ? 'Elegí con qué pagaste.' : 'Elegí dónde entró la plata.')
     }
@@ -383,7 +404,17 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
         return
       }
       if (original) {
-        const listo = actualizarMovimiento(uid, original, datos, { medio })
+        // El pago de un fijo: en un aproximado, lo último cargado se sugiere la
+        // próxima vez; en uno fijo, si se eligió actualizar el monto desde ahora.
+        const ficha = fichaDelOriginal
+        const montos =
+          ficha && montoEditado && (ficha.aproximado || cambioMonto)
+            ? montosDesde(ficha, original.fijo.fecha, monto)
+            : null
+        const listo = actualizarMovimiento(uid, original, datos, {
+          medio,
+          montosFijo: montos ? { id: ficha.id, montos } : null,
+        })
         onGuardado({ id: original.id, tipo, estado, categoriaId, listo, editado: true })
       } else if (vinculado) {
         // El pago (o cobro) de un fijo: cubre ese vencimiento. En un aproximado,
@@ -427,6 +458,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           aproximado,
           frecuencia,
           desde: fechaPrimerVto,
+          medioPagoId: tarjetaFijo?.id ?? null,
         },
         { pagado: yaPagoFijo ? { medio: medioElegido, fecha: fechaPrimerVto } : null, reemplaza },
       )
@@ -600,7 +632,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           )}
           {montoCambiado && (
             <>
-              <span>¿Cambió el monto? Antes era {formatearMoneda(pagoDeFijo.monto, pagoDeFijo.moneda)}.</span>
+              <span>
+                ¿Actualizo el monto desde ahora? Antes era {formatearMoneda(pagoDeFijo.monto, pagoDeFijo.moneda)}.
+              </span>
               <div className="chips">
                 <Chip activo={cambioMonto === true} onClick={() => setCambioMonto(true)}>
                   Sí, desde ahora
@@ -661,19 +695,47 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             )}
           </label>
 
+          {/* Con tarjeta de crédito importa: se carga solo en el resumen. Efectivo o
+              cuenta da igual hasta el momento de pagar. */}
+          {tipo === 'gasto' && tarjetasCredito.length > 0 && (
+            <Bloque titulo="¿Cómo lo pagás?">
+              <div className="chips">
+                {tarjetasCredito.map((m) => (
+                  <Chip key={m.id} activo={tarjetaFijoId === m.id} onClick={() => setTarjetaFijoId(m.id)}>
+                    {m.nombre}
+                    <span className="chip-detalle">crédito</span>
+                  </Chip>
+                ))}
+                <Chip activo={!tarjetaFijo} onClick={() => setTarjetaFijoId(null)}>
+                  Otro (lo elijo al pagar)
+                </Chip>
+              </div>
+              {tarjetaFijo && fechaPrimerVto && (
+                <p className="aviso-info" role="status">
+                  Se carga solo en el resumen de la {tarjetaFijo.nombre}:{' '}
+                  {textoFrecuencia({ frecuencia, desde: fechaPrimerVto }).toLowerCase()}. Si el monto cambia, lo
+                  modificás desde Movimientos.
+                  {primerVto <= hoyTexto && ` El del ${fechaCorta(fechaPrimerVto)} se carga apenas lo guardes.`}
+                </p>
+              )}
+            </Bloque>
+          )}
+
           <Interruptor
             activo={aproximado}
             onCambiar={setAproximado}
             texto="El monto es aproximado"
             detalle={
               aproximado
-                ? `Cada vez que cargues el ${tipo === 'gasto' ? 'pago' : 'cobro'}, vas a ingresar el valor real. La próxima vez te sugerimos ese importe (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}).`
+                ? tarjetaFijo
+                  ? `Se carga con el último monto (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}). Si el resumen dice otro, lo corregís en Movimientos y la próxima vez se usa ese.`
+                  : `Cada vez que cargues el ${tipo === 'gasto' ? 'pago' : 'cobro'}, vas a ingresar el valor real. La próxima vez te sugerimos ese importe (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}).`
                 : 'Prendelo si cambia cada vez (la luz, el gas).'
             }
           />
 
           {/* Si el primero ya llegó (hoy o antes), puede que ya esté pagado. */}
-          {primerYaPaso && (
+          {primerYaPaso && !tarjetaFijo && (
             <Interruptor
               activo={yaPagoFijo}
               onCambiar={setYaPagoFijoElegido}
@@ -798,6 +860,30 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             </>
           )}
         </>
+      )}
+
+      {/* Una compra con tarjeta que parece un fijo que ya se carga solo: aviso, sin frenar. */}
+      {cargoIgual && (
+        <p className="aviso-info" role="status">
+          <IconFijo /> “{cargoIgual.fijo.concepto || 'Ese fijo'}” ya se carga solo en la {medioElegido.nombre} el{' '}
+          {fechaCorta(cargoIgual.fecha)}. Si es otro gasto, seguí nomás.
+        </p>
+      )}
+
+      {/* Editar el pago de un fijo con otro monto: ¿vale desde ahora? */}
+      {original && montoEditado && !fichaDelOriginal.aproximado && (
+        <Bloque
+          titulo={`¿Actualizo el monto del fijo desde ahora? Antes era ${formatearMoneda(original.monto, original.moneda)}.`}
+        >
+          <div className="chips">
+            <Chip activo={cambioMonto === true} onClick={() => setCambioMonto(true)}>
+              Sí, desde ahora
+            </Chip>
+            <Chip activo={cambioMonto === false} onClick={() => setCambioMonto(false)}>
+              No, solo esta vez
+            </Chip>
+          </div>
+        </Bloque>
       )}
 
       {error && (

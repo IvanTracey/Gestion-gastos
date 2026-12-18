@@ -19,7 +19,7 @@ import { IconFijo } from './Icons.jsx'
 
 // Pagar (o cobrar) un vencimiento de un fijo, desde la Agenda.
 // El monto viene precargado con el de la ficha: en un aproximado, lo último que
-// se pagó. Si es un monto fijo y se paga otro, pregunta si cambió desde ahora.
+// se pagó. Si es un monto fijo y se paga otro, pregunta "¿Actualizo el monto desde ahora?".
 // `vencidos`: los otros vencidos del mismo fijo (para pagarlos juntos o
 // descartarlos). `onPagado({ ids, listo, montosAntes, cantidad })`,
 // `onOmitir(claves)` ("este mes no") y `onTerminar()` ("dejar de repetir").
@@ -33,7 +33,7 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
   const [hoyTexto] = useState(() => fechaAInput(new Date()))
   const [inicioDeHoy] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)))
   const [montoTexto, setMontoTexto] = useState(() => montoATexto(item.monto))
-  const [cambio, setCambio] = useState(null) // ¿cambió el monto desde ahora? null = sin responder
+  const [cambio, setCambio] = useState(null) // ¿actualizo el monto desde ahora? null = sin responder
   const [medioPagoId, setMedioPagoId] = useState(() =>
     medios.some((m) => m.id === ultimoMedio) ? ultimoMedio : (medios[0]?.id ?? null),
   )
@@ -59,7 +59,7 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
     e.preventDefault()
     setError('')
     if (!(monto > 0)) return setError('Ingresá el monto.')
-    if (distinto && cambio === null) return setError('Contanos si el monto cambió desde ahora o fue solo esta vez.')
+    if (distinto && cambio === null) return setError('Elegí si actualizo el monto desde ahora o fue solo esta vez.')
     if (!medio) return setError(esIngreso ? 'Elegí dónde entró la plata.' : 'Elegí con qué lo pagaste.')
     try {
       const fecha = resolverFecha(cuando, fechaOtra)
@@ -109,7 +109,7 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
       </label>
 
       {distinto && (
-        <Bloque titulo={`¿Cambió el monto? Antes era ${plata(item.monto)}.`}>
+        <Bloque titulo={`¿Actualizo el monto desde ahora? Antes era ${plata(item.monto)}.`}>
           <div className="chips">
             <Chip activo={cambio === true} onClick={() => setCambio(true)}>
               Sí, desde ahora

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   agendadoParecido,
+  cargoParecido,
+  cargosARegistrar,
+  cargosFuturos,
+  idDeCargo,
+  proximoCargo,
   agruparSemanales,
   claveDia,
   fijoParecido,
@@ -185,5 +190,64 @@ describe('fechas al mediodía', () => {
       { desde: mediodia(2027, 1, 10), monto: 45000 },
       { desde: f(2027, 2, 10), monto: 48000 },
     ])
+  })
+})
+
+describe('fijos con tarjeta', () => {
+  const visa = { id: 'visa', tipo: 'credito', nombre: 'Visa' }
+  // Cierra el 25 y vence el 5 del mes siguiente.
+  const guardados = [
+    { id: 'visa-2026-11', medioPagoId: 'visa', fechaCierre: f(2026, 10, 25), fechaVto: f(2026, 11, 5) },
+  ]
+  const netflix = fijo({
+    id: 'netflix',
+    concepto: 'Netflix',
+    categoriaId: 'g-ocio',
+    aproximado: false,
+    medioPagoId: 'visa',
+    desde: f(2026, 10, 15),
+    montos: [{ desde: f(2026, 10, 15), monto: 8000 }],
+    creadoEn: f(2026, 12, 1),
+  })
+
+  it('no van a "A pagar"', () => {
+    expect(pendientesDeFijos([netflix], [], hoy)).toEqual([])
+  })
+
+  it('registra los que ya vencieron; los de antes de crearlo en un resumen vencido, como ya pagados', () => {
+    const cargos = cargosARegistrar([netflix], [visa], guardados, hoy)
+    expect(cargos.map((c) => c.id)).toEqual([
+      'fijo-netflix-2026-10-15',
+      'fijo-netflix-2026-11-15',
+      'fijo-netflix-2026-12-15',
+    ])
+    expect(cargos[0].datos).toMatchObject({
+      tipo: 'gasto',
+      estado: 'pagado',
+      medioPagoId: 'visa',
+      monto: 8000,
+      fijo: { id: 'netflix' },
+      yaPagada: true, // octubre: resumen vencido (5/11) y antes de crear el fijo
+    })
+    expect(cargos[2].datos.yaPagada).toBeUndefined() // diciembre: después de crearlo
+  })
+
+  it('saltea los omitidos, los ya conocidos y las tarjetas que no existen', () => {
+    const conOmitido = { ...netflix, omitidos: ['2026-11-15'] }
+    const conocidos = new Set([idDeCargo('netflix', f(2026, 10, 15))])
+    expect(cargosARegistrar([conOmitido], [visa], guardados, hoy, conocidos).map((c) => c.id)).toEqual([
+      'fijo-netflix-2026-12-15',
+    ])
+    expect(cargosARegistrar([netflix], [], guardados, hoy)).toEqual([])
+  })
+
+  it('los que vienen cuentan como estimados; el próximo y el parecido', () => {
+    const futuros = cargosFuturos([netflix], hoy, f(2027, 2, 1))
+    expect(futuros.map((c) => [c.id, c.estimado])).toEqual([['fijo-netflix-2027-01-15', true]])
+    expect(proximoCargo({ ...netflix, omitidos: ['2027-01-15'] }, hoy)).toEqual(f(2027, 2, 15))
+    expect(cargoParecido([netflix], { medioPagoId: 'visa', categoriaId: 'g-ocio' }, hoy)?.fecha).toEqual(
+      f(2026, 12, 15),
+    )
+    expect(cargoParecido([netflix], { medioPagoId: 'master', categoriaId: 'g-ocio' }, hoy)).toBeNull()
   })
 })

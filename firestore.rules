@@ -188,7 +188,7 @@ service cloud.firestore {
     // eso lo hace la app; acá se limita el tamaño.
     function fijoValido(d) {
       return d.keys().hasOnly(['tipo', 'concepto', 'categoriaId', 'subcategoriaId', 'moneda', 'aproximado',
-          'frecuencia', 'desde', 'hasta', 'montos', 'omitidos', 'creadoEn'])
+          'frecuencia', 'desde', 'hasta', 'montos', 'omitidos', 'medioPagoId', 'creadoEn'])
         && d.keys().hasAll(['tipo', 'categoriaId', 'moneda', 'aproximado', 'frecuencia', 'desde', 'montos', 'omitidos'])
         && d.tipo in ['gasto', 'ingreso']
         && d.moneda in ['ARS', 'USD']
@@ -202,6 +202,14 @@ service cloud.firestore {
         && d.montos is list && d.montos.size() > 0 && d.montos.size() <= 500
         && d.omitidos is list && d.omitidos.size() <= 500
         && (!('creadoEn' in d) || d.creadoEn is timestamp);
+    }
+
+    // Fijo con tarjeta (PR 2 de los fijos): solo gastos, y el medio tiene que ser
+    // una tarjeta de crédito del usuario (se registra solo en su resumen).
+    function fijoConTarjetaValido(uid, d) {
+      return d.get('medioPagoId', null) == null
+        || (d.tipo == 'gasto' && d.medioPagoId is string && d.medioPagoId.size() <= 64
+            && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito');
     }
 
     // ---------------- Documento del usuario ----------------
@@ -286,8 +294,10 @@ service cloud.firestore {
       // Gastos e ingresos fijos. El tipo (gasto o ingreso) no cambia.
       match /fijos/{id} {
         allow read, delete: if esDueno(uid);
-        allow create: if esDueno(uid) && fijoValido(request.resource.data);
+        allow create: if esDueno(uid) && fijoValido(request.resource.data)
+          && fijoConTarjetaValido(uid, request.resource.data);
         allow update: if esDueno(uid) && fijoValido(request.resource.data)
+          && fijoConTarjetaValido(uid, request.resource.data)
           && request.resource.data.tipo == resource.data.tipo;
       }
 
