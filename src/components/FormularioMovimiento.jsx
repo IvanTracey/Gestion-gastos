@@ -139,7 +139,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   // En cuotas: solo un gasto ya hecho con tarjeta de crédito.
   const puedeCuotas = tipo === 'gasto' && !esPendiente && medioElegido?.tipo === 'credito'
   const cuotasElegidas = !puedeCuotas ? 1 : cuotasOtra === null ? cuotas : Number(cuotasOtra)
-  const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && yaPague ? Number(pagadasTexto || 0) : 0
+
   // Fecha de la compra, si ya es válida (para las fechas de las cuotas y la sugerencia).
   const fechaCompra = (() => {
     try {
@@ -157,6 +157,10 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           cuotasElegidas - 1,
         )
       : 0
+  // "Ya pagué algunas cuotas" solo tiene sentido si alguna cuota cae en un
+  // resumen que ya venció (o si se edita una compra que ya lo tenía).
+  const mostrarYaPague = sugeridas > 0 || (inicial.pagadasAntes ?? 0) > 0
+  const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && mostrarYaPague && yaPague ? Number(pagadasTexto || 0) : 0
   const resumenVencido = (() => {
     // En cuotas, lo ya pagado se indica con "Ya pagué algunas cuotas".
     if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito' || cuotasElegidas > 1) return null
@@ -500,6 +504,31 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             )}
           </Bloque>
 
+          <ElegirFecha
+            titulo={fechaTextos.titulo}
+            ayuda={fechaTextos.ayuda}
+            cuando={cuando}
+            onCuando={setCuando}
+            fechaOtra={fechaOtra}
+            onFechaOtra={setFechaOtra}
+            maximo={hoyTexto}
+          />
+
+          {resumenVencido && (
+            <Interruptor
+              activo={yaPagada}
+              onCambiar={setYaPagadaElegida}
+              texto="Ese resumen ya lo pagué"
+              detalle={
+                yaPagada
+                  ? `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y queda como pagada. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`
+                  : `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y se suma a lo que falta pagar. Si ese resumen ya lo pagaste, marcalo.`
+              }
+            />
+          )}
+
+          {/* Las cuotas van después de la fecha: sus fechas y la sugerencia de
+              cuántas ya pagaste salen de la fecha de compra. */}
           {puedeCuotas && (
             <BloqueCuotas
               cuotas={cuotas}
@@ -520,32 +549,10 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
               }}
               sugeridas={sugeridas}
               fechaCompra={fechaCompra}
+              mostrarYaPague={mostrarYaPague}
               pagadasTexto={pagadasTexto}
               onPagadas={setPagadasTexto}
               pagadasAntes={pagadasAntes}
-            />
-          )}
-
-          <ElegirFecha
-            titulo={cuotasElegidas > 1 ? 'Fecha de compra (la de la cuota 1)' : fechaTextos.titulo}
-            ayuda={fechaTextos.ayuda}
-            cuando={cuando}
-            onCuando={setCuando}
-            fechaOtra={fechaOtra}
-            onFechaOtra={setFechaOtra}
-            maximo={hoyTexto}
-          />
-
-          {resumenVencido && (
-            <Interruptor
-              activo={yaPagada}
-              onCambiar={setYaPagadaElegida}
-              texto="Ese resumen ya lo pagué"
-              detalle={
-                yaPagada
-                  ? `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y queda como pagada. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`
-                  : `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y se suma a lo que falta pagar. Si ese resumen ya lo pagaste, marcalo.`
-              }
             />
           )}
         </>
@@ -590,6 +597,7 @@ function BloqueCuotas({
   pagadasAntes,
   sugeridas,
   fechaCompra,
+  mostrarYaPague,
 }) {
   const valida = Number.isInteger(cuotasElegidas) && cuotasElegidas >= 2 && cuotasElegidas <= 60
   const valores = valida && monto > 0 ? valoresDeCuotas(monto, cuotasElegidas) : null
@@ -633,7 +641,7 @@ function BloqueCuotas({
           con los intereses si tiene.
         </p>
       )}
-      {cuotasElegidas > 1 && (
+      {cuotasElegidas > 1 && mostrarYaPague && (
         <Interruptor
           activo={yaPague}
           onCambiar={onYaPague}
@@ -643,11 +651,11 @@ function BloqueCuotas({
               ? valores && pagadasAntes > 0 && pagadasAntes < cuotasElegidas
                 ? `Se cargan solo las que faltan: de la cuota ${pagadasAntes + 1}${fechas ? ` (${diaCorto(fechas[0].fecha)})` : ''} a la ${cuotasElegidas}${fechas ? ` (${diaCorto(fechas.at(-1).fecha)})` : ''}, ${formatearMoneda(resto, moneda)} en total.`
                 : 'Indicá cuántas ya pagaste.'
-              : 'Para una compra que venías pagando antes de usar la app.'
+              : 'Algunas cuotas de esta compra ya vencieron. Si las pagaste antes de usar la app, prendelo y se cargan solo las que faltan.'
           }
         />
       )}
-      {cuotasElegidas > 1 && yaPague && (
+      {cuotasElegidas > 1 && mostrarYaPague && yaPague && (
         <label className="campo">
           <span>¿Cuántas cuotas ya pagaste?</span>
           {sugeridas > 0 && (

@@ -94,7 +94,10 @@ function inicioDelDia(fecha) {
 export function textosFecha(tipo, medio) {
   if (tipo === 'ingreso') return { titulo: 'Fecha de cobro' }
   if (medio?.tipo === 'credito')
-    return { titulo: 'Fecha de compra', ayuda: 'Define en qué resumen de la tarjeta entra.' }
+    return {
+      titulo: 'Fecha de compra',
+      ayuda: 'Define en qué resumen de la tarjeta entra. En cuotas, es la fecha de la cuota 1.',
+    }
   return { titulo: 'Fecha de pago' }
 }
 
