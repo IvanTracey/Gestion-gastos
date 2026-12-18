@@ -24,6 +24,7 @@ import {
   totalEsperado,
   rangoDelPeriodo,
   resumenEnUso,
+  rangoDeResumenes,
 } from './tarjetas.js'
 
 const f = (a, m, d, h = 0) => new Date(a, m - 1, d, h)
@@ -461,5 +462,41 @@ describe('"Ese resumen ya lo pagué" (PR #18)', () => {
     const { desde, hasta } = rangoDelPeriodo({ inicio: f(2026, 10, 23), cierre: f(2026, 11, 23) })
     expect(desde).toEqual(new Date(2026, 9, 24))
     expect(hasta).toEqual(new Date(2026, 10, 24))
+  })
+})
+
+describe('qué se lee para los resúmenes (arreglo tras el PR #20)', () => {
+  const visa = { id: 'visa', tipo: 'credito', nombre: 'Visa MP' }
+  // Cierra el 3/1: el período abierto el 18/12 termina el mes que viene.
+  const guardados = [{ id: 'visa-2027-01', medioPagoId: 'visa', fechaCierre: f(2027, 1, 3), fechaVto: f(2027, 1, 13) }]
+  const hoy18 = f(2026, 12, 18)
+  const cuota = (k, fecha) => ({
+    tipo: 'gasto',
+    estado: 'pagado',
+    medioPagoId: 'visa',
+    moneda: 'ARS',
+    monto: 10000,
+    fecha,
+    compra: { id: 'tele', cuota: k, cuotas: 6, total: 60000, fecha: f(2026, 12, 2), pagadasAntes: 0 },
+  })
+
+  it('lee hasta el fin del mes siguiente', () => {
+    expect(rangoDeResumenes(hoy18)).toEqual({ desde: f(2026, 7, 1), hasta: f(2027, 2, 1) })
+    expect(rangoDeResumenes(f(2026, 12, 31)).hasta).toEqual(f(2027, 2, 1))
+  })
+
+  it('una cuota con fecha del mes que viene suma al resumen abierto', () => {
+    // Compra del 2/12 en 6 cuotas: la 1 cae en el resumen que cerró el 3/12 y
+    // la 2 (2/1) en el abierto, que cierra el 3/1.
+    const todas = [cuota(1, f(2026, 12, 2)), cuota(2, f(2027, 1, 2))]
+    const leer = ({ desde, hasta }) => todas.filter((m) => m.fecha >= desde && m.fecha < hasta)
+    const abierto = (movs) => resumenesPendientes([visa], guardados, movs, hoy18).find((r) => r.abierto)
+
+    expect(abierto(leer(rangoDeResumenes(hoy18)))).toMatchObject({
+      periodo: { clave: 'visa-2027-01' },
+      montos: { ARS: 10000, USD: 0 },
+    })
+    // Con el rango viejo (hasta fin de mes) la cuota 2 no se leía y el resumen abierto no aparecía.
+    expect(abierto(leer({ desde: f(2026, 7, 1), hasta: f(2027, 1, 1) }))).toBeUndefined()
   })
 })

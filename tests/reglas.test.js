@@ -474,6 +474,26 @@ describe('Compras en cuotas (PR #20)', () => {
     await expect(lote.commit()).resolves.toBeUndefined()
   })
 
+  // El máximo son 60 cuotas, y editar una compra borra las viejas y crea las
+  // nuevas en el mismo lote. Las reglas tienen un límite de lecturas (getAfter)
+  // por lote: este test confirma que el caso más grande entra.
+  it('acepta 60 cuotas en un lote, y reemplazarlas todas en otro', async () => {
+    const de60 = (k) =>
+      cuota(k, { fecha: k === 1 ? hace(2) : dentroDe(k - 1) }, { id: 'auto', cuotas: 60, total: 1500000 })
+    const crear = writeBatch(db)
+    const refs = []
+    for (let k = 1; k <= 60; k++) {
+      const r = ref()
+      refs.push(r)
+      crear.set(r, de60(k))
+    }
+    await expect(crear.commit()).resolves.toBeUndefined()
+    const editar = writeBatch(db)
+    for (const r of refs) editar.delete(r)
+    for (let k = 1; k <= 60; k++) editar.set(ref(), de60(k))
+    await expect(editar.commit()).resolves.toBeUndefined()
+  })
+
   it('acepta solo las que faltan, si ya había cuotas pagadas', async () => {
     await expect(setDoc(ref(), cuota(5, {}, { pagadasAntes: 4 }))).resolves.toBeUndefined()
     await esperarDenegado(setDoc(ref(), cuota(3, {}, { pagadasAntes: 4 })))

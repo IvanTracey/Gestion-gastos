@@ -30,6 +30,15 @@ export function mismoDiaMeses(fecha, n) {
   return new Date(anio, mes, Math.min(fecha.getDate(), ultimo))
 }
 
+// Qué movimientos hay que leer para calcular los resúmenes (useResumenes):
+// desde 5 meses antes del mes de `hoy` hasta el fin del mes SIGUIENTE. El
+// período abierto puede cerrar el mes que viene (por ejemplo, el 3/1), y desde
+// el PR #20 hay cuotas con fecha futura que caen en él.
+export function rangoDeResumenes(hoy) {
+  const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
+  return { desde: mismoDiaMeses(inicio, -5), hasta: mismoDiaMeses(inicio, 2) }
+}
+
 // Clave de un resumen: una por tarjeta y por mes de vencimiento.
 export function claveResumen(medioId, fechaVto) {
   return `${medioId}-${fechaVto.getFullYear()}-${String(fechaVto.getMonth() + 1).padStart(2, '0')}`

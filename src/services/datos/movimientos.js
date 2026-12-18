@@ -5,7 +5,7 @@
 import {
   deleteField,
   getAggregateFromServer,
-  getDocs,
+  getDocsFromServer,
   increment,
   onSnapshot,
   orderBy,
@@ -301,10 +301,20 @@ export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio
 // `compra.id` (ver cuotas.js). Se crean, se editan y se borran juntos, en un
 // solo lote: o se guardan todas las cuotas o ninguna.
 
-// Las cuotas de una compra, leídas del servidor (o de la copia del celular).
+export const SIN_CONEXION_CUOTAS = 'Necesitás conexión para editar o borrar una compra en cuotas.'
+
+// Las cuotas de una compra, leídas SIEMPRE del servidor. La copia del celular
+// tiene solo lo que alguna pantalla ya leyó (casi nunca las cuotas de dentro de
+// unos meses): si editáramos o borráramos con esa copia, quedarían cuotas
+// sueltas o duplicadas. Sin conexión, falla con un mensaje claro.
 export async function movimientosDeCompra(uid, compraId) {
-  const snap = await getDocs(query(col(uid, 'movimientos'), where('compra.id', '==', compraId)))
-  return snap.docs.map(aObjeto)
+  try {
+    const snap = await getDocsFromServer(query(col(uid, 'movimientos'), where('compra.id', '==', compraId)))
+    return snap.docs.map(aObjeto)
+  } catch (e) {
+    if (e?.code === 'unavailable') throw new Error(SIN_CONEXION_CUOTAS)
+    throw e
+  }
 }
 
 // Guarda una compra con tarjeta en `cuotas` cuotas (o en 1, como un movimiento

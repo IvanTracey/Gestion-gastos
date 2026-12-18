@@ -1,7 +1,13 @@
 import { useCallback } from 'react'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
-import { borrarCompra, borrarMovimiento, restaurarCompra, restaurarMovimiento } from '../services/gastosService.js'
+import {
+  borrarCompra,
+  borrarMovimiento,
+  restaurarCompra,
+  restaurarMovimiento,
+  SIN_CONEXION_CUOTAS,
+} from '../services/gastosService.js'
 
 // Borra un movimiento (escritura optimista) y ofrece "Deshacer" en el aviso.
 // Lo usan Movimientos y la Agenda, así se comporta igual en los dos lugares.
@@ -12,6 +18,11 @@ export function useBorrarMovimiento() {
     (mov) => {
       // Una cuota (PR #20): se borra la compra entera, y "Deshacer" la recupera entera.
       if (mov.compra) {
+        // Hay que leer todas las cuotas del servidor: sin conexión, ni lo intentamos.
+        if (!navigator.onLine) {
+          mostrarAviso({ mensaje: SIN_CONEXION_CUOTAS, error: true })
+          return
+        }
         const borradas = borrarCompra(uid, mov.compra.id)
         borradas.catch((e) => mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }))
         mostrarAviso({

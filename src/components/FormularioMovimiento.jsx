@@ -10,6 +10,7 @@ import {
   guardarCompraEnCuotas,
   movimientosDeCompra,
   MONEDAS,
+  SIN_CONEXION_CUOTAS,
   reactivarCategoria,
   reactivarMedioPago,
   reactivarSubcategoria,
@@ -294,6 +295,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     }
     if (esPendiente && !fechaVto)
       return setError(tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.')
+    // Editar una compra en cuotas necesita leer todas sus cuotas del servidor
+    // (ver movimientosDeCompra). Sin conexión avisamos acá, sin cerrar el formulario.
+    if (original?.compra && !navigator.onLine) return setError(SIN_CONEXION_CUOTAS)
 
     try {
       const estado = esPendiente ? 'pendiente' : 'pagado'
