@@ -555,7 +555,7 @@ describe('Gastos e ingresos fijos', () => {
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ montos: [] })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ aproximado: 'sí' })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ hasta: Timestamp.fromDate(new Date(2026, 0, 1)) })))
-    await esperarDenegado(setDoc(fijoRef('x'), ficha({ medioPagoId: 'visa' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ otroCampo: 'visa' })))
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ concepto: 'x'.repeat(81) })))
   })
 
