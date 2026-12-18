@@ -15,6 +15,7 @@ import { mediosDisponibles } from '../services/opciones.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import ElegirFecha from './ElegirFecha.jsx'
 import { Bloque, Chip, Interruptor } from './Opciones.jsx'
+import { IconFijo } from './Icons.jsx'
 
 // Pagar (o cobrar) un vencimiento de un fijo, desde la Agenda.
 // El monto viene precargado con el de la ficha: en un aproximado, lo último que
@@ -80,7 +81,10 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
   return (
     <form className="form-carga" onSubmit={confirmar} noValidate>
       <p className="texto-suave">
-        ↻ {titulo} · {textoFrecuencia(fijo)}
+        <span className="marca-fijo">
+          <IconFijo />
+        </span>
+        {titulo} · {textoFrecuencia(fijo)}
         <br />
         {vencio ? '! Venció' : esIngreso ? 'Lo esperás' : 'Vence'} el {fechaCorta(item.fechaVto)}
       </p>
@@ -99,7 +103,7 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
         />
         <span className="campo-ayuda">
           {fijo.aproximado
-            ? `Es aproximado: poné lo que ${esIngreso ? 'cobraste' : 'pagaste'} de verdad. La próxima vez te sugerimos este monto.`
+            ? `Es aproximado: poné lo que ${esIngreso ? 'cobraste' : 'pagaste'} de verdad. La próxima vez te sugerimos ese importe.`
             : `El monto de siempre. Si fue otro, corregilo. Moneda: ${item.moneda}.`}
         </span>
       </label>
@@ -169,13 +173,13 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
       {/* Dejar de repetir: dos pasos, como borrar. */}
       {!terminando ? (
         <button type="button" className="boton-texto peligro" onClick={() => setTerminando(true)}>
-          Dejar de repetir
+          Dejar de repetir desde este
         </button>
       ) : (
         <div className="detalle-confirmar" role="alert">
           <p>
-            Desde el {fechaCorta(item.fechaVto)} deja de aparecer en la Agenda. Lo que ya{' '}
-            {esIngreso ? 'cobraste' : 'pagaste'} queda como está.
+            Este {esIngreso ? 'cobro' : 'pago'} (el del {fechaCorta(item.fechaVto)}) y los que siguen dejan de aparecer
+            en la Agenda. Lo que ya {esIngreso ? 'cobraste' : 'pagaste'} queda como está.
           </p>
           <div className="grilla-2">
             <button type="button" className="boton-secundario" onClick={() => setTerminando(false)}>

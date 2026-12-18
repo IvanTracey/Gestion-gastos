@@ -1,3 +1,4 @@
+import { IconFijo } from './Icons.jsx'
 import { fechaCorta, formatearMoneda } from '../services/formato.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
 
@@ -52,10 +53,10 @@ export default function FilaPendiente({ mov, categoriasPorId, onTocar }) {
         <span className="fila-mov-punto" style={{ background: d.color ?? 'var(--borde)' }} aria-hidden="true" />
         <span className="fila-mov-textos">
           <span className="fila-mov-titulo">
-            {/* ↻: se repite (un fijo). */}
+            {/* El alfiler: es un fijo (se repite). */}
             {mov.esFijo && (
-              <span className="marca-fijo" aria-label="Fijo">
-                ↻
+              <span className="marca-fijo" role="img" aria-label="Fijo">
+                <IconFijo />
               </span>
             )}
             {d.titulo}

@@ -41,12 +41,19 @@ export function crearCategoria(uid, { nombre, tipo, color, icono = null, orden =
   return { id, listo }
 }
 
-// Cuántos movimientos usan una categoría, subcategoría o medio de pago.
-// Lo cuenta el servidor sin descargar los movimientos (1 lectura cada 1000).
+// Cuántos movimientos (y fijos) usan una categoría, subcategoría o medio de pago.
+// Lo cuenta el servidor sin descargar nada (1 lectura cada 1000).
 // `campo`: 'categoriaId' | 'subcategoriaId' | 'medioPagoId'. Necesita conexión.
+// Los fijos cuentan: una categoría que solo usa un fijo (todavía sin pagar) no
+// se tiene que borrar, porque el fijo quedaría sin categoría.
 export async function contarUsos(uid, campo, id) {
-  const snap = await getCountFromServer(query(col(uid, 'movimientos'), where(campo, '==', id)))
-  return snap.data().count
+  const [movimientos, fijos] = await Promise.all([
+    getCountFromServer(query(col(uid, 'movimientos'), where(campo, '==', id))),
+    campo === 'medioPagoId'
+      ? null
+      : getCountFromServer(query(col(uid, 'fijos'), where(campo, '==', id))).catch(() => null),
+  ])
+  return movimientos.data().count + (fijos?.data().count ?? 0)
 }
 
 // Renombrar y cambiar el color. No se permiten dos activas del mismo tipo con el mismo nombre.

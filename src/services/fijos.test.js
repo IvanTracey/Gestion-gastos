@@ -82,10 +82,16 @@ describe('montos', () => {
     expect(montoVigente(alquiler, f(2027, 3, 10))).toBe(400000)
   })
 
-  it('un cambio "desde ahora" borra lo que empezaba después; si no cambia, null', () => {
+  it('un cambio vale hasta el próximo que ya estaba cargado; si no cambia, null', () => {
+    // Pagar tarde un vencido viejo no pisa el aumento de marzo.
     expect(montosDesde(alquiler, f(2027, 1, 10), 380000)).toEqual([
       { desde: f(2026, 12, 10), monto: 350000 },
       { desde: f(2027, 1, 10), monto: 380000 },
+      { desde: f(2027, 3, 10), monto: 400000 },
+    ])
+    expect(montosDesde(alquiler, f(2027, 3, 10), 420000)).toEqual([
+      { desde: f(2026, 12, 10), monto: 350000 },
+      { desde: f(2027, 3, 10), monto: 420000 },
     ])
     expect(montosDesde(alquiler, f(2027, 1, 10), 350000)).toBeNull()
   })

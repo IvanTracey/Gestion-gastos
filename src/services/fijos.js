@@ -19,14 +19,15 @@
 import { mismoDiaMeses } from './tarjetas.js'
 import { inicioDeMes, sumarMeses } from './formato.js'
 
+// En orden creciente. La elegida por defecto en el formulario es Mensual.
 export const FRECUENCIAS = [
+  { valor: 'semanal', texto: 'Semanal', dias: 7 },
   { valor: 'mensual', texto: 'Mensual', meses: 1 },
   { valor: 'bimestral', texto: 'Bimestral', meses: 2 },
   { valor: 'trimestral', texto: 'Trimestral', meses: 3 },
   { valor: 'cuatrimestral', texto: 'Cuatrimestral', meses: 4 },
   { valor: 'semestral', texto: 'Semestral', meses: 6 },
   { valor: 'anual', texto: 'Anual', meses: 12 },
-  { valor: 'semanal', texto: 'Semanal', dias: 7 },
 ]
 const PORFRECUENCIA = Object.fromEntries(FRECUENCIAS.map((f) => [f.valor, f]))
 export const VALORES_FRECUENCIA = FRECUENCIAS.map((f) => f.valor)
@@ -85,12 +86,17 @@ export function montoVigente(fijo, fecha) {
   return vigente.monto
 }
 
-// Historial nuevo con `monto` desde `fecha` (se borra lo que empezaba después).
-// null si no cambia nada (el monto ya era ese).
+// Historial nuevo con `monto` desde `fecha` hasta el próximo cambio que ya
+// estaba cargado (ese se conserva). null si no cambia nada.
+// Por qué se conservan los posteriores: si se paga tarde un vencido viejo (la
+// luz de octubre, en diciembre), no tiene que pisar lo pagado en noviembre,
+// que es lo último y lo que se sugiere la próxima vez.
 export function montosDesde(fijo, fecha, monto) {
   if (montoVigente(fijo, fecha) === monto) return null
-  const antes = fijo.montos.filter((m) => soloDia(m.desde) < soloDia(fecha))
-  return [...antes, { desde: fecha, monto }]
+  const dia = soloDia(fecha).getTime()
+  const antes = fijo.montos.filter((m) => soloDia(m.desde).getTime() < dia)
+  const despues = fijo.montos.filter((m) => soloDia(m.desde).getTime() > dia)
+  return [...antes, { desde: fecha, monto }, ...despues]
 }
 
 // Qué vencimientos ya están cubiertos por un movimiento (pagado o agendado aparte).

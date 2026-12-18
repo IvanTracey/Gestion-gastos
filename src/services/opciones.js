@@ -113,7 +113,9 @@ export function planSugeridas(sugeridas, actuales, marcadas) {
 export function textoAlQuitar(usos, que = { nombre: 'la categoría', femenino: true }) {
   const lo = que.femenino ? 'la' : 'lo'
   if (usos === 0) return `Nunca ${lo} usaste: ${que.nombre} se borra.`
-  const movs = usos === 1 ? '1 movimiento' : `${usos} movimientos`
+  // Categorías y subcategorías cuentan también los fijos (ver contarUsos).
+  const cosa = que.conFijos ? ' o fijo' : ''
+  const movs = usos === 1 ? `1 movimiento${cosa}` : `${usos} movimientos${cosa ? ' o fijos' : ''}`
   const seccion = que.femenino ? 'Archivadas' : 'Archivados'
   return `Tiene ${movs}: ${lo} ocultamos de la carga, pero tus movimientos ${lo} conservan. Podés reactivar${lo} desde "${seccion}".`
 }

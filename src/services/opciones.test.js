@@ -161,3 +161,11 @@ describe('planMediosIniciales', () => {
     expect(() => planMediosIniciales([{ id: null, nombre: '  ', tipo: 'cuenta', marcado: true }])).toThrow('sin nombre')
   })
 })
+
+describe('textoAlQuitar con fijos', () => {
+  it('las categorías cuentan también los fijos', () => {
+    const que = { nombre: 'la categoría', femenino: true, conFijos: true }
+    expect(textoAlQuitar(1, que)).toContain('Tiene 1 movimiento o fijo:')
+    expect(textoAlQuitar(3, que)).toContain('Tiene 3 movimientos o fijos:')
+  })
+})

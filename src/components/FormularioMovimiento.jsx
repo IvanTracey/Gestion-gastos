@@ -32,6 +32,7 @@ import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../servic
 import { armarCuotas, cuotasVencidas, OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
 import { agendadoParecido, fijoParecido, FRECUENCIAS, montosDesde, textoFrecuencia } from '../services/fijos.js'
 import { useFijos } from '../hooks/useFijos.js'
+import { IconFijo } from './Icons.jsx'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -566,7 +567,8 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       {pagoDeFijo && (
         <div className="sugerencia-fijo" role="status">
           <span>
-            ¿Es {tipo === 'gasto' ? 'el pago' : 'el cobro'} de “{describir(pagoDeFijo, categoriasPorId, {}).titulo}” (
+            <IconFijo /> ¿Es {tipo === 'gasto' ? 'el pago' : 'el cobro'} de “
+            {describir(pagoDeFijo, categoriasPorId, {}).titulo}” (
             {pagoDeFijo.fechaVto < inicioDeHoy ? 'venció' : 'vence'} el {fechaCorta(pagoDeFijo.fechaVto)},{' '}
             {pagoDeFijo.fijo.aproximado ? '≈ ' : ''}
             {formatearMoneda(pagoDeFijo.monto, pagoDeFijo.moneda)})?
@@ -665,7 +667,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             texto="El monto es aproximado"
             detalle={
               aproximado
-                ? `Cada vez cargás el real y la próxima te sugerimos ese (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}).`
+                ? `Cada vez que cargues el ${tipo === 'gasto' ? 'pago' : 'cobro'}, vas a ingresar el valor real. La próxima vez te sugerimos ese importe (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}).`
                 : 'Prendelo si cambia cada vez (la luz, el gas).'
             }
           />

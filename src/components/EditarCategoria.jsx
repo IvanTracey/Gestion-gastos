@@ -158,7 +158,7 @@ export default function EditarCategoria({ categoriaId, onAviso, onCerrar }) {
       ) : (
         <QuitarOpcion
           texto="Quitar categoría"
-          que={{ nombre: 'la categoría', femenino: true }}
+          que={{ nombre: 'la categoría', femenino: true, conFijos: true }}
           contar={() => contarUsos(uid, 'categoriaId', categoria.id)}
           onQuitar={quitar}
         />
@@ -199,7 +199,7 @@ function EditarSub({ sub, onRenombrar, onQuitar, contar, onCancelar }) {
       {error && <p className="error chico">{error}</p>}
       <QuitarOpcion
         texto="Quitar subcategoría"
-        que={{ nombre: 'la subcategoría', femenino: true }}
+        que={{ nombre: 'la subcategoría', femenino: true, conFijos: true }}
         contar={contar}
         onQuitar={onQuitar}
       />
