@@ -620,7 +620,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
             setEsFijo(activo)
             if (activo) setAgendar(false)
           }}
-          texto={tipo === 'gasto' ? '¿Es un gasto fijo?' : '¿Es un ingreso fijo?'}
+          texto={tipo === 'gasto' ? '¿Estás creando un gasto fijo?' : '¿Estás creando un ingreso fijo?'}
           detalle={
             esFijo
               ? 'Lo cargás una sola vez: aparece solo en la Agenda cada vez que vence, con el monto sugerido.'
@@ -721,10 +721,10 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
                   // error es prenderlo por una compra con tarjeta ("la pago después").
                   agendar
                   ? 'Va a la Agenda, en “A pagar”. Si es una compra con tarjeta, apagalo: la compra entra en el resumen.'
-                  : 'Prendelo para agendar algo que todavía tenés que pagar (por ejemplo, la luz que aún no vence).'
+                  : 'Para un gasto que no se repite y pagás más adelante (por ejemplo, el service del auto). Si se repite, es un gasto fijo.'
                 : agendar
                   ? 'Va a la Agenda, en “A cobrar”, con la fecha en que lo esperás.'
-                  : 'Prendelo para agendar algo que todavía tenés que cobrar (por ejemplo, el sueldo del mes que viene).'
+                  : 'Para un cobro que no se repite y llega más adelante (por ejemplo, un trabajo que te van a pagar). Si se repite, es un ingreso fijo.'
             }
           />
 

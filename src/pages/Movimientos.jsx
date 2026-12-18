@@ -120,9 +120,9 @@ export default function Movimientos() {
   }
 
   const borrarMov = useBorrarMovimiento()
-  function borrar(mov) {
+  function borrar(mov, opciones) {
     setElegido(null)
-    borrarMov(mov)
+    borrarMov(mov, opciones)
   }
 
   return (

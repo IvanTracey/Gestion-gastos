@@ -310,8 +310,8 @@ export default function Agenda() {
             <p className="texto-suave">Cargando…</p>
           ) : aPagar.length === 0 ? (
             <p className="lista-vacia">
-              No tenés pagos agendados. Al cargar un gasto, prendé “Agendar gasto futuro” o, si se repite (alquiler,
-              luz), “¿Es un gasto fijo?”.
+              No tenés pagos agendados. Al cargar un gasto, prendé “Agendar gasto futuro” para uno que no se repite o
+              “¿Estás creando un gasto fijo?” para uno que sí (alquiler, luz).
             </p>
           ) : (
             <ListaPorMes
@@ -338,8 +338,8 @@ export default function Agenda() {
             <p className="texto-suave">Cargando…</p>
           ) : aCobrar.length === 0 ? (
             <p className="lista-vacia">
-              No tenés cobros agendados. Al cargar un ingreso, prendé “Agendar cobro futuro” o, si se repite (el
-              sueldo), “¿Es un ingreso fijo?”.
+              No tenés cobros agendados. Al cargar un ingreso, prendé “Agendar cobro futuro” para uno que no se repite o
+              “¿Estás creando un ingreso fijo?” para uno que sí (el sueldo).
             </p>
           ) : (
             <ListaPorMes

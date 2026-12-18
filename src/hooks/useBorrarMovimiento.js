@@ -3,19 +3,25 @@ import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import {
   borrarCompra,
+  borrarFijo,
   borrarMovimiento,
   restaurarCompra,
+  restaurarFijo,
   restaurarMovimiento,
+  terminarFijo,
   SIN_CONEXION_CUOTAS,
 } from '../services/gastosService.js'
 
 // Borra un movimiento (escritura optimista) y ofrece "Deshacer" en el aviso.
 // Lo usan Movimientos y la Agenda, así se comporta igual en los dos lugares.
+// `dejarDeRepetir` (la ficha de un fijo): además termina el fijo desde el
+// vencimiento que pagaba ese movimiento ("Borrar y dejar de repetir").
 export function useBorrarMovimiento() {
   const { uid } = useDatos()
   const { mostrarAviso } = useAvisos()
   return useCallback(
-    (mov) => {
+    (mov, { dejarDeRepetir = null } = {}) => {
+      const falla = (verbo) => (e) => mostrarAviso({ mensaje: `No se pudo ${verbo}: ${e.message}`, error: true })
       // Una cuota (PR #20): se borra la compra entera, y "Deshacer" la recupera entera.
       if (mov.compra) {
         // Hay que leer todas las cuotas del servidor: sin conexión, ni lo intentamos.
@@ -42,6 +48,29 @@ export function useBorrarMovimiento() {
       borrarMovimiento(uid, mov.id, mov.categoriaId).catch((e) =>
         mostrarAviso({ mensaje: `No se pudo borrar: ${e.message}`, error: true }),
       )
+      if (dejarDeRepetir) {
+        // Desde el primer vencimiento: el fijo no queda con nada, se borra la ficha.
+        // Si no, termina el día anterior a ese vencimiento.
+        const ficha = dejarDeRepetir
+        const vto = mov.fijo.fecha
+        const desdeElPrimero = vto <= ficha.desde
+        const diaAnterior = new Date(vto.getFullYear(), vto.getMonth(), vto.getDate() - 1)
+        ;(desdeElPrimero ? borrarFijo(uid, ficha) : terminarFijo(uid, ficha.id, diaAnterior)).catch(falla('guardar'))
+        mostrarAviso({
+          mensaje: `Borrado: deja de repetirse desde el ${vto.getDate()}/${vto.getMonth() + 1}`,
+          accion: {
+            texto: 'Deshacer',
+            alTocar: () => {
+              restaurarMovimiento(uid, mov).catch(falla('deshacer'))
+              ;(desdeElPrimero ? restaurarFijo(uid, ficha) : terminarFijo(uid, ficha.id, ficha.hasta ?? null)).catch(
+                falla('deshacer'),
+              )
+              mostrarAviso({ mensaje: 'Listo, lo recuperamos.' })
+            },
+          },
+        })
+        return
+      }
       mostrarAviso({
         mensaje:
           mov.tipo === 'ajuste'

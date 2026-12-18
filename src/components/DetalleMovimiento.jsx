@@ -1,4 +1,5 @@
 import ConfirmarBorrado from './ConfirmarBorrado.jsx'
+import { useDatos } from '../context/useDatos.js'
 import { etiquetaDia, fechaCorta, formatearMoneda } from '../services/formato.js'
 import { NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
 import { describir, montoConSigno, textoEstado } from '../services/presentacion.js'
@@ -17,6 +18,11 @@ const NOMBRE_TIPO = {
 // ingresos se pueden editar; los ajustes y pagos de resumen tienen su propio lugar.
 export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, onBorrar, onMarcarPagado, onEditar }) {
   const d = describir(mov, categoriasPorId, mediosPorId)
+  // El pago de un fijo: su ficha (si todavía se repite a esa altura, se puede "dejar de repetir").
+  const { fijos } = useDatos()
+  const ficha = mov.fijo ? fijos.find((f) => f.id === mov.fijo.id) : null
+  const sigueRepitiendo = ficha && (!ficha.hasta || ficha.hasta >= mov.fijo.fecha)
+  const esCobro = mov.tipo === 'ingreso'
 
   const filas = [
     ['Tipo', NOMBRE_TIPO[mov.tipo]],
@@ -76,11 +82,31 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
         </button>
       )}
 
-      {/* Una cuota no se borra sola: se borra la compra entera. */}
-      <ConfirmarBorrado
-        texto={mov.compra ? `Borrar la compra (${mov.compra.cuotas} cuotas)` : undefined}
-        onBorrar={() => onBorrar(mov)}
-      />
+      {/* El pago de un fijo: dos casos distintos. Borrar solo el pago (por ejemplo,
+          se cargó mal) lo devuelve a la Agenda; "Borrar y dejar de repetir" además
+          termina el fijo desde ese vencimiento (por ejemplo, se dio de baja). */}
+      {mov.fijo ? (
+        <>
+          <ConfirmarBorrado
+            texto={esCobro ? 'Borrar este cobro' : 'Borrar este pago'}
+            aviso={`Vuelve a la Agenda como ${esCobro ? 'cobro' : 'pago'} pendiente del ${fechaCorta(mov.fijo.fecha)}.`}
+            onBorrar={() => onBorrar(mov)}
+          />
+          {sigueRepitiendo && (
+            <ConfirmarBorrado
+              texto="Borrar y dejar de repetir"
+              aviso={`Además deja de aparecer en la Agenda desde el ${fechaCorta(mov.fijo.fecha)}. Lo anterior queda como está.`}
+              onBorrar={() => onBorrar(mov, { dejarDeRepetir: ficha })}
+            />
+          )}
+        </>
+      ) : (
+        // Una cuota no se borra sola: se borra la compra entera.
+        <ConfirmarBorrado
+          texto={mov.compra ? `Borrar la compra (${mov.compra.cuotas} cuotas)` : undefined}
+          onBorrar={() => onBorrar(mov)}
+        />
+      )}
     </div>
   )
 }
