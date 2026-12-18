@@ -178,6 +178,7 @@ export const COLUMNAS_MOVIMIENTOS = [
   ['Moneda', 8],
   ['Monto', 13],
   ['Cuota', 8], // "3/12" en las compras en cuotas (PR #20)
+  ['Fijo', 6], // "Sí" si es el pago (o cobro) de un gasto o ingreso fijo
   ['Vence', 12],
   ['Efecto en el saldo', 16],
   ['ID (no modificar)', 22],
@@ -208,6 +209,7 @@ export function hojaMovimientos(movimientos, categorias, medios, hoy = new Date(
       m.moneda,
       numero(m.monto, m.moneda),
       m.compra ? `${m.compra.cuota}/${m.compra.cuotas}` : '',
+      m.fijo ? 'Sí' : '',
       fecha(m.estado === 'pendiente' ? m.fechaVto : null),
       numero(m.impactoSaldo ?? 0, m.moneda),
       m.id,

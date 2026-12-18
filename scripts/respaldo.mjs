@@ -2,7 +2,7 @@
 //   npm run respaldo
 //
 // Entra con tu email y contraseña (como en la app) y baja todo lo tuyo:
-// documento del usuario, movimientos, categorías y medios de pago. Usa las
+// documento del usuario, movimientos, categorías, medios de pago, períodos y fijos. Usa las
 // mismas reglas de seguridad que la app: solo puede leer tus datos.
 // Funciona en el plan gratuito (Spark): solo hace lecturas, una por documento.
 //
@@ -20,7 +20,8 @@ import { collection, doc, getDoc, getDocs, getFirestore, terminate, Timestamp } 
 import { resumirRespaldo } from './resumen-respaldo.mjs'
 
 // periodos: las fechas de cierre y vencimiento de las tarjetas (desde el PR #13).
-const COLECCIONES = ['movimientos', 'categorias', 'mediosPago', 'periodos']
+// fijos: los gastos e ingresos fijos.
+const COLECCIONES = ['movimientos', 'categorias', 'mediosPago', 'periodos', 'fijos']
 
 // Lee el .env del proyecto (las mismas claves que usa la app).
 async function leerEnv() {

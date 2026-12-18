@@ -32,6 +32,14 @@ function FilaResumen({ item, onTocar }) {
   )
 }
 
+// "6, 13, 20 y 27/1": los días de un fijo semanal agrupado.
+function dias(ocurrencias) {
+  const nums = ocurrencias.map((o) => o.fechaVto.getDate())
+  const mes = ocurrencias[0].fechaVto.getMonth() + 1
+  const lista = nums.length > 1 ? `${nums.slice(0, -1).join(', ')} y ${nums.at(-1)}` : `${nums[0]}`
+  return `${lista}/${mes}`
+}
+
 export default function FilaPendiente({ mov, categoriasPorId, onTocar }) {
   if (mov.esResumen) return <FilaResumen item={mov} onTocar={onTocar} />
   const d = describir(mov, categoriasPorId, {})
@@ -43,15 +51,30 @@ export default function FilaPendiente({ mov, categoriasPorId, onTocar }) {
       <button type="button" className="fila-mov" onClick={() => onTocar(mov)}>
         <span className="fila-mov-punto" style={{ background: d.color ?? 'var(--borde)' }} aria-hidden="true" />
         <span className="fila-mov-textos">
-          <span className="fila-mov-titulo">{d.titulo}</span>
+          <span className="fila-mov-titulo">
+            {/* ↻: se repite (un fijo). */}
+            {mov.esFijo && (
+              <span className="marca-fijo" aria-label="Fijo">
+                ↻
+              </span>
+            )}
+            {d.titulo}
+            {mov.agrupado && ` · ${mov.ocurrencias.length} veces`}
+          </span>
           <span className={atrasado ? 'etiqueta-vencido' : 'fila-mov-detalle'}>
             {/* "! Vencido el 9/12" · "Vence el 5/1" · "! Atrasado: esperado el 2/1" · "Esperado el 2/1" */}
-            {mov.tipo === 'ingreso'
-              ? `${atrasado ? '! Atrasado: esperado' : 'Esperado'} el ${fechaCorta(mov.fechaVto)}`
-              : `${atrasado ? '! Vencido' : 'Vence'} el ${fechaCorta(mov.fechaVto)}`}
+            {mov.agrupado
+              ? `${atrasado ? '! Vencidos' : mov.tipo === 'ingreso' ? 'Esperados' : 'Vencen'} el ${dias(mov.ocurrencias)}`
+              : mov.tipo === 'ingreso'
+                ? `${atrasado ? '! Atrasado: esperado' : 'Esperado'} el ${fechaCorta(mov.fechaVto)}`
+                : `${atrasado ? '! Vencido' : 'Vence'} el ${fechaCorta(mov.fechaVto)}`}
           </span>
         </span>
-        <span className={`fila-mov-monto ${mov.tipo === 'ingreso' ? 'positivo' : ''}`}>{montoConSigno(mov)}</span>
+        <span className={`fila-mov-monto ${mov.tipo === 'ingreso' ? 'positivo' : ''}`}>
+          {/* ≈: monto aproximado (lo último que se pagó). */}
+          {mov.esFijo && mov.fijo.aproximado && '≈ '}
+          {montoConSigno(mov)}
+        </span>
       </button>
     </li>
   )

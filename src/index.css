@@ -265,6 +265,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 8px 10px;
 }
 
+.boton-texto.peligro { color: var(--peligro); }
+
+/* Gastos e ingresos fijos: la marca ↻ en la Agenda y la pregunta "¿Es el pago de…?" del formulario. */
+.marca-fijo { color: var(--texto-suave); margin-right: 4px; }
+.sugerencia-fijo {
+  border: 1px solid var(--acento-fuerte);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lista-ocurrencias { display: flex; flex-direction: column; gap: 8px; }
+
 .enlace { color: var(--acento); text-decoration: none; text-align: center; }
 .centrado { text-align: center; }
 .error { color: var(--peligro); font-size: 0.9rem; }

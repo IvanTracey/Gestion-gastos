@@ -120,6 +120,10 @@ describe('Carpeta ajena', () => {
     await esperarDenegado(addDoc(collection(db, 'users', beto.uid, 'movimientos'), movimientoValido()))
   })
 
+  it('Ana NO puede leer los fijos de Beto', async () => {
+    await esperarDenegado(getDoc(doc(db, 'users', beto.uid, 'fijos', 'luz')))
+  })
+
   it('Ana NO puede crear colecciones que no existen en el modelo', async () => {
     await esperarDenegado(addDoc(collection(db, 'users', ana.uid, 'cualquierCosa'), { x: 1 }))
   })
@@ -512,6 +516,64 @@ describe('Compras en cuotas (PR #20)', () => {
     const comun = cuota(2)
     delete comun.compra
     await esperarDenegado(setDoc(ref(), comun))
+  })
+})
+
+describe('Gastos e ingresos fijos', () => {
+  const fijoRef = (id = 'luz') => doc(db, 'users', ana.uid, 'fijos', id)
+  const ficha = (datos = {}) => ({
+    tipo: 'gasto',
+    concepto: 'Luz',
+    categoriaId: 'g-servicios',
+    subcategoriaId: null,
+    moneda: 'ARS',
+    aproximado: true,
+    frecuencia: 'mensual',
+    desde: Timestamp.fromDate(new Date(2027, 0, 10)),
+    hasta: null,
+    montos: [{ desde: Timestamp.fromDate(new Date(2027, 0, 10)), monto: 45000 }],
+    omitidos: [],
+    creadoEn: Timestamp.now(),
+    ...datos,
+  })
+  const pagoDeFijo = (datos = {}) => ({
+    ...movimientoValido(),
+    fijo: { id: 'luz', fecha: Timestamp.fromDate(new Date(2027, 0, 10)) },
+    ...datos,
+  })
+
+  it('acepta una ficha válida, y omitir, terminar o cambiar el monto', async () => {
+    await expect(setDoc(fijoRef(), ficha())).resolves.toBeUndefined()
+    await expect(updateDoc(fijoRef(), { omitidos: ['2027-02-10'] })).resolves.toBeUndefined()
+    await expect(updateDoc(fijoRef(), { hasta: Timestamp.fromDate(new Date(2027, 5, 10)) })).resolves.toBeUndefined()
+    await expect(updateDoc(fijoRef(), { montos: [...ficha().montos, ficha().montos[0]] })).resolves.toBeUndefined()
+  })
+
+  it('rechaza fichas con datos que no cierran', async () => {
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ frecuencia: 'quincenal' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ tipo: 'ajuste' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ montos: [] })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ aproximado: 'sí' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ hasta: Timestamp.fromDate(new Date(2026, 0, 1)) })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ medioPagoId: 'visa' })))
+    await esperarDenegado(setDoc(fijoRef('x'), ficha({ concepto: 'x'.repeat(81) })))
+  })
+
+  it('un gasto fijo no se convierte en ingreso', async () => {
+    await setDoc(fijoRef('alquiler'), ficha())
+    await esperarDenegado(updateDoc(fijoRef('alquiler'), { tipo: 'ingreso' }))
+  })
+
+  it('el pago de un fijo dice qué vencimiento cubre', async () => {
+    const movs = collection(db, 'users', ana.uid, 'movimientos')
+    await expect(addDoc(movs, pagoDeFijo())).resolves.toBeDefined()
+    await expect(
+      addDoc(movs, pagoDeFijo({ tipo: 'ingreso', impactoSaldo: 1500, medioPagoId: 'efectivo' })),
+    ).resolves.toBeDefined()
+    await esperarDenegado(addDoc(movs, pagoDeFijo({ fijo: { id: 'luz' } })))
+    await esperarDenegado(addDoc(movs, pagoDeFijo({ fijo: { id: 'luz', fecha: 'el 10' } })))
+    await esperarDenegado(addDoc(movs, pagoDeFijo({ fijo: { id: 'luz', fecha: Timestamp.now(), extra: 1 } })))
+    await esperarDenegado(addDoc(movs, pagoDeFijo({ tipo: 'ajuste', impactoSaldo: 1500, medioPagoId: null })))
   })
 })
 

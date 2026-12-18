@@ -28,6 +28,7 @@ export function describir(mov, categoriasPorId, mediosPorId) {
       mov.concepto ? subcategoria?.nombre : null,
       medio?.nombre,
       textoCuota(mov), // "cuota 3/12" (PR #20)
+      mov.fijo ? 'fijo' : null, // el pago (o cobro) de un gasto o ingreso fijo
     ]
       .filter(Boolean)
       .join(' · '),

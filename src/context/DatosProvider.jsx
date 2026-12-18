@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { db } from '../firebase/config.js'
 import {
   escucharCategorias,
+  escucharFijos,
   escucharMediosPago,
   escucharPeriodos,
   escucharUsuario,
@@ -11,7 +12,7 @@ import { DatosContext } from './datosContext.js'
 import { useAuth } from './useAuth.js'
 
 // Escucha en vivo las categorías, los medios de pago, los períodos de las
-// tarjetas y el documento del usuario. Así el formulario de carga abre al instante (los datos ya están en
+// tarjetas, los fijos y el documento del usuario. Así el formulario de carga abre al instante (los datos ya están en
 // memoria) y cualquier cambio, incluso desde otro dispositivo, se ve enseguida.
 export function DatosProvider({ children }) {
   const { usuario } = useAuth()
@@ -19,6 +20,7 @@ export function DatosProvider({ children }) {
   const [categorias, setCategorias] = useState(null) // null = todavía cargando
   const [mediosPago, setMediosPago] = useState(null)
   const [periodos, setPeriodos] = useState(null)
+  const [fijos, setFijos] = useState(null)
   const [perfil, setPerfil] = useState(null)
   const [error, setError] = useState('')
   // Cambiar este número vuelve a ejecutar el efecto de abajo: así se reintenta.
@@ -44,6 +46,11 @@ export function DatosProvider({ children }) {
         console.error('No se pudieron cargar los períodos de las tarjetas', e)
         setPeriodos([])
       }),
+      // Los fijos, igual: si fallan (reglas sin publicar), la app sigue sin ellos.
+      escucharFijos(uid, setFijos, (e) => {
+        console.error('No se pudieron cargar los fijos', e)
+        setFijos([])
+      }),
       escucharUsuario(uid, setPerfil, alFallar),
     ]
     // Al salir (cerrar sesión), dejamos de escuchar todo.
@@ -55,6 +62,7 @@ export function DatosProvider({ children }) {
     setCategorias(null)
     setMediosPago(null)
     setPeriodos(null)
+    setFijos(null)
     setPerfil(null)
     setError('')
     setIntento((n) => n + 1)
@@ -65,8 +73,9 @@ export function DatosProvider({ children }) {
     categorias: categorias ?? [],
     mediosPago: mediosPago ?? [],
     periodos: periodos ?? [],
+    fijos: fijos ?? [],
     perfil: perfil ?? {},
-    cargando: categorias === null || mediosPago === null || periodos === null || perfil === null,
+    cargando: categorias === null || mediosPago === null || periodos === null || fijos === null || perfil === null,
     error,
     reintentar,
   }

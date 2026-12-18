@@ -51,6 +51,17 @@ function validarMovimiento(m) {
     if (esFutura(m.compra.fecha)) throw new Error('La fecha de la compra no puede ser futura.')
   } else if (m.estado === 'pagado' && esFutura(m.fecha))
     throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
+  // Pago (o cobro) de un fijo: dice qué vencimiento cubre.
+  if (m.fijo && (!['gasto', 'ingreso'].includes(m.tipo) || !m.fijo.id || !(m.fijo.fecha instanceof Date)))
+    throw new Error('Solo un gasto o un ingreso puede ser de un fijo')
+}
+
+// Fechas que van dentro de otros campos (cuotas y fijos), de Date a Timestamp.
+function fechasInternas(datos) {
+  if (datos.compra?.fecha instanceof Date)
+    datos.compra = { ...datos.compra, fecha: Timestamp.fromDate(datos.compra.fecha) }
+  if (datos.fijo?.fecha instanceof Date) datos.fijo = { ...datos.fijo, fecha: Timestamp.fromDate(datos.fijo.fecha) }
+  return datos
 }
 
 // Arma el documento tal como se guarda: fechas como Timestamp e impactoSaldo
@@ -64,8 +75,7 @@ export function aDocumento(movimiento, medio) {
     fechaVto: movimiento.fechaVto ? Timestamp.fromDate(movimiento.fechaVto) : null,
     impactoSaldo: calcularImpactoSaldo(movimiento, medio),
   }
-  if (movimiento.compra) documento.compra = { ...movimiento.compra, fecha: Timestamp.fromDate(movimiento.compra.fecha) }
-  return documento
+  return fechasInternas(documento)
 }
 
 // Datos para actualizar un movimiento existente: el documento final (validado
@@ -191,7 +201,9 @@ export function registrarAjustes(uid, diferencias, { terminarBienvenida = false 
 // - recuerda los últimos valores elegidos, para precargar el formulario.
 // `medio` es el medio de pago elegido (hace falta su tipo para el impactoSaldo).
 // Devuelve { id, listo } (ver "escrituras optimistas" arriba).
-export function crearMovimiento(uid, datos, { medio = null } = {}) {
+// `montosFijo` ({ id, montos }): si es el pago de un fijo cargado con "+" y
+// cambió su monto, el historial nuevo de la ficha (en el mismo lote).
+export function crearMovimiento(uid, datos, { medio = null, montosFijo = null } = {}) {
   const movimiento = {
     concepto: '',
     categoriaId: null,
@@ -208,6 +220,11 @@ export function crearMovimiento(uid, datos, { medio = null } = {}) {
 
   if (movimiento.categoriaId) {
     lote.update(docRef(uid, 'categorias', movimiento.categoriaId), { usos: increment(1) })
+  }
+  if (montosFijo) {
+    lote.update(docRef(uid, 'fijos', montosFijo.id), {
+      montos: montosFijo.montos.map((m) => ({ desde: Timestamp.fromDate(m.desde), monto: m.monto })),
+    })
   }
   if (movimiento.tipo === 'gasto' || movimiento.tipo === 'ingreso') {
     // merge: true actualiza solo estos campos sin pisar el resto del documento.
@@ -255,8 +272,7 @@ export function restaurarMovimiento(uid, mov) {
   for (const clave of ['fecha', 'fechaVto', 'fechaCierre', 'creadoEn']) {
     if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
   }
-  if (datos.compra?.fecha instanceof Date)
-    datos.compra = { ...datos.compra, fecha: Timestamp.fromDate(datos.compra.fecha) }
+  fechasInternas(datos)
   const lote = writeBatch(db)
   lote.set(docRef(uid, 'movimientos', mov.id), datos)
   if (mov.categoriaId) lote.update(docRef(uid, 'categorias', mov.categoriaId), { usos: increment(1) })
@@ -411,8 +427,7 @@ export function restaurarCompra(uid, cuotas) {
     for (const clave of ['fecha', 'fechaVto', 'creadoEn']) {
       if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
     }
-    if (datos.compra?.fecha instanceof Date)
-      datos.compra = { ...datos.compra, fecha: Timestamp.fromDate(datos.compra.fecha) }
+    fechasInternas(datos)
     lote.set(docRef(uid, 'movimientos', mov.id), datos)
   }
   const categoriaId = cuotas[0]?.categoriaId

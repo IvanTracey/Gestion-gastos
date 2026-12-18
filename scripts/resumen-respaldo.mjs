@@ -74,6 +74,7 @@ export function resumirRespaldo(r, hoy = new Date()) {
   )
   // Los respaldos anteriores al PR #15 no traen los períodos de las tarjetas.
   if (r.periodos) lineas.push(`Resúmenes de tarjeta con fechas cargadas: ${r.periodos.length}`)
+  if (r.fijos) lineas.push(`Gastos e ingresos fijos: ${r.fijos.length}`)
   return lineas
 }
 

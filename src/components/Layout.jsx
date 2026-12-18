@@ -10,7 +10,7 @@ import ElegirCategorias from '../pages/ElegirCategorias.jsx'
 import ElegirMedios from '../pages/ElegirMedios.jsx'
 import SaldoInicial from '../pages/SaldoInicial.jsx'
 import { firebaseConfigurado } from '../firebase/config.js'
-import { deshacerCompra, deshacerMovimiento } from '../services/gastosService.js'
+import { deshacerCompra, deshacerFijo, deshacerMovimiento, deshacerPagoFijo } from '../services/gastosService.js'
 
 const TEXTO_GUARDADO = {
   gasto: { pagado: 'Gasto guardado', pendiente: 'Pago agendado' },
@@ -30,8 +30,43 @@ export default function Layout() {
 
   // El formulario ya guardó en el celular: cerramos el panel y ofrecemos deshacer.
   // `ids` y `cuotas`: una compra en cuotas (PR #20); "Deshacer" borra todas.
-  function alGuardar({ id, ids, cuotas, tipo, estado, categoriaId, listo }) {
+  // `fijo`: se creó un gasto o ingreso fijo; "Deshacer" lo borra (y vuelve lo agendado que reemplazó).
+  // `deFijo`: el pago de un fijo cargado con "+"; "Deshacer" también vuelve su monto como estaba.
+  function alGuardar({ id, ids, cuotas, tipo, estado, categoriaId, listo, fijo, deFijo }) {
     setCargaAbierta(false)
+    const falla = (e) => mostrarAviso({ mensaje: `No se pudo deshacer: ${e.message}`, error: true })
+    if (fijo) {
+      mostrarAviso({
+        mensaje: `${tipo === 'gasto' ? 'Gasto' : 'Ingreso'} fijo guardado: lo vas a ver en la Agenda`,
+        accion: {
+          texto: 'Deshacer',
+          alTocar: () => {
+            deshacerFijo(uid, fijo).catch(falla)
+            mostrarAviso({ mensaje: 'Listo, no se guardó.' })
+          },
+        },
+      })
+      listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
+      return
+    }
+    if (deFijo?.montosAntes) {
+      mostrarAviso({
+        mensaje: TEXTO_GUARDADO[tipo][estado],
+        accion: {
+          texto: 'Deshacer',
+          alTocar: () => {
+            deshacerPagoFijo(uid, {
+              ids: [id],
+              fijo: { id: deFijo.fijo.id, categoriaId },
+              montosAntes: deFijo.montosAntes,
+            }).catch(falla)
+            mostrarAviso({ mensaje: 'Listo, no se guardó.' })
+          },
+        },
+      })
+      listo.catch((e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }))
+      return
+    }
     mostrarAviso({
       mensaje: ids ? `Compra en ${cuotas} cuotas guardada` : TEXTO_GUARDADO[tipo][estado],
       accion: {

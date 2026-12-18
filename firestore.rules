@@ -55,7 +55,7 @@ service cloud.firestore {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
-          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada', 'compra'])
+          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada', 'compra', 'fijo'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste', 'descuento']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
@@ -75,6 +75,11 @@ service cloud.firestore {
         // que caen; lo que no puede ser futuro es la compra (ver compraValida).
         && (d.estado == 'pendiente' || d.fecha <= request.time + duration.value(1, 'd') || 'compra' in d)
         && (!('compra' in d) || compraValida(uid, d))
+        // Pago (o cobro) de un fijo: qué fijo y qué vencimiento cubre.
+        && (!('fijo' in d) || (d.tipo in ['gasto', 'ingreso'] && d.fijo is map
+            && d.fijo.keys().hasOnly(['id', 'fecha']) && d.fijo.keys().hasAll(['id', 'fecha'])
+            && d.fijo.id is string && d.fijo.id.size() > 0 && d.fijo.id.size() <= 64
+            && d.fijo.fecha is timestamp))
         && impactoCorrecto(uid, d)
         && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
         && (d.tipo != 'descuento' || descuentoValido(uid, d))
@@ -175,6 +180,30 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(uid)/mediosPago/$(d.medioPagoId)).data.tipo == 'credito';
     }
 
+    // ---------------- Gastos e ingresos fijos ----------------
+
+    // La ficha de un fijo (los de cada mes no se guardan: se calculan).
+    // montos: el historial [{ desde, monto }]; omitidos: los "este mes no"
+    // ("2027-01-10"). Las reglas no pueden revisar cada elemento de una lista:
+    // eso lo hace la app; acá se limita el tamaño.
+    function fijoValido(d) {
+      return d.keys().hasOnly(['tipo', 'concepto', 'categoriaId', 'subcategoriaId', 'moneda', 'aproximado',
+          'frecuencia', 'desde', 'hasta', 'montos', 'omitidos', 'creadoEn'])
+        && d.keys().hasAll(['tipo', 'categoriaId', 'moneda', 'aproximado', 'frecuencia', 'desde', 'montos', 'omitidos'])
+        && d.tipo in ['gasto', 'ingreso']
+        && d.moneda in ['ARS', 'USD']
+        && textoOpcional(d, 'concepto', 80)
+        && d.categoriaId is string && d.categoriaId.size() > 0 && d.categoriaId.size() <= 64
+        && textoOpcional(d, 'subcategoriaId', 64)
+        && d.aproximado is bool
+        && d.frecuencia in ['semanal', 'mensual', 'bimestral', 'trimestral', 'cuatrimestral', 'semestral', 'anual']
+        && d.desde is timestamp
+        && (d.get('hasta', null) == null || (d.hasta is timestamp && d.hasta >= d.desde))
+        && d.montos is list && d.montos.size() > 0 && d.montos.size() <= 500
+        && d.omitidos is list && d.omitidos.size() <= 500
+        && (!('creadoEn' in d) || d.creadoEn is timestamp);
+    }
+
     // ---------------- Documento del usuario ----------------
 
     // Nombre, pasos de la bienvenida, última carga (para precargar el
@@ -252,6 +281,14 @@ service cloud.firestore {
         allow read: if esDueno(uid);
         allow create, update: if esDueno(uid) && periodoValido(uid, id, request.resource.data);
         allow delete: if esDueno(uid);
+      }
+
+      // Gastos e ingresos fijos. El tipo (gasto o ingreso) no cambia.
+      match /fijos/{id} {
+        allow read, delete: if esDueno(uid);
+        allow create: if esDueno(uid) && fijoValido(request.resource.data);
+        allow update: if esDueno(uid) && fijoValido(request.resource.data)
+          && request.resource.data.tipo == resource.data.tipo;
       }
 
       // Cualquier otra carpeta (por ejemplo, una que la app todavía no usa)

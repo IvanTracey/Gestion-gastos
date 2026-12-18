@@ -9,6 +9,7 @@
 //   users/{uid}/categorias      → categorías de gastos e ingresos
 //   users/{uid}/mediosPago      → efectivo, dinero en cuenta o crédito
 //   users/{uid}/periodos        → fechas de cierre y vencimiento de las tarjetas
+//   users/{uid}/fijos           → gastos e ingresos fijos (alquiler, luz, sueldo…)
 //
 // Escrituras "optimistas": las funciones que crean cosas devuelven el id al
 // instante y una promesa `listo` que se cumple cuando el servidor confirma.
@@ -26,3 +27,4 @@ export * from './datos/movimientos.js'
 export * from './datos/categorias.js'
 export * from './datos/mediosPago.js'
 export * from './datos/periodos.js'
+export * from './datos/fijos.js'

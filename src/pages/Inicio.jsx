@@ -27,6 +27,7 @@ import { resumenPorCategoria } from '../services/presentacion.js'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
 import { useHoy } from '../hooks/useHoy.js'
 import { useResumenes } from '../hooks/useResumenes.js'
+import { useFijos } from '../hooks/useFijos.js'
 
 const VACIO = []
 
@@ -175,7 +176,12 @@ export default function Inicio() {
   const conTarjeta = useMemo(() => totalComprasCredito(delMes, mediosPago, moneda), [delMes, mediosPago, moneda])
   // Los resúmenes de tarjeta cuentan como un pago más, en el mes en que vencen.
   const { resumenes } = useResumenes(hoy)
-  const conResumenes = useMemo(() => [...pendientes, ...resumenes], [pendientes, resumenes])
+  // Y los gastos e ingresos fijos, cada uno en el mes en que vence.
+  const { pendientes: fijosPendientes } = useFijos(hoy)
+  const conResumenes = useMemo(
+    () => [...pendientes, ...resumenes, ...fijosPendientes],
+    [pendientes, resumenes, fijosPendientes],
+  )
   const porMes = useMemo(() => pendientesPorMes(conResumenes, moneda, hoy), [conResumenes, moneda, hoy])
   // Parte de tarjetas en lo que vence el mes que viene y después: no restan del
   // libre, pero el "i" lo informa con números.

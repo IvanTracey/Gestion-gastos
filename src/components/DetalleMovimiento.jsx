@@ -38,6 +38,8 @@ export default function DetalleMovimiento({ mov, categoriasPorId, mediosPorId, o
     ['Estado', textoEstado(mov)],
     [mov.estado === 'pendiente' ? 'Cargado' : 'Fecha', etiquetaDia(mov.fecha)],
     [mov.tipo === 'ingreso' ? 'Esperado' : 'Vence', mov.fechaVto ? fechaCorta(mov.fechaVto) : null],
+    // Gasto o ingreso fijo: qué vencimiento cubre (si se borra, vuelve a la Agenda).
+    ['Fijo', mov.fijo ? `Corresponde al vencimiento del ${fechaCorta(mov.fijo.fecha)}` : null],
     // Cuotas (PR #20): de qué compra es esta cuota.
     ['Cuota', mov.compra ? `${mov.compra.cuota} de ${mov.compra.cuotas}` : null],
     ['Total de la compra', mov.compra ? formatearMoneda(mov.compra.total, mov.moneda) : null],

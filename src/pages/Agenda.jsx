@@ -10,7 +10,20 @@ import ConfirmarResumen from '../components/ConfirmarResumen.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { grupoDeVencimiento, totalACobrar, totalAPagar } from '../services/calculos.js'
-import { escucharPendientes, marcarResumenPagadoAntes, obtenerSaldos } from '../services/gastosService.js'
+import {
+  borrarFijo,
+  deshacerPagoFijo,
+  escucharPendientes,
+  marcarResumenPagadoAntes,
+  obtenerSaldos,
+  omitirVencimientos,
+  restaurarFijo,
+  terminarFijo,
+} from '../services/gastosService.js'
+import { agruparSemanales, vencidosDelFijo } from '../services/fijos.js'
+import { fechaCorta, formatearMoneda } from '../services/formato.js'
+import { useFijos } from '../hooks/useFijos.js'
+import PagarFijo from '../components/PagarFijo.jsx'
 import { comprasPorPeriodo, conAnteriores, faltanFechasTarjeta, necesitaConfirmar } from '../services/tarjetas.js'
 import { useHoy } from '../hooks/useHoy.js'
 import { useResumenes } from '../hooks/useResumenes.js'
@@ -50,6 +63,10 @@ export default function Agenda() {
   const hoy = useHoy() // se actualiza si la app queda abierta de un día para otro
   // Tarjetas: compras y pagos de los últimos meses, y los resúmenes que faltan pagar.
   const { movimientos: compras, tarjetas, resumenes } = useResumenes(hoy)
+  // Gastos e ingresos fijos: los vencimientos sin pagar, calculados de cada ficha.
+  const { pendientes: fijosPendientes } = useFijos(hoy)
+  const [fijoElegido, setFijoElegido] = useState(null) // un vencimiento de un fijo, para pagarlo
+  const [semanas, setSemanas] = useState(null) // un fijo semanal agrupado: elegir cuál
   // Panel de un período ({ medio, periodo, datos }; sin periodo = cargar fechas)
   // y panel para pagar un resumen (el item de "A pagar").
   const [resumen, setResumen] = useState(null)
@@ -87,11 +104,15 @@ export default function Agenda() {
     if (location.hash === '#tarjetas') navegar('/agenda?ver=tarjetas', { replace: true })
   }, [location.hash, navegar])
 
-  // Lo agendado más los resúmenes de tarjeta (un pago más, en el mes en que vence).
-  const conResumenes = useMemo(() => [...(pendientes ?? []), ...resumenes], [pendientes, resumenes])
+  // Lo agendado más los resúmenes de tarjeta (un pago más, en el mes en que vence)
+  // y los vencimientos de los fijos.
+  const conResumenes = useMemo(
+    () => [...(pendientes ?? []), ...resumenes, ...fijosPendientes],
+    [pendientes, resumenes, fijosPendientes],
+  )
   // Avisos en las pestañas: algo vencido o atrasado, o tarjetas sin fechas.
   const vencidoPagar = hayVencido(conResumenes, hoy, 'pagar')
-  const vencidoCobrar = hayVencido(pendientes, hoy, 'cobrar')
+  const vencidoCobrar = hayVencido(conResumenes, hoy, 'cobrar')
   const tarjetasSinFechas = tarjetas.some((m) => faltanFechasTarjeta(m, periodos))
 
   useEffect(() => {
@@ -116,6 +137,8 @@ export default function Agenda() {
   // confirmar se confirma primero (PR #18); si no, se paga (junto con el saldo
   // anterior sin pagar, si hay).
   function tocarItem(item) {
+    if (item.agrupado) return setSemanas(item)
+    if (item.esFijo) return setFijoElegido(item)
     if (!item.esResumen) return setElegido(item)
     if (necesitaConfirmar(item)) return setConfirmando(item)
     setPagando(conAnteriores(item))
@@ -165,10 +188,68 @@ export default function Agenda() {
       accion: { texto: 'Deshacer', alTocar: () => marcarResumenPagadoAntes(uid, item.periodo, false).catch(falla) },
     })
   }
-  const aCobrar = useMemo(
-    () => (pendientes ?? []).filter((m) => m.tipo === 'ingreso').sort(porVencimiento),
-    [pendientes],
-  )
+  const aCobrar = useMemo(() => conResumenes.filter((m) => m.tipo === 'ingreso').sort(porVencimiento), [conResumenes])
+  // Los fijos semanales van en un solo renglón por mes ("Inglés · 4 veces").
+  const grupoDe = useCallback((m) => grupoDeVencimiento(m.fechaVto, hoy), [hoy])
+  const filasPagar = useMemo(() => agruparSemanales(aPagar, grupoDe), [aPagar, grupoDe])
+  const filasCobrar = useMemo(() => agruparSemanales(aCobrar, grupoDe), [aCobrar, grupoDe])
+
+  // ----- Fijos -----
+  const falla = (e) => mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true })
+  const cerrarFijo = () => setFijoElegido(null)
+
+  function alPagarFijo({ ids, listo, montosAntes, cantidad }) {
+    const { fijo, tipo } = fijoElegido
+    cerrarFijo()
+    const esIngreso = tipo === 'ingreso'
+    mostrarAviso({
+      mensaje:
+        cantidad > 1
+          ? `${cantidad} ${esIngreso ? 'cobros' : 'pagos'} registrados`
+          : esIngreso
+            ? 'Marcado como cobrado'
+            : 'Marcado como pagado',
+      accion: {
+        texto: 'Deshacer',
+        alTocar: () => {
+          deshacerPagoFijo(uid, { ids, fijo, montosAntes }).catch(falla)
+          mostrarAviso({ mensaje: 'Listo, lo volvimos atrás.' })
+        },
+      },
+    })
+    listo.then(() => setVersion((v) => v + 1)).catch(falla)
+  }
+
+  function alOmitir(claves) {
+    const { fijo } = fijoElegido
+    cerrarFijo()
+    omitirVencimientos(uid, fijo.id, claves).catch(falla)
+    mostrarAviso({
+      mensaje: claves.length === 1 ? 'Listo, ese no va' : `Listo, sacamos ${claves.length} vencidos`,
+      accion: { texto: 'Deshacer', alTocar: () => omitirVencimientos(uid, fijo.id, claves, true).catch(falla) },
+    })
+  }
+
+  // "Dejar de repetir" desde este vencimiento. Si es el primero, el fijo no
+  // llegó a usarse: se borra la ficha.
+  function alTerminar() {
+    const { fijo, fechaVto } = fijoElegido
+    cerrarFijo()
+    if (fechaVto <= fijo.desde) {
+      borrarFijo(uid, fijo).catch(falla)
+      mostrarAviso({
+        mensaje: 'Fijo borrado',
+        accion: { texto: 'Deshacer', alTocar: () => restaurarFijo(uid, fijo).catch(falla) },
+      })
+      return
+    }
+    const diaAnterior = new Date(fechaVto.getFullYear(), fechaVto.getMonth(), fechaVto.getDate() - 1)
+    terminarFijo(uid, fijo.id, diaAnterior).catch(falla)
+    mostrarAviso({
+      mensaje: `Deja de repetirse desde el ${fechaCorta(fechaVto)}`,
+      accion: { texto: 'Deshacer', alTocar: () => terminarFijo(uid, fijo.id, fijo.hasta ?? null).catch(falla) },
+    })
+  }
   const cerrar = useCallback(() => {
     setElegido(null)
     setEditando(false)
@@ -229,11 +310,12 @@ export default function Agenda() {
             <p className="texto-suave">Cargando…</p>
           ) : aPagar.length === 0 ? (
             <p className="lista-vacia">
-              No tenés pagos agendados. Para agendar uno, prendé “Lo pago más adelante” al cargarlo.
+              No tenés pagos agendados. Al cargar un gasto, prendé “Agendar gasto futuro” o, si se repite (alquiler,
+              luz), “¿Es un gasto fijo?”.
             </p>
           ) : (
             <ListaPorMes
-              movs={aPagar}
+              movs={filasPagar}
               tipo="pagar"
               hoy={hoy}
               categoriasPorId={categoriasPorId}
@@ -256,15 +338,16 @@ export default function Agenda() {
             <p className="texto-suave">Cargando…</p>
           ) : aCobrar.length === 0 ? (
             <p className="lista-vacia">
-              No tenés cobros agendados. Para agendar uno, prendé “Lo cobro más adelante” al cargarlo.
+              No tenés cobros agendados. Al cargar un ingreso, prendé “Agendar cobro futuro” o, si se repite (el
+              sueldo), “¿Es un ingreso fijo?”.
             </p>
           ) : (
             <ListaPorMes
-              movs={aCobrar}
+              movs={filasCobrar}
               tipo="cobrar"
               hoy={hoy}
               categoriasPorId={categoriasPorId}
-              onTocar={setElegido}
+              onTocar={tocarItem}
               sumar={totalACobrar}
             />
           )}
@@ -360,6 +443,45 @@ export default function Agenda() {
             onYaPagado={yaEstabaPagado}
             onListo={() => setResumen(null)}
           />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        abierto={Boolean(fijoElegido)}
+        onCerrar={cerrarFijo}
+        titulo={fijoElegido?.tipo === 'ingreso' ? 'Cobrar ingreso fijo' : 'Pagar gasto fijo'}
+      >
+        {fijoElegido && (
+          <PagarFijo
+            key={fijoElegido.id}
+            item={fijoElegido}
+            vencidos={vencidosDelFijo(fijosPendientes, fijoElegido.fijo.id, hoy)}
+            onPagado={alPagarFijo}
+            onOmitir={alOmitir}
+            onTerminar={alTerminar}
+          />
+        )}
+      </BottomSheet>
+
+      {/* Un fijo semanal agrupado: primero se elige cuál de las semanas. */}
+      <BottomSheet abierto={Boolean(semanas)} onCerrar={() => setSemanas(null)} titulo="¿Cuál de las semanas?">
+        {semanas && (
+          <div className="lista-ocurrencias">
+            {semanas.ocurrencias.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className="boton-secundario"
+                onClick={() => {
+                  setSemanas(null)
+                  setFijoElegido(o)
+                }}
+              >
+                {o.fechaVto < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()) ? '! ' : ''}El{' '}
+                {fechaCorta(o.fechaVto)} · {formatearMoneda(o.monto, o.moneda)}
+              </button>
+            ))}
+          </div>
         )}
       </BottomSheet>
 

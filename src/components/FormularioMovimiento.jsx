@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useDatos } from '../context/useDatos.js'
 import {
   crearCategoria,
+  crearFijo,
   crearMedioPago,
   actualizarMovimiento,
   crearMovimiento,
   crearSubcategoria,
   escucharMovimientos,
+  escucharPendientes,
   guardarCompraEnCuotas,
   movimientosDeCompra,
   MONEDAS,
@@ -28,6 +30,8 @@ import {
 } from '../services/formato.js'
 import { rangoDelPeriodo, resumenEnUso, resumenVencidoDeCompra } from '../services/tarjetas.js'
 import { armarCuotas, cuotasVencidas, OPCIONES_CUOTAS, validarCuotas, valoresDeCuotas } from '../services/cuotas.js'
+import { agendadoParecido, fijoParecido, FRECUENCIAS, montosDesde, textoFrecuencia } from '../services/fijos.js'
+import { useFijos } from '../hooks/useFijos.js'
 import {
   buscarPorNombre,
   colorSiguiente,
@@ -35,7 +39,7 @@ import {
   opcionesVisibles,
   ordenarCategorias,
 } from '../services/opciones.js'
-import { textosFecha } from '../services/presentacion.js'
+import { describir, textosFecha } from '../services/presentacion.js'
 import CrearMedioPago from './CrearMedioPago.jsx'
 import CrearOpcion from './CrearOpcion.jsx'
 import ElegirFecha from './ElegirFecha.jsx'
@@ -117,6 +121,21 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   )
   const [yaPague, setYaPague] = useState((inicial.pagadasAntes ?? 0) > 0)
   const [pagadasTexto, setPagadasTexto] = useState(inicial.pagadasAntes ? String(inicial.pagadasAntes) : '')
+  // Gasto o ingreso fijo: se guarda una ficha y aparece solo en la Agenda cada
+  // vez que vence (ver fijos.js). Solo al cargar algo nuevo.
+  const [esFijo, setEsFijo] = useState(false)
+  const [frecuencia, setFrecuencia] = useState('mensual')
+  const [primerVto, setPrimerVto] = useState(hoyTexto) // desde cuándo: todo fijo arranca en esta fecha
+  const [aproximado, setAproximado] = useState(false)
+  const [yaPagoFijoElegido, setYaPagoFijoElegido] = useState(null) // null: según la fecha
+  const [reemplazar, setReemplazar] = useState(null) // lo agendado igual: ¿es este? null = sin responder
+  const [pendientesAgenda, setPendientesAgenda] = useState([])
+  // "¿Es el pago de Luz?": el id del vencimiento si dijo que sí, `no-{id}` si dijo que no.
+  const [respuestaFijo, setRespuestaFijo] = useState(null)
+  const [cambioMonto, setCambioMonto] = useState(null) // ¿cambió el monto del fijo desde ahora?
+  const [hoyForm] = useState(() => new Date())
+  const [inicioDeHoy] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)))
+  const { pendientes: fijosPendientes } = useFijos(hoyForm, { activo: !original })
 
   // Qué se está creando en línea: null | 'categoria' | 'subcategoria' | 'medio'
   const [creando, setCreando] = useState(null)
@@ -138,8 +157,31 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const esPendiente = agendar
   const fechaTextos = textosFecha(tipo, medioElegido)
   // En cuotas: solo un gasto ya hecho con tarjeta de crédito.
-  const puedeCuotas = tipo === 'gasto' && !esPendiente && medioElegido?.tipo === 'credito'
+  const puedeCuotas = tipo === 'gasto' && !esPendiente && !esFijo && medioElegido?.tipo === 'credito'
   const cuotasElegidas = !puedeCuotas ? 1 : cuotasOtra === null ? cuotas : Number(cuotasOtra)
+  const categoriasPorId = Object.fromEntries(categorias.map((c) => [c.id, c]))
+
+  // ----- Fijos -----
+  const fechaPrimerVto = primerVto ? fechaDesdeInput(primerVto) : null
+  const primerYaPaso = Boolean(primerVto) && primerVto <= hoyTexto
+  // Si el primero es hoy, lo más probable es que se esté cargando porque se pagó.
+  const yaPagoFijo = esFijo && primerYaPaso && (yaPagoFijoElegido ?? primerVto === hoyTexto)
+  // Al crear un fijo: ¿ya había algo agendado a mano igual, en el mismo mes?
+  useEffect(() => {
+    if (!esFijo || !uid) return
+    return escucharPendientes(uid, setPendientesAgenda, () => setPendientesAgenda([]))
+  }, [esFijo, uid])
+  const agendadoIgual = esFijo
+    ? agendadoParecido(pendientesAgenda, { tipo, categoriaId, subcategoriaId }, fechaPrimerVto)
+    : null
+  // Al cargar algo con "+": ¿es el pago de un fijo que todavía no se pagó?
+  const pagoDeFijo =
+    !original && !esFijo && !agendar && cuotasElegidas === 1
+      ? fijoParecido(fijosPendientes, { tipo, categoriaId, subcategoriaId }, hoyForm)
+      : null
+  const vinculado = Boolean(pagoDeFijo) && respuestaFijo === pagoDeFijo.id
+  const montoNum = parsearMonto(montoTexto)
+  const montoCambiado = vinculado && !pagoDeFijo.fijo.aproximado && montoNum > 0 && montoNum !== pagoDeFijo.monto
 
   // Fecha de la compra, si ya es válida (para las fechas de las cuotas y la sugerencia).
   const fechaCompra = (() => {
@@ -164,7 +206,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && mostrarYaPague && yaPague ? Number(pagadasTexto || 0) : 0
   const resumenVencido = (() => {
     // En cuotas, lo ya pagado se indica con "Ya pagué algunas cuotas".
-    if (tipo !== 'gasto' || esPendiente || medioElegido?.tipo !== 'credito' || cuotasElegidas > 1) return null
+    if (tipo !== 'gasto' || esPendiente || esFijo || medioElegido?.tipo !== 'credito' || cuotasElegidas > 1) return null
     try {
       return resumenVencidoDeCompra(medioElegido, periodos, resolverFecha(cuando, fechaOtra))
     } catch {
@@ -290,6 +332,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     const monto = parsearMonto(montoTexto)
     if (!(monto > 0)) return setError('Ingresá el monto.')
     if (!categoriaId) return setError('Elegí una categoría.')
+    if (esFijo) return guardarFijo(monto)
+    if (montoCambiado && cambioMonto === null)
+      return setError('Contanos si el monto del fijo cambió desde ahora o fue solo esta vez.')
     if (!esPendiente && !medioPagoId) {
       return setError(tipo === 'gasto' ? 'Elegí con qué pagaste.' : 'Elegí dónde entró la plata.')
     }
@@ -339,6 +384,18 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       if (original) {
         const listo = actualizarMovimiento(uid, original, datos, { medio })
         onGuardado({ id: original.id, tipo, estado, categoriaId, listo, editado: true })
+      } else if (vinculado) {
+        // El pago (o cobro) de un fijo: cubre ese vencimiento. En un aproximado,
+        // la próxima vez se sugiere este monto; en uno fijo, si cambió desde ahora.
+        const { fijo, fechaVto } = pagoDeFijo
+        datos.fijo = { id: fijo.id, fecha: fechaVto }
+        if (!datos.concepto) datos.concepto = fijo.concepto ?? ''
+        const montos = fijo.aproximado || cambioMonto ? montosDesde(fijo, fechaVto, monto) : null
+        const { id, listo } = crearMovimiento(uid, datos, {
+          medio,
+          montosFijo: montos ? { id: fijo.id, montos } : null,
+        })
+        onGuardado({ id, tipo, estado, categoriaId, listo, deFijo: { fijo, montosAntes: montos ? fijo.montos : null } })
       } else {
         const { id, listo } = crearMovimiento(uid, datos, { medio })
         onGuardado({ id, tipo, estado, categoriaId, listo })
@@ -347,6 +404,60 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       setError(err.message)
     }
   }
+
+  // Guarda un fijo nuevo: la ficha y, si ya se pagó el primero, ese pago.
+  function guardarFijo(monto) {
+    if (!fechaPrimerVto) return setError(tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.')
+    if (yaPagoFijo && !medioElegido)
+      return setError(tipo === 'gasto' ? 'Elegí con qué lo pagaste.' : 'Elegí dónde entró la plata.')
+    if (agendadoIgual && reemplazar === null)
+      return setError('Contanos si lo que ya tenías agendado es este mismo fijo.')
+    try {
+      const reemplaza = agendadoIgual && reemplazar ? agendadoIgual : null
+      const { id, movId, listo } = crearFijo(
+        uid,
+        {
+          tipo,
+          monto,
+          moneda,
+          concepto: concepto.trim(),
+          categoriaId,
+          subcategoriaId,
+          aproximado,
+          frecuencia,
+          desde: fechaPrimerVto,
+        },
+        { pagado: yaPagoFijo ? { medio: medioElegido, fecha: fechaPrimerVto } : null, reemplaza },
+      )
+      onGuardado({ tipo, listo, fijo: { id, movId, categoriaId, reemplazado: reemplaza } })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // Los medios de pago (chips + "Nuevo"): en el gasto común y en el primer pago de un fijo.
+  const bloqueMedio = (
+    <Bloque titulo={tipo === 'gasto' ? 'Medio de pago' : '¿Dónde entró la plata?'} nota={notas.medio}>
+      <div className="chips">
+        {medios.map((m) => (
+          <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
+            {m.nombre}
+            {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+            {m.archivado && <span className="chip-detalle">archivado</span>}
+          </Chip>
+        ))}
+        {creando !== 'medio' && (
+          <Chip className="chip-nueva" onClick={() => setCreando('medio')}>
+            + Nuevo
+          </Chip>
+        )}
+      </div>
+      {creando === 'medio' && (
+        <CrearMedioPago permitirCredito={tipo === 'gasto'} onCrear={nuevoMedio} onCancelar={() => setCreando(null)} />
+      )}
+    </Bloque>
+  )
+  const plata = (n) => formatearMoneda(n, moneda)
 
   return (
     <form className="form-carga" onSubmit={guardar} noValidate>
@@ -451,113 +562,238 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
         />
       </label>
 
-      {/* Las opciones se despliegan según esta elección: si se agenda, solo
-          hace falta la fecha; si ya se pagó, el medio y la fecha. */}
-      <Interruptor
-        activo={agendar}
-        onCambiar={setAgendar}
-        // "Agendar" y no "lo pago más adelante": una compra con tarjeta también
-        // se paga más adelante, pero ya es un gasto hecho (va con la tarjeta).
-        texto={tipo === 'gasto' ? 'Agendar gasto futuro' : 'Agendar cobro futuro'}
-        detalle={
-          tipo === 'gasto'
-            ? // La advertencia de la tarjeta va solo con el switch prendido: el
-              // error es prenderlo por una compra con tarjeta ("la pago después").
-              agendar
-              ? 'Va a la Agenda, en “A pagar”. Si es una compra con tarjeta, apagalo: la compra entra en el resumen.'
-              : 'Prendelo para agendar algo que todavía tenés que pagar (por ejemplo, la luz que aún no vence).'
-            : agendar
-              ? 'Va a la Agenda, en “A cobrar”, con la fecha en que lo esperás.'
-              : 'Prendelo para agendar algo que todavía tenés que cobrar (por ejemplo, el sueldo del mes que viene).'
-        }
-      />
-
-      {esPendiente ? (
-        <label className="campo">
-          <span>{tipo === 'gasto' ? 'Vence el' : 'Lo cobrás el'}</span>
-          <input type="date" value={fechaVto} onChange={(e) => setFechaVto(e.target.value)} />
-          {fechaVto && fechaVto < hoyTexto && (
-            <span className="campo-ayuda alerta">
-              Esa fecha ya pasó: va a quedar como {tipo === 'gasto' ? 'vencido' : 'atrasado'}.
+      {/* ¿Es el pago de un fijo que todavía no se pagó? Así no queda dos veces. */}
+      {pagoDeFijo && (
+        <div className="sugerencia-fijo" role="status">
+          <span>
+            ¿Es {tipo === 'gasto' ? 'el pago' : 'el cobro'} de “{describir(pagoDeFijo, categoriasPorId, {}).titulo}” (
+            {pagoDeFijo.fechaVto < inicioDeHoy ? 'venció' : 'vence'} el {fechaCorta(pagoDeFijo.fechaVto)},{' '}
+            {pagoDeFijo.fijo.aproximado ? '≈ ' : ''}
+            {formatearMoneda(pagoDeFijo.monto, pagoDeFijo.moneda)})?
+          </span>
+          <div className="chips">
+            <Chip
+              activo={vinculado}
+              onClick={() => {
+                setRespuestaFijo(pagoDeFijo.id)
+                setCambioMonto(null)
+                if (!montoTexto) setMontoTexto(montoATexto(pagoDeFijo.monto))
+                if (moneda !== pagoDeFijo.moneda) setMoneda(pagoDeFijo.moneda)
+              }}
+            >
+              Sí, es ese
+            </Chip>
+            <Chip
+              activo={respuestaFijo === `no-${pagoDeFijo.id}`}
+              onClick={() => setRespuestaFijo(`no-${pagoDeFijo.id}`)}
+            >
+              No, es otro
+            </Chip>
+          </div>
+          {vinculado && (
+            <span className="campo-ayuda">
+              Queda {tipo === 'gasto' ? 'pagado' : 'cobrado'} ese vencimiento y sale de la Agenda.
+              {pagoDeFijo.fijo.aproximado && ' La próxima vez te sugerimos este monto.'}
             </span>
           )}
-        </label>
-      ) : (
+          {montoCambiado && (
+            <>
+              <span>¿Cambió el monto? Antes era {formatearMoneda(pagoDeFijo.monto, pagoDeFijo.moneda)}.</span>
+              <div className="chips">
+                <Chip activo={cambioMonto === true} onClick={() => setCambioMonto(true)}>
+                  Sí, desde ahora
+                </Chip>
+                <Chip activo={cambioMonto === false} onClick={() => setCambioMonto(false)}>
+                  No, solo esta vez
+                </Chip>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Fijo: se carga una vez y aparece solo cada vez que vence. */}
+      {!original && (
+        <Interruptor
+          activo={esFijo}
+          onCambiar={(activo) => {
+            setEsFijo(activo)
+            if (activo) setAgendar(false)
+          }}
+          texto={tipo === 'gasto' ? '¿Es un gasto fijo?' : '¿Es un ingreso fijo?'}
+          detalle={
+            esFijo
+              ? 'Lo cargás una sola vez: aparece solo en la Agenda cada vez que vence, con el monto sugerido.'
+              : tipo === 'gasto'
+                ? 'Prendelo si se repite (el alquiler, la luz, el gimnasio).'
+                : 'Prendelo si se repite (el sueldo, un alquiler que cobrás).'
+          }
+        />
+      )}
+
+      {esFijo ? (
         <>
-          <Bloque titulo={tipo === 'gasto' ? 'Medio de pago' : '¿Dónde entró la plata?'} nota={notas.medio}>
+          <Bloque titulo="¿Cada cuánto?">
             <div className="chips">
-              {medios.map((m) => (
-                <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
-                  {m.nombre}
-                  {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
-                  {m.archivado && <span className="chip-detalle">archivado</span>}
+              {FRECUENCIAS.map((f) => (
+                <Chip key={f.valor} activo={frecuencia === f.valor} onClick={() => setFrecuencia(f.valor)}>
+                  {f.texto}
                 </Chip>
               ))}
-              {creando !== 'medio' && (
-                <Chip className="chip-nueva" onClick={() => setCreando('medio')}>
-                  + Nuevo
-                </Chip>
-              )}
             </div>
-            {creando === 'medio' && (
-              <CrearMedioPago
-                permitirCredito={tipo === 'gasto'}
-                onCrear={nuevoMedio}
-                onCancelar={() => setCreando(null)}
-              />
-            )}
           </Bloque>
 
-          <ElegirFecha
-            titulo={fechaTextos.titulo}
-            ayuda={fechaTextos.ayuda}
-            cuando={cuando}
-            onCuando={setCuando}
-            fechaOtra={fechaOtra}
-            onFechaOtra={setFechaOtra}
-            maximo={hoyTexto}
+          <label className="campo">
+            <span>
+              {frecuencia === 'semanal'
+                ? '¿Cuándo es el próximo?'
+                : tipo === 'gasto'
+                  ? '¿Cuándo vence el próximo?'
+                  : '¿Cuándo lo cobrás?'}
+            </span>
+            <input type="date" value={primerVto} onChange={(e) => setPrimerVto(e.target.value)} />
+            {fechaPrimerVto && (
+              <span className="campo-ayuda">
+                {textoFrecuencia({ frecuencia, desde: fechaPrimerVto })}, desde el {fechaCorta(fechaPrimerVto)}.
+              </span>
+            )}
+          </label>
+
+          <Interruptor
+            activo={aproximado}
+            onCambiar={setAproximado}
+            texto="El monto es aproximado"
+            detalle={
+              aproximado
+                ? `Cada vez cargás el real y la próxima te sugerimos ese (arranca con ${montoNum > 0 ? plata(montoNum) : 'el de arriba'}).`
+                : 'Prendelo si cambia cada vez (la luz, el gas).'
+            }
           />
 
-          {resumenVencido && (
+          {/* Si el primero ya llegó (hoy o antes), puede que ya esté pagado. */}
+          {primerYaPaso && (
             <Interruptor
-              activo={yaPagada}
-              onCambiar={setYaPagadaElegida}
-              texto="Ese resumen ya lo pagué"
+              activo={yaPagoFijo}
+              onCambiar={setYaPagoFijoElegido}
+              texto={tipo === 'gasto' ? 'Este ya lo pagué' : 'Este ya lo cobré'}
               detalle={
-                yaPagada
-                  ? `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y queda como pagada. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`
-                  : `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y se suma a lo que falta pagar. Si ese resumen ya lo pagaste, marcalo.`
+                yaPagoFijo
+                  ? `Se guarda ${tipo === 'gasto' ? 'pagado' : 'cobrado'} el del ${fechaCorta(fechaPrimerVto)}; el próximo aparece en la Agenda.`
+                  : `El del ${fechaCorta(fechaPrimerVto)} queda en la Agenda${primerVto < hoyTexto ? (tipo === 'gasto' ? ', vencido' : ', atrasado') : ''}.`
               }
             />
           )}
+          {yaPagoFijo && bloqueMedio}
 
-          {/* Las cuotas van después de la fecha: sus fechas y la sugerencia de
+          {/* Lo agendado a mano que parece este mismo fijo: se reemplaza, así no queda dos veces. */}
+          {agendadoIgual && (
+            <div className="sugerencia-fijo" role="status">
+              <span>
+                Ya tenés agendado “{describir(agendadoIgual, categoriasPorId, {}).titulo}” para el{' '}
+                {fechaCorta(agendadoIgual.fechaVto)} ({formatearMoneda(agendadoIgual.monto, agendadoIgual.moneda)}). ¿Es
+                este mismo?
+              </span>
+              <div className="chips">
+                <Chip activo={reemplazar === true} onClick={() => setReemplazar(true)}>
+                  Sí, reemplazarlo
+                </Chip>
+                <Chip activo={reemplazar === false} onClick={() => setReemplazar(false)}>
+                  No, es otro
+                </Chip>
+              </div>
+              {reemplazar && <span className="campo-ayuda">Se borra lo agendado y queda el fijo en su lugar.</span>}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Las opciones se despliegan según esta elección: si se agenda, solo
+          hace falta la fecha; si ya se pagó, el medio y la fecha. */}
+          <Interruptor
+            activo={agendar}
+            onCambiar={setAgendar}
+            // "Agendar" y no "lo pago más adelante": una compra con tarjeta también
+            // se paga más adelante, pero ya es un gasto hecho (va con la tarjeta).
+            texto={tipo === 'gasto' ? 'Agendar gasto futuro' : 'Agendar cobro futuro'}
+            detalle={
+              tipo === 'gasto'
+                ? // La advertencia de la tarjeta va solo con el switch prendido: el
+                  // error es prenderlo por una compra con tarjeta ("la pago después").
+                  agendar
+                  ? 'Va a la Agenda, en “A pagar”. Si es una compra con tarjeta, apagalo: la compra entra en el resumen.'
+                  : 'Prendelo para agendar algo que todavía tenés que pagar (por ejemplo, la luz que aún no vence).'
+                : agendar
+                  ? 'Va a la Agenda, en “A cobrar”, con la fecha en que lo esperás.'
+                  : 'Prendelo para agendar algo que todavía tenés que cobrar (por ejemplo, el sueldo del mes que viene).'
+            }
+          />
+
+          {esPendiente ? (
+            <label className="campo">
+              <span>{tipo === 'gasto' ? 'Vence el' : 'Lo cobrás el'}</span>
+              <input type="date" value={fechaVto} onChange={(e) => setFechaVto(e.target.value)} />
+              {fechaVto && fechaVto < hoyTexto && (
+                <span className="campo-ayuda alerta">
+                  Esa fecha ya pasó: va a quedar como {tipo === 'gasto' ? 'vencido' : 'atrasado'}.
+                </span>
+              )}
+            </label>
+          ) : (
+            <>
+              {bloqueMedio}
+
+              <ElegirFecha
+                titulo={fechaTextos.titulo}
+                ayuda={fechaTextos.ayuda}
+                cuando={cuando}
+                onCuando={setCuando}
+                fechaOtra={fechaOtra}
+                onFechaOtra={setFechaOtra}
+                maximo={hoyTexto}
+              />
+
+              {resumenVencido && (
+                <Interruptor
+                  activo={yaPagada}
+                  onCambiar={setYaPagadaElegida}
+                  texto="Ese resumen ya lo pagué"
+                  detalle={
+                    yaPagada
+                      ? `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y queda como pagada. Si todavía no lo pagaste, desmarcalo y va a aparecer en A pagar.`
+                      : `La compra entra en el resumen que venció el ${fechaCorta(resumenVencido.vto)} y se suma a lo que falta pagar. Si ese resumen ya lo pagaste, marcalo.`
+                  }
+                />
+              )}
+
+              {/* Las cuotas van después de la fecha: sus fechas y la sugerencia de
               cuántas ya pagaste salen de la fecha de compra. */}
-          {puedeCuotas && (
-            <BloqueCuotas
-              cuotas={cuotas}
-              cuotasOtra={cuotasOtra}
-              cuotasElegidas={cuotasElegidas}
-              onCuotas={(n) => {
-                setCuotas(n)
-                setCuotasOtra(null)
-              }}
-              onOtra={setCuotasOtra}
-              monto={parsearMonto(montoTexto)}
-              moneda={moneda}
-              yaPague={yaPague}
-              onYaPague={(activo) => {
-                setYaPague(activo)
-                // Al prenderlo, propone las que caen en resúmenes ya vencidos.
-                if (activo && !pagadasTexto && sugeridas > 0) setPagadasTexto(String(sugeridas))
-              }}
-              sugeridas={sugeridas}
-              fechaCompra={fechaCompra}
-              mostrarYaPague={mostrarYaPague}
-              pagadasTexto={pagadasTexto}
-              onPagadas={setPagadasTexto}
-              pagadasAntes={pagadasAntes}
-            />
+              {puedeCuotas && (
+                <BloqueCuotas
+                  cuotas={cuotas}
+                  cuotasOtra={cuotasOtra}
+                  cuotasElegidas={cuotasElegidas}
+                  onCuotas={(n) => {
+                    setCuotas(n)
+                    setCuotasOtra(null)
+                  }}
+                  onOtra={setCuotasOtra}
+                  monto={parsearMonto(montoTexto)}
+                  moneda={moneda}
+                  yaPague={yaPague}
+                  onYaPague={(activo) => {
+                    setYaPague(activo)
+                    // Al prenderlo, propone las que caen en resúmenes ya vencidos.
+                    if (activo && !pagadasTexto && sugeridas > 0) setPagadasTexto(String(sugeridas))
+                  }}
+                  sugeridas={sugeridas}
+                  fechaCompra={fechaCompra}
+                  mostrarYaPague={mostrarYaPague}
+                  pagadasTexto={pagadasTexto}
+                  onPagadas={setPagadasTexto}
+                  pagadasAntes={pagadasAntes}
+                />
+              )}
+            </>
           )}
         </>
       )}
@@ -571,13 +807,17 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
       <button type="submit" className="boton-primario">
         {original
           ? 'Guardar cambios'
-          : esPendiente
+          : esFijo
             ? tipo === 'gasto'
-              ? 'Agendar pago'
-              : 'Agendar cobro'
-            : tipo === 'gasto'
-              ? 'Guardar gasto'
-              : 'Guardar ingreso'}
+              ? 'Guardar gasto fijo'
+              : 'Guardar ingreso fijo'
+            : esPendiente
+              ? tipo === 'gasto'
+                ? 'Agendar pago'
+                : 'Agendar cobro'
+              : tipo === 'gasto'
+                ? 'Guardar gasto'
+                : 'Guardar ingreso'}
       </button>
     </form>
   )

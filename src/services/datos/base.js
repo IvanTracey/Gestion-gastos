@@ -27,6 +27,13 @@ export function aObjeto(snap) {
   }
   // Cuotas (PR #20): la fecha de la compra va dentro de `compra`.
   if (datos.compra?.fecha instanceof Timestamp) datos.compra = { ...datos.compra, fecha: datos.compra.fecha.toDate() }
+  // Fijos: el vencimiento que cubre un movimiento, y las fechas de la ficha.
+  if (datos.fijo?.fecha instanceof Timestamp) datos.fijo = { ...datos.fijo, fecha: datos.fijo.fecha.toDate() }
+  for (const clave of ['desde', 'hasta']) {
+    if (datos[clave] instanceof Timestamp) datos[clave] = datos[clave].toDate()
+  }
+  if (Array.isArray(datos.montos))
+    datos.montos = datos.montos.map((m) => (m.desde instanceof Timestamp ? { ...m, desde: m.desde.toDate() } : m))
   return { id: snap.id, ...datos }
 }
 

@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest'
+import {
+  agendadoParecido,
+  agruparSemanales,
+  claveDia,
+  fijoParecido,
+  montosDesde,
+  montoVigente,
+  ocurrenciasEntre,
+  pendientesDeFijos,
+  textoFrecuencia,
+  validarFijo,
+  vencidosDelFijo,
+} from './fijos.js'
+
+const f = (a, m, d) => new Date(a, m - 1, d)
+const hoy = f(2026, 12, 18)
+
+const fijo = (datos = {}) => ({
+  id: 'luz',
+  tipo: 'gasto',
+  concepto: 'Luz',
+  categoriaId: 'g-servicios',
+  subcategoriaId: null,
+  moneda: 'ARS',
+  aproximado: true,
+  frecuencia: 'mensual',
+  desde: f(2026, 12, 10),
+  hasta: null,
+  montos: [{ desde: f(2026, 12, 10), monto: 45000 }],
+  omitidos: [],
+  ...datos,
+})
+const pagoDe = (id, fecha) => ({ tipo: 'gasto', estado: 'pagado', fijo: { id, fecha } })
+
+describe('vencimientos', () => {
+  it('mensual: el mismo día; el 31 cae el último día de los meses cortos', () => {
+    const lista = ocurrenciasEntre(fijo({ desde: f(2027, 1, 31) }), f(2027, 1, 1), f(2027, 5, 1))
+    expect(lista.map(claveDia)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'])
+  })
+
+  it('bimestral, anual y semanal', () => {
+    expect(ocurrenciasEntre(fijo({ frecuencia: 'bimestral' }), f(2026, 12, 1), f(2027, 7, 1)).map(claveDia)).toEqual([
+      '2026-12-10',
+      '2027-02-10',
+      '2027-04-10',
+      '2027-06-10',
+    ])
+    expect(ocurrenciasEntre(fijo({ frecuencia: 'anual' }), f(2026, 1, 1), f(2028, 1, 1)).map(claveDia)).toEqual([
+      '2026-12-10',
+      '2027-12-10',
+    ])
+    // Lunes 7/12/2026: de 7 en 7, aunque se pregunte mucho después del primero.
+    expect(
+      ocurrenciasEntre(fijo({ frecuencia: 'semanal', desde: f(2026, 12, 7) }), f(2027, 2, 1), f(2027, 2, 16)).map(
+        claveDia,
+      ),
+    ).toEqual(['2027-02-01', '2027-02-08', '2027-02-15'])
+  })
+
+  it('respeta el primero y el último', () => {
+    const conFin = fijo({ hasta: f(2027, 2, 10) })
+    expect(ocurrenciasEntre(conFin, f(2026, 1, 1), f(2028, 1, 1)).map(claveDia)).toEqual([
+      '2026-12-10',
+      '2027-01-10',
+      '2027-02-10',
+    ])
+  })
+})
+
+describe('montos', () => {
+  const alquiler = fijo({
+    aproximado: false,
+    montos: [
+      { desde: f(2026, 12, 10), monto: 350000 },
+      { desde: f(2027, 3, 10), monto: 400000 },
+    ],
+  })
+
+  it('vale el último que ya empezó', () => {
+    expect(montoVigente(alquiler, f(2027, 2, 10))).toBe(350000)
+    expect(montoVigente(alquiler, f(2027, 3, 10))).toBe(400000)
+  })
+
+  it('un cambio "desde ahora" borra lo que empezaba después; si no cambia, null', () => {
+    expect(montosDesde(alquiler, f(2027, 1, 10), 380000)).toEqual([
+      { desde: f(2026, 12, 10), monto: 350000 },
+      { desde: f(2027, 1, 10), monto: 380000 },
+    ])
+    expect(montosDesde(alquiler, f(2027, 1, 10), 350000)).toBeNull()
+  })
+})
+
+describe('lo que falta pagar', () => {
+  it('de 6 meses atrás a fin del mes que viene, sin lo pagado ni lo omitido', () => {
+    const luz = fijo({ desde: f(2026, 10, 10), omitidos: ['2026-11-10'] })
+    const items = pendientesDeFijos([luz], [pagoDe('luz', f(2026, 10, 10))], hoy)
+    expect(items.map((i) => i.clave)).toEqual(['2026-12-10', '2027-01-10'])
+    expect(items[0]).toMatchObject({ esFijo: true, tipo: 'gasto', estado: 'pendiente', monto: 45000 })
+    expect(items[0].fechaVto).toEqual(f(2026, 12, 10))
+  })
+
+  it('un anual que vence más adelante igual aparece (en "Más adelante")', () => {
+    const seguro = fijo({ id: 'seguro', frecuencia: 'anual', desde: f(2027, 6, 5) })
+    expect(pendientesDeFijos([seguro], [], hoy).map((i) => i.clave)).toEqual(['2027-06-05'])
+  })
+
+  it('los vencidos del mismo fijo, para pagarlos o descartarlos juntos', () => {
+    const items = pendientesDeFijos([fijo({ desde: f(2026, 9, 10) })], [], hoy)
+    expect(vencidosDelFijo(items, 'luz', hoy).map((i) => i.clave)).toEqual([
+      '2026-09-10',
+      '2026-10-10',
+      '2026-11-10',
+      '2026-12-10',
+    ])
+  })
+})
+
+describe('semanales en un renglón', () => {
+  it('junta los del mismo fijo y grupo, y suma', () => {
+    const ingles = fijo({ id: 'ingles', frecuencia: 'semanal', desde: f(2026, 12, 21), aproximado: false })
+    ingles.montos = [{ desde: f(2026, 12, 21), monto: 20000 }]
+    const items = pendientesDeFijos([ingles], [], hoy)
+    const grupoDe = (i) => (i.fechaVto < f(2027, 1, 1) ? 'actual' : 'siguiente')
+    const filas = agruparSemanales(items, grupoDe)
+    expect(filas.map((x) => [x.agrupado ?? false, x.ocurrencias?.length ?? 1, x.monto])).toEqual([
+      [true, 2, 40000],
+      [true, 4, 80000],
+    ])
+  })
+})
+
+describe('parecidos (para no duplicar)', () => {
+  it('al cargar con "+": el fijo sin pagar de este mes o vencido, de la misma categoría', () => {
+    const items = pendientesDeFijos([fijo()], [], hoy)
+    expect(fijoParecido(items, { tipo: 'gasto', categoriaId: 'g-servicios' }, hoy)?.clave).toBe('2026-12-10')
+    expect(fijoParecido(items, { tipo: 'gasto', categoriaId: 'g-casa' }, hoy)).toBeNull()
+    expect(fijoParecido(items, { tipo: 'ingreso', categoriaId: 'g-servicios' }, hoy)).toBeNull()
+  })
+
+  it('al crear un fijo: lo agendado a mano en el mismo mes', () => {
+    const agendado = {
+      id: 'a1',
+      tipo: 'gasto',
+      estado: 'pendiente',
+      categoriaId: 'g-servicios',
+      fechaVto: f(2027, 1, 12),
+    }
+    const datos = { tipo: 'gasto', categoriaId: 'g-servicios', subcategoriaId: null }
+    expect(agendadoParecido([agendado], datos, f(2027, 1, 10))?.id).toBe('a1')
+    expect(agendadoParecido([agendado], datos, f(2027, 2, 10))).toBeNull()
+  })
+})
+
+describe('textos y validación', () => {
+  it('cada cuánto', () => {
+    expect(textoFrecuencia({ frecuencia: 'mensual', desde: f(2027, 1, 10) })).toBe('Todos los meses, el 10')
+    expect(textoFrecuencia({ frecuencia: 'bimestral', desde: f(2027, 1, 10) })).toBe('Cada 2 meses, el 10')
+    expect(textoFrecuencia({ frecuencia: 'semanal', desde: f(2026, 12, 21) })).toBe('Todos los lunes')
+    expect(textoFrecuencia({ frecuencia: 'anual', desde: f(2027, 3, 10) })).toBe('Todos los años, el 10/3')
+  })
+
+  it('pide lo necesario', () => {
+    const ok = { tipo: 'gasto', monto: 1, moneda: 'ARS', categoriaId: 'x', frecuencia: 'mensual', desde: hoy }
+    expect(validarFijo(ok)).toBeNull()
+    expect(validarFijo({ ...ok, monto: 0 })).toBe('Ingresá el monto.')
+    expect(validarFijo({ ...ok, frecuencia: 'quincenal' })).toBe('Elegí cada cuánto se repite.')
+    expect(validarFijo({ ...ok, desde: null })).toBe('Indicá cuándo vence.')
+  })
+})
+
+describe('fechas al mediodía', () => {
+  it('el monto y el historial se comparan por día', () => {
+    const mediodia = (a, m, d) => new Date(a, m - 1, d, 12)
+    const luz = fijo({ desde: mediodia(2027, 1, 10), montos: [{ desde: mediodia(2027, 1, 10), monto: 45000 }] })
+    expect(montoVigente(luz, f(2027, 1, 10))).toBe(45000)
+    expect(montosDesde(luz, f(2027, 1, 10), 48000)).toEqual([{ desde: f(2027, 1, 10), monto: 48000 }])
+    expect(montosDesde(luz, f(2027, 2, 10), 48000)).toEqual([
+      { desde: mediodia(2027, 1, 10), monto: 45000 },
+      { desde: f(2027, 2, 10), monto: 48000 },
+    ])
+  })
+})

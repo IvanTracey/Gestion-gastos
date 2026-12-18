@@ -13,7 +13,11 @@ import { marcarCopiaCompleta, obtenerMovimientosParaExportar } from '../services
 const HOJAS = [
   { Icono: IconResumen, titulo: 'Resumen', detalle: 'Ingresos, gastos y lo que te quedó, mes por mes' },
   { Icono: IconCategorias, titulo: 'Por categoría', detalle: 'En qué se fue la plata cada mes, lista para graficar' },
-  { Icono: IconLista, titulo: 'Movimientos', detalle: 'El detalle de todo, para filtrar o guardar' },
+  {
+    Icono: IconLista,
+    titulo: 'Movimientos',
+    detalle: 'El detalle de todo, para filtrar o guardar (con columnas para las cuotas y los fijos)',
+  },
 ]
 
 const PERIODOS = [
