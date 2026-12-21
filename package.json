@@ -13,6 +13,8 @@
     "emuladores": "firebase emulators:start --only firestore,auth --project demo-gastos",
     "deploy:reglas": "firebase deploy --only firestore:rules",
     "deploy:indices": "firebase deploy --only firestore:indexes",
+    "deploy:app": "node scripts/verificar-publicacion.mjs --principal && vite build && firebase deploy --only hosting",
+    "deploy:prueba": "node scripts/verificar-publicacion.mjs && vite build && firebase hosting:channel:deploy prueba --expires 7d",
     "respaldo": "node scripts/respaldo.mjs",
     "respaldo:ver": "node scripts/resumen-respaldo.mjs"
   },

@@ -124,3 +124,40 @@ La CLI de Firebase viene con el proyecto (`npm install`), pero no queda instalad
 2. Subí las reglas: `npm run deploy:reglas`
 
 El proyecto a usar está en `.firebaserc`. Nunca dejes la base en "modo prueba": vence a los 30 días y después rechaza todo.
+
+## Publicar la app (Firebase Hosting)
+
+Publicar es armar la versión final (`vite build` → carpeta `dist/`) y subirla a Firebase Hosting. Queda en
+`https://<proyecto>.web.app` (el proyecto está en `.firebaserc`), con HTTPS, lista para abrir e instalar en el celular.
+Mergear un PR **no** la actualiza: hay que publicar.
+
+- `npm run deploy:app`: publica la **versión principal**. Solo deja hacerlo desde `main`, sin cambios sin commitear.
+- `npm run deploy:prueba`: publica una **versión de prueba** desde cualquier rama, en un link aparte que vence a los 7
+  días. La principal no se toca. Sirve para probar un PR en el celular antes de mergearlo.
+
+Los dos corren antes `scripts/verificar-publicacion.mjs`, que frena la publicación si faltan las claves de Firebase o
+si `VITE_USAR_EMULADORES` está en `true` (la app publicada no andaría). Al terminar, Firebase muestra el link.
+
+### Rutina después de mergear
+
+1. `git checkout main` y `git pull`
+2. Si el PR cambió reglas: `npm run deploy:reglas` (siempre **antes** de publicar la app: la app nueva necesita sus
+   reglas)
+3. `npm run deploy:app`
+
+En el celular, la app se actualiza sola al abrirla (a veces recién la segunda vez; si no, cerrala del todo y abrila de
+nuevo).
+
+### Instalarla en el celular
+
+Abrí el link en Chrome → menú ⋮ → **Instalar app** (o "Agregar a la pantalla principal"). En iPhone: Safari →
+Compartir → "Agregar a inicio".
+
+### Desde Codespaces
+
+1. Las claves: como el `.env` no está en el repo, cargalas como secretos (Settings → Secrets and variables →
+   **Codespaces**, una por cada línea de `.env.example` con el mismo nombre) y reiniciá el Codespace.
+2. `npm install` (la primera vez en cada Codespace).
+3. Iniciá sesión en Firebase: `npx firebase login --no-localhost`. Te da un link: abrilo, elegí tu cuenta de Google,
+   copiá el código que aparece y pegalo en la terminal. Queda guardado mientras exista ese Codespace.
+4. Seguí la rutina de arriba.
