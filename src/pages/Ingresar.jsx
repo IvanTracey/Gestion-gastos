@@ -25,39 +25,44 @@ export default function Ingresar() {
 
   return (
     <form className="auth-form" onSubmit={alEnviar} noValidate>
-      <h1>Iniciar sesión</h1>
+      <div className="auth-cuerpo">
+        <h1>Iniciar sesión</h1>
 
-      <div className="campo">
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
+        <div className="campo">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+
+        <CampoContrasena valor={contrasena} onCambiar={setContrasena} autoComplete="current-password" />
+
+        {/* role="alert" hace que los lectores de pantalla lean el error al aparecer */}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" className="boton-primario" disabled={enviando}>
+          {enviando ? 'Ingresando…' : 'Ingresar'}
+        </button>
+
+        <Link to="/recuperar" className="enlace">
+          Olvidé mi contraseña
+        </Link>
       </div>
-
-      <CampoContrasena valor={contrasena} onCambiar={setContrasena} autoComplete="current-password" />
-
-      {/* role="alert" hace que los lectores de pantalla lean el error al aparecer */}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <button type="submit" className="boton-primario" disabled={enviando}>
-        {enviando ? 'Ingresando…' : 'Ingresar'}
-      </button>
-
-      <Link to="/recuperar" className="enlace">
-        Olvidé mi contraseña
-      </Link>
-      <p className="texto-suave centrado">
-        ¿No tenés cuenta? <Link to="/registro" className="enlace">Creá una aquí</Link>
+      <p className="texto-suave auth-pie">
+        ¿No tenés cuenta?{' '}
+        <Link to="/registro" className="enlace">
+          Creá una aquí
+        </Link>
       </p>
     </form>
   )

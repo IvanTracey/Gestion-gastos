@@ -1,7 +1,7 @@
 // Medios de pago: efectivo, dinero en cuenta o tarjeta de crédito.
 // Es parte de la capa de datos: ver gastosService.js.
 
-import { deleteDoc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
+import { increment, onSnapshot, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../../firebase/config.js'
 import { col, docRef, nuevoId, aObjeto, validarNombre, TIPOS_MEDIO_PAGO } from './base.js'
 import { periodoParaGuardar } from './periodos.js'
@@ -44,9 +44,24 @@ export function actualizarMedioPago(uid, medio, { nombre }) {
 }
 
 // Quitar: si nunca se usó se borra; si se usó, se archiva.
-export function quitarMedioPago(uid, medio, usos) {
+// `planFijos`: qué hacer con los fijos de esa tarjeta (ver planQuitarTarjeta). Va
+// todo en el mismo lote: o se guarda completo o no se guarda nada, así nunca
+// queda un fijo cargándose en una tarjeta que ya no está.
+export function quitarMedioPago(uid, medio, usos, planFijos = []) {
   const ref = docRef(uid, 'mediosPago', medio.id)
-  return usos > 0 ? updateDoc(ref, { archivado: true }) : deleteDoc(ref)
+  const lote = writeBatch(db)
+  if (usos > 0) lote.update(ref, { archivado: true })
+  else lote.delete(ref)
+  for (const { fijo, borrar, cambios } of planFijos) {
+    const refFijo = docRef(uid, 'fijos', fijo.id)
+    if (borrar) {
+      lote.delete(refFijo)
+      lote.update(docRef(uid, 'categorias', fijo.categoriaId), { usos: increment(-1) })
+    } else {
+      lote.update(refFijo, cambios.hasta ? { ...cambios, hasta: Timestamp.fromDate(cambios.hasta) } : cambios)
+    }
+  }
+  return lote.commit()
 }
 
 export function reactivarMedioPago(uid, id) {

@@ -17,7 +17,7 @@ export default function SoloInvitados() {
   return (
     <main className="auth">
       <div className="auth-marca">
-        <img src="/icons/icon-192.png" alt="" width="56" height="56" />
+        <img src="/icons/icon-192.png" alt="" width="72" height="72" />
         <span>Gestión de gastos</span>
       </div>
       {!firebaseConfigurado && (

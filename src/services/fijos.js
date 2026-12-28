@@ -292,7 +292,8 @@ export function cargosARegistrar(fijos, mediosPago, guardados, hoy = new Date(),
   const cargos = []
   for (const fijo of fijos) {
     if (!conTarjeta(fijo)) continue
-    const medio = mediosPago.find((m) => m.id === fijo.medioPagoId && m.tipo === 'credito')
+    // Una tarjeta archivada no recibe cargos: el usuario ya no la ve (ver planQuitarTarjeta).
+    const medio = mediosPago.find((m) => m.id === fijo.medioPagoId && m.tipo === 'credito' && !m.archivado)
     if (!medio) continue
     const creado = soloDia(fijo.creadoEn ?? hoy)
     for (const fecha of ocurrenciasEntre(fijo, desde, manana)) {
@@ -326,6 +327,30 @@ export function proximoCargo(fijo, hoy = new Date()) {
   const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
   const fechas = ocurrenciasEntre(fijo, manana, mismoDiaMeses(manana, 14))
   return fechas.find((f) => !fijo.omitidos.includes(claveDia(f))) ?? null
+}
+
+// Los fijos que se siguen cargando en una tarjeta, con su próximo cargo (del más cercano al más lejano).
+export function fijosEnTarjeta(fijos, medioPagoId, hoy = new Date()) {
+  return fijos
+    .filter((f) => f.medioPagoId === medioPagoId)
+    .map((fijo) => ({ fijo, proximo: proximoCargo(fijo, hoy) }))
+    .filter((x) => x.proximo)
+    .sort((a, b) => a.proximo - b.proximo)
+}
+
+// Al quitar una tarjeta que tiene fijos: qué se hace con cada uno, según lo que eligió el usuario.
+//   'pasar': dejan de cargarse solos y pasan a "A pagar" (sin tarjeta: se elige con qué al pagar).
+//   'terminar': no se repiten más. Si el próximo cargo era el primero, el fijo no llegó a usarse: se borra.
+// `seBorra`: la tarjeta nunca se usó y se borra. Un fijo terminado tampoco puede
+// quedar apuntando a una tarjeta que no existe (las reglas lo rechazan).
+// Devuelve [{ fijo, borrar: true }] o [{ fijo, cambios: { medioPagoId?, hasta? } }].
+export function planQuitarTarjeta(fijos, medioPagoId, destino, { seBorra = false, hoy = new Date() } = {}) {
+  return fijosEnTarjeta(fijos, medioPagoId, hoy).map(({ fijo, proximo }) => {
+    if (destino === 'pasar') return { fijo, cambios: { medioPagoId: null } }
+    if (proximo <= fijo.desde) return { fijo, borrar: true }
+    const hasta = new Date(proximo.getFullYear(), proximo.getMonth(), proximo.getDate() - 1)
+    return { fijo, cambios: seBorra ? { hasta, medioPagoId: null } : { hasta } }
+  })
 }
 
 // Al cargar con "+" una compra con tarjeta: ¿es un fijo que ya se registra solo

@@ -46,52 +46,53 @@ export default function Registro() {
 
   return (
     <form className="auth-form" onSubmit={alEnviar} noValidate>
-      <h1>Crear cuenta</h1>
+      <div className="auth-cuerpo">
+        <h1>Crear cuenta</h1>
 
-      <div className="campo">
-        <label htmlFor="nombre">Nombre</label>
-        <input
-          id="nombre"
-          autoComplete="given-name"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          maxLength={40}
-          required
+        <div className="campo">
+          <label htmlFor="nombre">Nombre</label>
+          <input
+            id="nombre"
+            autoComplete="given-name"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            maxLength={40}
+            required
+          />
+          <span className="campo-ayuda">Es el nombre que vas a ver en la app.</span>
+        </div>
+
+        <div className="campo">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+
+        <CampoContrasena
+          valor={contrasena}
+          onCambiar={setContrasena}
+          autoComplete="new-password"
+          ayuda={`Al menos ${LARGO_MINIMO} caracteres.`}
         />
-        <span className="campo-ayuda">Es el nombre que vas a ver en la app.</span>
+
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" className="boton-primario" disabled={enviando}>
+          {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
+        </button>
       </div>
-
-      <div className="campo">
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-
-      <CampoContrasena
-        valor={contrasena}
-        onCambiar={setContrasena}
-        autoComplete="new-password"
-        ayuda={`Al menos ${LARGO_MINIMO} caracteres.`}
-      />
-
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <button type="submit" className="boton-primario" disabled={enviando}>
-        {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
-      </button>
-
-      <p className="texto-suave centrado">
+      <p className="texto-suave auth-pie">
         ¿Ya tenés cuenta?{' '}
         <Link to="/ingresar" className="enlace">
           Iniciá sesión

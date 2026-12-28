@@ -566,6 +566,24 @@ describe('Gastos e ingresos fijos', () => {
     await esperarDenegado(setDoc(fijoRef('x'), ficha({ tipo: 'ingreso', medioPagoId: 'visa' })))
   })
 
+  it('quitar una tarjeta con fijos: en un solo lote, sin que queden apuntando a ella', async () => {
+    const amex = doc(db, 'users', ana.uid, 'mediosPago', 'amex')
+    const medio = { nombre: 'Amex', tipo: 'credito', archivado: false, diaCierre: null, diaVencimiento: null }
+    await setDoc(amex, medio)
+    await setDoc(fijoRef('spotify'), ficha({ medioPagoId: 'amex' }))
+    const lote = writeBatch(db)
+    lote.delete(amex)
+    lote.update(fijoRef('spotify'), { medioPagoId: null })
+    await expect(lote.commit()).resolves.toBeUndefined()
+
+    await setDoc(amex, medio)
+    await setDoc(fijoRef('gimnasio'), ficha({ medioPagoId: 'amex' }))
+    const terminar = writeBatch(db)
+    terminar.delete(amex)
+    terminar.update(fijoRef('gimnasio'), { hasta: Timestamp.fromDate(new Date(2027, 5, 9)), medioPagoId: null })
+    await expect(terminar.commit()).resolves.toBeUndefined()
+  })
+
   it('el cargo automático: una compra con la tarjeta, con id fijo y que cubre un vencimiento', async () => {
     const cargo = doc(db, 'users', ana.uid, 'movimientos', 'fijo-netflix-2027-01-10')
     const datos = pagoDeFijo({

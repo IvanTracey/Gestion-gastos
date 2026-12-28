@@ -198,27 +198,42 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* ---------- Login, registro y recuperar contraseña ---------- */
+/* La pantalla se reparte en tres zonas: marca arriba, formulario al centro y
+   el enlace secundario abajo, cerca del pulgar. Los espacios crecen con el alto
+   del celular (dvh) entre un mínimo y un máximo: clamp(mínimo, ideal, máximo). */
 .auth {
-  max-width: 420px;
+  max-width: 480px;
   margin: 0 auto;
   min-height: 100dvh;
-  padding: 32px 20px calc(24px + env(safe-area-inset-bottom));
+  padding: clamp(24px, 8dvh, 96px) 24px calc(clamp(20px, 4dvh, 40px) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 16px;
 }
 .auth-marca {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
+  font-size: 1.15rem;
   font-weight: 600;
-  margin-bottom: 8px;
 }
-.auth-marca img { border-radius: 14px; }
-.auth-form { display: flex; flex-direction: column; gap: 14px; }
-.auth-form h1 { font-size: 1.4rem; font-weight: 600; }
+.auth-marca img { border-radius: 18px; }
+.auth-form { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.auth-cuerpo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(16px, 2.6dvh, 28px);
+}
+.auth-cuerpo h1 { font-size: 1.7rem; font-weight: 600; }
+.auth-cuerpo .campo { gap: 8px; }
+.auth-cuerpo .campo label { font-size: 0.95rem; }
+.auth-cuerpo .campo input, .auth .boton-primario, .auth .boton-secundario { min-height: 54px; }
+.auth .boton-secundario { padding: 14px 12px; }
+.auth .enlace { padding: 8px 0; }
+.auth-pie { text-align: center; }
 
 /* ---------- Formularios ---------- */
 .campo { display: flex; flex-direction: column; gap: 6px; }

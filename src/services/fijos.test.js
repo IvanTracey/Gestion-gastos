@@ -4,6 +4,7 @@ import {
   cargoParecido,
   cargosARegistrar,
   cargosFuturos,
+  fijosEnTarjeta,
   idDeCargo,
   proximoCargo,
   agruparSemanales,
@@ -13,6 +14,7 @@ import {
   montoVigente,
   ocurrenciasEntre,
   pendientesDeFijos,
+  planQuitarTarjeta,
   textoFrecuencia,
   validarFijo,
   vencidosDelFijo,
@@ -249,5 +251,32 @@ describe('fijos con tarjeta', () => {
       f(2026, 12, 15),
     )
     expect(cargoParecido([netflix], { medioPagoId: 'master', categoriaId: 'g-ocio' }, hoy)).toBeNull()
+  })
+
+  it('una tarjeta archivada no recibe cargos', () => {
+    expect(cargosARegistrar([netflix], [{ ...visa, archivado: true }], guardados, hoy)).toEqual([])
+  })
+
+  it('al quitar la tarjeta, sus fijos pasan a "A pagar" sin repetir lo ya cargado', () => {
+    const [{ cambios }] = planQuitarTarjeta([netflix], 'visa', 'pasar', { hoy })
+    expect(cambios).toEqual({ medioPagoId: null })
+    const cargados = cargosARegistrar([netflix], [visa], guardados, hoy).map((c) => ({ ...c.datos, id: c.id }))
+    const pendientes = pendientesDeFijos([{ ...netflix, ...cambios }], cargados, hoy)
+    expect(pendientes.map((p) => p.fechaVto)).toEqual([f(2027, 1, 15)])
+  })
+
+  it('al quitar la tarjeta, sus fijos terminan antes del próximo cargo (o se borran si no se usaron)', () => {
+    expect(planQuitarTarjeta([netflix], 'visa', 'terminar', { hoy })[0].cambios).toEqual({ hasta: f(2027, 1, 14) })
+    expect(planQuitarTarjeta([netflix], 'visa', 'terminar', { hoy, seBorra: true })[0].cambios).toEqual({
+      hasta: f(2027, 1, 14),
+      medioPagoId: null,
+    })
+    const nuevo = { ...netflix, desde: f(2027, 1, 5), montos: [{ desde: f(2027, 1, 5), monto: 8000 }] }
+    expect(planQuitarTarjeta([nuevo], 'visa', 'terminar', { hoy })[0].borrar).toBe(true)
+  })
+
+  it('no toca los fijos de otra tarjeta ni los que ya terminaron', () => {
+    const terminado = { ...netflix, hasta: f(2026, 12, 15) }
+    expect(fijosEnTarjeta([terminado, { ...netflix, medioPagoId: 'master' }], 'visa', hoy)).toEqual([])
   })
 })

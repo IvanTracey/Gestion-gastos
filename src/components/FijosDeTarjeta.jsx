@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
-import { claveDia, montoVigente, proximoCargo, textoFrecuencia } from '../services/fijos.js'
+import { claveDia, fijosEnTarjeta, montoVigente, textoFrecuencia } from '../services/fijos.js'
 import { fechaCorta, formatearMoneda } from '../services/formato.js'
 import { borrarFijo, omitirVencimientos, restaurarFijo, terminarFijo } from '../services/gastosService.js'
 import { IconFijo } from './Icons.jsx'
@@ -16,11 +16,7 @@ export default function FijosDeTarjeta({ medio, hoy }) {
   const [elegido, setElegido] = useState(null) // id del fijo con las opciones abiertas
   const [terminando, setTerminando] = useState(false)
 
-  const deEstaTarjeta = fijos
-    .filter((f) => f.medioPagoId === medio.id)
-    .map((fijo) => ({ fijo, proximo: proximoCargo(fijo, hoy) }))
-    .filter((x) => x.proximo)
-    .sort((a, b) => a.proximo - b.proximo)
+  const deEstaTarjeta = fijosEnTarjeta(fijos, medio.id, hoy)
   if (deEstaTarjeta.length === 0) return null
 
   const nombre = (f) => f.concepto || categorias.find((c) => c.id === f.categoriaId)?.nombre || 'Fijo'
