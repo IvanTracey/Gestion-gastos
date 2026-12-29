@@ -85,10 +85,10 @@ export default function Ajustes() {
           {error}
         </p>
       )}
-      <button type="button" className="boton-secundario peligro" onClick={salir}>
+      <button type="button" className="boton-secundario" onClick={salir}>
         Cerrar sesión
       </button>
-      <Link to="/ajustes/eliminar-cuenta" className="enlace-discreto">
+      <Link to="/ajustes/eliminar-cuenta" className="boton-secundario peligro">
         Eliminar mi cuenta
       </Link>
       <p className="texto-suave chico centrado">Versión {VERSION_APP}</p>
