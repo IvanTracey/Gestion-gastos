@@ -43,6 +43,11 @@ export default function Ingresar() {
 
         <CampoContrasena valor={contrasena} onCambiar={setContrasena} autoComplete="current-password" />
 
+        <Link to="/recuperar" className="enlace">
+          Olvidé mi contraseña
+        </Link>
+      </div>
+      <div className="auth-pie">
         {/* role="alert" hace que los lectores de pantalla lean el error al aparecer */}
         {error && (
           <p className="error" role="alert">
@@ -53,17 +58,13 @@ export default function Ingresar() {
         <button type="submit" className="boton-primario" disabled={enviando}>
           {enviando ? 'Ingresando…' : 'Ingresar'}
         </button>
-
-        <Link to="/recuperar" className="enlace">
-          Olvidé mi contraseña
-        </Link>
+        <p className="texto-suave">
+          ¿No tenés cuenta?{' '}
+          <Link to="/registro" className="enlace">
+            Creá una aquí
+          </Link>
+        </p>
       </div>
-      <p className="texto-suave auth-pie">
-        ¿No tenés cuenta?{' '}
-        <Link to="/registro" className="enlace">
-          Creá una aquí
-        </Link>
-      </p>
     </form>
   )
 }

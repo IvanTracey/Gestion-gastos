@@ -81,7 +81,8 @@ export default function Registro() {
           autoComplete="new-password"
           ayuda={`Al menos ${LARGO_MINIMO} caracteres.`}
         />
-
+      </div>
+      <div className="auth-pie">
         {error && (
           <p className="error" role="alert">
             {error}
@@ -91,13 +92,13 @@ export default function Registro() {
         <button type="submit" className="boton-primario" disabled={enviando}>
           {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>
+        <p className="texto-suave">
+          ¿Ya tenés cuenta?{' '}
+          <Link to="/ingresar" className="enlace">
+            Iniciá sesión
+          </Link>
+        </p>
       </div>
-      <p className="texto-suave auth-pie">
-        ¿Ya tenés cuenta?{' '}
-        <Link to="/ingresar" className="enlace">
-          Iniciá sesión
-        </Link>
-      </p>
     </form>
   )
 }

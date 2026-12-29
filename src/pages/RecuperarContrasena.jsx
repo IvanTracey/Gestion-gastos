@@ -60,7 +60,8 @@ export default function RecuperarContrasena() {
             required
           />
         </div>
-
+      </div>
+      <div className="auth-pie">
         {error && (
           <p className="error" role="alert">
             {error}
@@ -70,8 +71,7 @@ export default function RecuperarContrasena() {
         <button type="submit" className="boton-primario" disabled={enviando}>
           {enviando ? 'Enviando…' : 'Enviar enlace'}
         </button>
-      </div>
-      <div className="auth-pie">
+
         <Link to="/ingresar" className="enlace">
           Volver a iniciar sesión
         </Link>

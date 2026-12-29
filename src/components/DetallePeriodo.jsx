@@ -13,6 +13,9 @@ import {
 import FechasResumen, { AYUDA_FECHAS } from './FechasResumen.jsx'
 import { totalPesosDolares } from '../services/presentacion.js'
 
+const dosCifras = (n) => String(n).padStart(2, '0')
+const diaMes = (f) => `${dosCifras(f.getDate())}/${dosCifras(f.getMonth() + 1)}`
+
 // Un resumen de una tarjeta: sus fechas (para cargarlas o corregirlas) y las
 // compras que lo forman. Sin `periodo`, es "Cargar fechas" de una tarjeta que
 // todavía no tiene ninguna.
@@ -39,6 +42,9 @@ export default function DetallePeriodo({
   }
   const [fechas, setFechas] = useState(inicial)
   const [error, setError] = useState('')
+  // Las fechas se leen en una línea; los campos aparecen recién con "Editar
+  // fechas". Si la tarjeta todavía no tiene fechas, se cargan directamente.
+  const [editando, setEditando] = useState(!periodo)
   const cambio = fechas.cierre !== inicial.cierre || fechas.vto !== inicial.vto
   // Ya pagado: corregir las fechas puede mover compras a otro resumen. Se confirma antes.
   const tieneCompras = datos && (datos.ARS > 0 || datos.USD > 0)
@@ -62,6 +68,13 @@ export default function DetallePeriodo({
     } catch (err) {
       setError(err.message)
     }
+  }
+
+  function cancelarEdicion() {
+    setFechas(inicial)
+    setError('')
+    setConfirmando(false)
+    setEditando(false)
   }
 
   const confirmar = necesitaConfirmar(pendiente)
@@ -100,39 +113,55 @@ export default function DetallePeriodo({
           ¿Cuándo cierra y vence el próximo resumen de <strong>{medio.nombre}</strong>?
         </p>
       )}
-      <form onSubmit={guardar} noValidate className="form-carga">
-        <FechasResumen cierre={fechas.cierre} vto={fechas.vto} onCambiar={setFechas} />
-        <p className="campo-ayuda">{AYUDA_FECHAS}</p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
+      {!editando ? (
+        <div className="fechas-resumen">
+          <p>
+            Cierra el <strong>{diaMes(periodo.cierre)}</strong> y vence el <strong>{diaMes(periodo.vto)}</strong>
           </p>
-        )}
-        {confirmando ? (
-          <div className="detalle-confirmar" role="alert">
-            <p>
-              Este resumen ya está pagado. Si cambiás las fechas, algunas compras pueden pasar a otro resumen y quedar
-              pendientes. ¿Guardar igual?
+          <button type="button" className="boton-secundario acento" onClick={() => setEditando(true)}>
+            Editar fechas
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={guardar} noValidate className="form-carga">
+          <FechasResumen cierre={fechas.cierre} vto={fechas.vto} onCambiar={setFechas} />
+          <p className="campo-ayuda">{AYUDA_FECHAS}</p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
             </p>
+          )}
+          {confirmando ? (
+            <div className="detalle-confirmar" role="alert">
+              <p>
+                Este resumen ya está pagado. Si cambiás las fechas, algunas compras pueden pasar a otro resumen y quedar
+                pendientes. ¿Guardar igual?
+              </p>
+              <div className="grilla-2">
+                <button type="button" className="boton-secundario" onClick={() => setConfirmando(false)}>
+                  Cancelar
+                </button>
+                <button type="submit" className="boton-primario">
+                  Sí, guardar
+                </button>
+              </div>
+            </div>
+          ) : periodo ? (
             <div className="grilla-2">
-              <button type="button" className="boton-secundario" onClick={() => setConfirmando(false)}>
+              <button type="button" className="boton-secundario" onClick={cancelarEdicion}>
                 Cancelar
               </button>
-              <button type="submit" className="boton-primario">
-                Sí, guardar
+              <button type="submit" className="boton-secundario acento" disabled={!cambio}>
+                Guardar fechas
               </button>
             </div>
-          </div>
-        ) : (
-          <button
-            type="submit"
-            className={pendiente ? 'boton-secundario acento' : 'boton-primario'}
-            disabled={periodo && !cambio}
-          >
-            {periodo ? 'Guardar fechas' : 'Cargar fechas'}
-          </button>
-        )}
-      </form>
+          ) : (
+            <button type="submit" className="boton-primario">
+              Cargar fechas
+            </button>
+          )}
+        </form>
+      )}
 
       {periodo && datos && (
         <>

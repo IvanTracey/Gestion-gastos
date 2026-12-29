@@ -163,7 +163,12 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const subcategorias = (categoria?.subcategorias ?? []).filter((s) => !s.archivada)
   const medioArchivado = mediosPago.find((m) => m.id === medioPagoId && m.archivado)
   const medios = [...mediosDisponibles(mediosPago, tipo), ...(medioArchivado ? [medioArchivado] : [])]
-  const medioElegido = mediosPago.find((m) => m.id === medioPagoId)
+  // El primer pago de un fijo no ofrece tarjetas de crédito: la tarjeta se elige
+  // en "¿Cómo lo pagás?". Si estuviera en los dos lados, elegirla acá dejaría el
+  // fijo sin atar a la tarjeta y el próximo cargo no entraría en su resumen.
+  const sinCredito = esFijo && tipo === 'gasto'
+  const mediosVisibles = sinCredito ? medios.filter((m) => m.tipo !== 'credito') : medios
+  const medioElegido = (sinCredito ? mediosVisibles : mediosPago).find((m) => m.id === medioPagoId)
   const esPendiente = agendar
   const fechaTextos = textosFecha(tipo, medioElegido)
   // En cuotas: solo un gasto ya hecho con tarjeta de crédito.
@@ -317,6 +322,12 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     setCreando(null)
   }
 
+  // Una tarjeta creada mientras se carga un fijo es la tarjeta de ese fijo.
+  function elegirMedio(id, tipoMedio) {
+    if (esFijo && tipoMedio === 'credito') setTarjetaFijoId(id)
+    else setMedioPagoId(id)
+  }
+
   function nuevoMedio(datos) {
     // Mismo nombre y mismo tipo = el mismo medio. Con distinto tipo son dos
     // medios distintos (ej.: Mercado Pago billetera y Mercado Pago crédito).
@@ -324,12 +335,12 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     if (existente) {
       if (existente.archivado) siFalla(reactivarMedioPago(uid, existente.id))
       avisar('medio', `Ya tenías "${existente.nombre}": lo elegimos.`)
-      setMedioPagoId(existente.id)
+      elegirMedio(existente.id, datos.tipo)
     } else {
       const { id, listo } = crearMedioPago(uid, datos)
       siFalla(listo)
       avisar('medio', '')
-      setMedioPagoId(id)
+      elegirMedio(id, datos.tipo)
     }
     setCreando(null)
   }
@@ -472,7 +483,7 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const bloqueMedio = (
     <Bloque titulo={tipo === 'gasto' ? 'Medio de pago' : '¿Dónde entró la plata?'} nota={notas.medio}>
       <div className="chips">
-        {medios.map((m) => (
+        {mediosVisibles.map((m) => (
           <Chip key={m.id} activo={m.id === medioPagoId} onClick={() => setMedioPagoId(m.id)}>
             {m.nombre}
             {m.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
@@ -485,6 +496,9 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           </Chip>
         )}
       </div>
+      {sinCredito && tarjetasCredito.length > 0 && creando !== 'medio' && (
+        <p className="campo-ayuda">¿Es con tarjeta de crédito? Elegila arriba, en “¿Cómo lo pagás?”.</p>
+      )}
       {creando === 'medio' && (
         <CrearMedioPago permitirCredito={tipo === 'gasto'} onCrear={nuevoMedio} onCancelar={() => setCreando(null)} />
       )}
