@@ -1011,3 +1011,12 @@ button:disabled { opacity: 0.6; }
 .fila-fijo-tarjeta { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--borde); padding-bottom: 8px; }
 .fila-fijo-tarjeta:last-child { border-bottom: 0; }
 .boton-fila { width: 100%; background: transparent; border: 0; color: inherit; text-align: left; font: inherit; border-bottom: 0; }
+
+/* ---------- Ajustes → Gastos e ingresos fijos ---------- */
+.ancho-total { grid-column: 1 / -1; }
+.botones-fijo { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+.botones-fijo .peligro { margin-top: 0; }
+.fila-mov.pausado .fila-mov-titulo, .fila-mov.terminado .fila-mov-titulo { color: var(--texto-suave); }
+.cambio-monto { flex: none; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.cambio-monto.sube { color: var(--alerta); }
+.cambio-monto.baja { color: var(--exito); }

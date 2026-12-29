@@ -28,5 +28,5 @@ export function useFijos(hoy, { activo = true } = {}) {
     () => (movimientos && fijos.length ? pendientesDeFijos(fijos, movimientos, hoy) : []),
     [fijos, movimientos, hoy],
   )
-  return { pendientes, cargando: activo && fijos.length > 0 && movimientos === null }
+  return { pendientes, movimientos, cargando: activo && fijos.length > 0 && movimientos === null }
 }

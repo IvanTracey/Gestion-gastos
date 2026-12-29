@@ -19,7 +19,7 @@ export default function EditarMedioPago({ medio, onGuardado, onQuitado }) {
   const [error, setError] = useState('')
   const [destino, setDestino] = useState(null) // qué hacer con sus fijos: 'pasar' | 'terminar'
   const esCredito = medio.tipo === 'credito'
-  const susFijos = esCredito ? fijosEnTarjeta(fijos, medio.id, hoy).map((x) => x.fijo) : []
+  const susFijos = esCredito ? fijosEnTarjeta(fijos, medio.id, hoy, { conPausados: true }).map((x) => x.fijo) : []
   const varios = susFijos.length > 1
   const nombres = susFijos
     .map((f) => f.concepto || categorias.find((c) => c.id === f.categoriaId)?.nombre || 'Un fijo')

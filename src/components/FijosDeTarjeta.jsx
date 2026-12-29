@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { claveDia, fijosEnTarjeta, montoVigente, textoFrecuencia } from '../services/fijos.js'
 import { fechaCorta, formatearMoneda } from '../services/formato.js'
-import { borrarFijo, omitirVencimientos, restaurarFijo, terminarFijo } from '../services/gastosService.js'
+import { dejarDeRepetir, omitirVencimientos } from '../services/gastosService.js'
 import { IconFijo } from './Icons.jsx'
 
 // "Fijos en esta tarjeta" (al pie de cada tarjeta, en Agenda → Tarjetas): los
@@ -33,22 +34,14 @@ export default function FijosDeTarjeta({ medio, hoy }) {
   }
 
   // Desde el próximo cargo. Si es el primero, el fijo no llegó a usarse: se borra.
-  function dejarDeRepetir({ fijo, proximo }) {
+  function terminar({ fijo, proximo }) {
     setElegido(null)
     setTerminando(false)
-    if (proximo <= fijo.desde) {
-      borrarFijo(uid, fijo).catch(falla)
-      mostrarAviso({
-        mensaje: `${nombre(fijo)} borrado`,
-        accion: { texto: 'Deshacer', alTocar: () => restaurarFijo(uid, fijo).catch(falla) },
-      })
-      return
-    }
-    const diaAnterior = new Date(proximo.getFullYear(), proximo.getMonth(), proximo.getDate() - 1)
-    terminarFijo(uid, fijo.id, diaAnterior).catch(falla)
+    const { borrado, listo, deshacer } = dejarDeRepetir(uid, fijo, proximo)
+    listo.catch(falla)
     mostrarAviso({
-      mensaje: `${nombre(fijo)} deja de cargarse desde el ${fechaCorta(proximo)}`,
-      accion: { texto: 'Deshacer', alTocar: () => terminarFijo(uid, fijo.id, fijo.hasta ?? null).catch(falla) },
+      mensaje: borrado ? `${nombre(fijo)} borrado` : `${nombre(fijo)} deja de cargarse desde el ${fechaCorta(proximo)}`,
+      accion: { texto: 'Deshacer', alTocar: () => deshacer().catch(falla) },
     })
   }
 
@@ -99,6 +92,9 @@ export default function FijosDeTarjeta({ medio, hoy }) {
                   {abiertoEste &&
                     (!terminando ? (
                       <div className="grilla-2">
+                        <Link to={`/ajustes/fijos/${fijo.id}`} className="boton-secundario acento ancho-total">
+                          Ver o editar
+                        </Link>
                         <button type="button" className="boton-secundario" onClick={() => esteMesNo(x)}>
                           {fijo.frecuencia === 'semanal' ? 'Esta vez no' : 'Este mes no'}
                         </button>
@@ -116,7 +112,7 @@ export default function FijosDeTarjeta({ medio, hoy }) {
                           <button type="button" className="boton-secundario" onClick={() => setTerminando(false)}>
                             Cancelar
                           </button>
-                          <button type="button" className="boton-peligro" onClick={() => dejarDeRepetir(x)}>
+                          <button type="button" className="boton-peligro" onClick={() => terminar(x)}>
                             Sí, dejar de repetir
                           </button>
                         </div>

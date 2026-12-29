@@ -4,13 +4,11 @@ import { useDatos } from '../context/useDatos.js'
 import { claveDia } from '../services/fijos.js'
 import {
   borrarCompra,
-  borrarFijo,
   borrarMovimiento,
+  dejarDeRepetir as terminarDesde,
   omitirVencimientos,
   restaurarCompra,
-  restaurarFijo,
   restaurarMovimiento,
-  terminarFijo,
   SIN_CONEXION_CUOTAS,
 } from '../services/gastosService.js'
 
@@ -69,22 +67,17 @@ export function useBorrarMovimiento() {
         return
       }
       if (dejarDeRepetir) {
-        // Desde el primer vencimiento: el fijo no queda con nada, se borra la ficha.
-        // Si no, termina el día anterior a ese vencimiento.
-        const ficha = dejarDeRepetir
+        // Termina el día anterior a ese vencimiento (si era el primero, se borra la ficha).
         const vto = mov.fijo.fecha
-        const desdeElPrimero = vto <= ficha.desde
-        const diaAnterior = new Date(vto.getFullYear(), vto.getMonth(), vto.getDate() - 1)
-        ;(desdeElPrimero ? borrarFijo(uid, ficha) : terminarFijo(uid, ficha.id, diaAnterior)).catch(falla('guardar'))
+        const termino = terminarDesde(uid, dejarDeRepetir, vto)
+        termino.listo.catch(falla('guardar'))
         mostrarAviso({
           mensaje: `Borrado: deja de repetirse desde el ${vto.getDate()}/${vto.getMonth() + 1}`,
           accion: {
             texto: 'Deshacer',
             alTocar: () => {
               restaurarMovimiento(uid, mov).catch(falla('deshacer'))
-              ;(desdeElPrimero ? restaurarFijo(uid, ficha) : terminarFijo(uid, ficha.id, ficha.hasta ?? null)).catch(
-                falla('deshacer'),
-              )
+              termino.deshacer().catch(falla('deshacer'))
               mostrarAviso({ mensaje: 'Listo, lo recuperamos.' })
             },
           },

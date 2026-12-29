@@ -15,6 +15,7 @@
 //   aproximado (el monto varía: luz, gas), frecuencia, desde (primer vencimiento),
 //   hasta (último vencimiento posible, o null), montos ([{ desde, monto }]: el
 //   historial; vale el último que empezó), omitidos (['2027-01-10', …]: "este mes no"),
+//   pausadoDesde (opcional): desde ese día no vence nada, hasta que se reanude,
 //   medioPagoId (opcional, solo gastos): una tarjeta de crédito. Ver "Fijos con tarjeta".
 
 import { mismoDiaMeses, resumenVencidoDeCompra } from './tarjetas.js'
@@ -59,7 +60,10 @@ export function fechaDeOcurrencia(fijo, k) {
 // Vencimientos entre `desde` (incluido) y `hasta` (excluido), respetando el
 // primero y el último del fijo.
 export function ocurrenciasEntre(fijo, desde, hasta) {
-  const fin = fijo.hasta ? Math.min(hasta.getTime(), soloDia(fijo.hasta).getTime() + 1) : hasta.getTime()
+  let fin = fijo.hasta ? Math.min(hasta.getTime(), soloDia(fijo.hasta).getTime() + 1) : hasta.getTime()
+  // En pausa: nada vence desde ese día. Al estar acá, vale para toda la app
+  // (Agenda, Inicio, proyección, resúmenes y cargos automáticos).
+  if (fijo.pausadoDesde) fin = Math.min(fin, soloDia(fijo.pausadoDesde).getTime())
   const lista = []
   // Los semanales arrancan cerca de `desde` (sin recorrer años de semanas).
   const f = PORFRECUENCIA[fijo.frecuencia]
@@ -330,10 +334,11 @@ export function proximoCargo(fijo, hoy = new Date()) {
 }
 
 // Los fijos que se siguen cargando en una tarjeta, con su próximo cargo (del más cercano al más lejano).
-export function fijosEnTarjeta(fijos, medioPagoId, hoy = new Date()) {
+// `conPausados`: también los que están en pausa, con el cargo que tendrían al reanudarlos.
+export function fijosEnTarjeta(fijos, medioPagoId, hoy = new Date(), { conPausados = false } = {}) {
   return fijos
     .filter((f) => f.medioPagoId === medioPagoId)
-    .map((fijo) => ({ fijo, proximo: proximoCargo(fijo, hoy) }))
+    .map((fijo) => ({ fijo, proximo: proximoCargo(conPausados ? sinPausa(fijo) : fijo, hoy) }))
     .filter((x) => x.proximo)
     .sort((a, b) => a.proximo - b.proximo)
 }
@@ -343,13 +348,13 @@ export function fijosEnTarjeta(fijos, medioPagoId, hoy = new Date()) {
 //   'terminar': no se repiten más. Si el próximo cargo era el primero, el fijo no llegó a usarse: se borra.
 // `seBorra`: la tarjeta nunca se usó y se borra. Un fijo terminado tampoco puede
 // quedar apuntando a una tarjeta que no existe (las reglas lo rechazan).
-// Devuelve [{ fijo, borrar: true }] o [{ fijo, cambios: { medioPagoId?, hasta? } }].
+// Devuelve [{ fijo, borrar: true }] o [{ fijo, cambios }] (los campos de la ficha que cambian).
 export function planQuitarTarjeta(fijos, medioPagoId, destino, { seBorra = false, hoy = new Date() } = {}) {
-  return fijosEnTarjeta(fijos, medioPagoId, hoy).map(({ fijo, proximo }) => {
+  return fijosEnTarjeta(fijos, medioPagoId, hoy, { conPausados: true }).map(({ fijo, proximo }) => {
     if (destino === 'pasar') return { fijo, cambios: { medioPagoId: null } }
-    if (proximo <= fijo.desde) return { fijo, borrar: true }
-    const hasta = new Date(proximo.getFullYear(), proximo.getMonth(), proximo.getDate() - 1)
-    return { fijo, cambios: seBorra ? { hasta, medioPagoId: null } : { hasta } }
+    const cambios = cambiosAlTerminar(fijo, proximo)
+    if (!cambios) return { fijo, borrar: true }
+    return { fijo, cambios: seBorra ? { ...cambios, medioPagoId: null } : cambios }
   })
 }
 
@@ -365,4 +370,131 @@ export function cargoParecido(fijos, { medioPagoId, categoriaId, subcategoriaId 
     if (fecha) return { fijo, fecha }
   }
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Administrar los fijos (Ajustes → Gastos e ingresos fijos, PR 3 de los fijos)
+// ---------------------------------------------------------------------------
+// Estas funciones no guardan nada: devuelven QUÉ CAMPOS de la ficha cambian, y
+// `cambiarFijo` (en datos/fijos.js) los guarda. Así se pueden probar sin Firebase.
+
+// Las fechas se guardan al mediodía, como en el resto de la app: así un cambio
+// de huso horario no las corre de día.
+const mediodia = (f) => new Date(f.getFullYear(), f.getMonth(), f.getDate(), 12)
+const diaSiguiente = (f, n = 1) => new Date(f.getFullYear(), f.getMonth(), f.getDate() + n)
+const sinRepetir = (claves) => [...new Set(claves)].sort().slice(-500) // las reglas aceptan hasta 500
+
+export const sinPausa = (fijo) => ({ ...fijo, pausadoDesde: null })
+
+// Desde cuándo existe el fijo. Al cambiar el calendario
+// (ver cambiosAlEditar), `desde` se mueve, pero el historial de montos conserva
+// el comienzo real.
+const cambioDeFecha = (fijo) => soloDia(fijo.montos[0].desde) < soloDia(fijo.desde)
+export const comienzoReal = (fijo) => (cambioDeFecha(fijo) ? fijo.montos[0].desde : fijo.desde)
+
+// 'activo' | 'pausado' | 'terminado' (no le queda ningún vencimiento de hoy en adelante).
+export function estadoDeFijo(fijo, hoy = new Date()) {
+  if (fijo.hasta && !proximaOcurrencia(sinPausa(fijo), soloDia(hoy))) return 'terminado'
+  return fijo.pausadoDesde ? 'pausado' : 'activo'
+}
+
+// El próximo vencimiento que falta: de hoy en adelante, sin los omitidos ni los
+// ya pagados (`movimientos`: los que cubren vencimientos). null si no hay.
+export function proximoVencimiento(fijo, movimientos = [], hoy = new Date()) {
+  const hechos = cubiertos(movimientos)
+  const fechas = ocurrenciasEntre(fijo, soloDia(hoy), mismoDiaMeses(soloDia(hoy), 26))
+  return fechas.find((f) => !fijo.omitidos.includes(claveDia(f)) && !hechos.has(`${fijo.id}|${claveDia(f)}`)) ?? null
+}
+
+// Dejar de repetir desde `fecha` (ese vencimiento ya no va). null = el fijo no
+// llegó a usarse y se puede borrar la ficha.
+export function cambiosAlTerminar(fijo, fecha) {
+  if (soloDia(fecha) > soloDia(fijo.desde)) return { hasta: mediodia(diaSiguiente(fecha, -1)) }
+  if (!cambioDeFecha(fijo)) return null
+  // Se había cambiado el calendario: hay historia para conservar. `hasta` no puede
+  // ser anterior a `desde`, así que ese único vencimiento se omite.
+  return { hasta: fijo.desde, omitidos: sinRepetir([...fijo.omitidos, claveDia(fijo.desde)]) }
+}
+
+// Pausar desde mañana: lo de hoy y lo vencido siguen igual.
+export const cambiosAlPausar = (hoy = new Date()) => ({ pausadoDesde: mediodia(diaSiguiente(hoy)) })
+
+// Reanudar (una pausa o un fijo terminado): lo que habría vencido en el medio no
+// se debe, así que se anota como "este mes no". Vuelve a contar desde hoy.
+export function cambiosAlReanudar(fijo, mediosPago, hoy = new Date()) {
+  const cortes = [fijo.pausadoDesde, fijo.hasta && diaSiguiente(fijo.hasta)].filter(Boolean)
+  const corte = soloDia(new Date(Math.min(...cortes)))
+  // Más atrás no hace falta: la app no mira vencimientos tan viejos.
+  const limite = sumarMeses(inicioDeMes(hoy), -MESES_ATRAS - 1)
+  const libre = { ...sinPausa(fijo), hasta: null }
+  const salteados = ocurrenciasEntre(libre, corte > limite ? corte : limite, soloDia(hoy)).map(claveDia)
+  const cambios = { pausadoDesde: null, omitidos: sinRepetir([...fijo.omitidos, ...salteados]) }
+  if (estadoDeFijo(fijo, hoy) === 'terminado') cambios.hasta = null
+  // La tarjeta puede haberse quitado mientras tanto: pasa a "A pagar".
+  if (fijo.medioPagoId && !mediosPago.some((m) => m.id === fijo.medioPagoId && !m.archivado)) cambios.medioPagoId = null
+  return cambios
+}
+
+// Editar un fijo. `nuevo`: { concepto, categoriaId, subcategoriaId, monto,
+// aproximado, frecuencia, fecha, medioPagoId }; `fecha` es cuándo vence el
+// próximo (`proximo`: cuándo vencía antes de editar). Los cambios valen DESDE
+// EL PRÓXIMO: lo ya pagado no se toca. Devuelve { cambios } o { error }.
+// `vencidos`: cuántos vencimientos anteriores están sin pagar.
+export function cambiosAlEditar(fijo, nuevo, { proximo, vencidos = 0, hoy = new Date() }) {
+  const error = validarFijo({ ...nuevo, tipo: fijo.tipo, moneda: fijo.moneda, desde: nuevo.fecha })
+  if (error) return { error }
+  if (soloDia(nuevo.fecha) < soloDia(hoy)) return { error: 'El próximo tiene que ser hoy o más adelante.' }
+  const cambios = {
+    concepto: nuevo.concepto,
+    categoriaId: nuevo.categoriaId,
+    subcategoriaId: nuevo.subcategoriaId ?? null,
+    aproximado: nuevo.aproximado,
+  }
+  const otraFecha = nuevo.frecuencia !== fijo.frecuencia || claveDia(nuevo.fecha) !== claveDia(proximo)
+  const tarjeta = nuevo.medioPagoId ?? null
+  const aTarjeta = Boolean(tarjeta) && tarjeta !== (fijo.medioPagoId ?? null)
+  // Con el calendario nuevo (o con tarjeta) lo atrasado ya no se vería: primero se resuelve.
+  if ((otraFecha || aTarjeta) && vencidos > 0)
+    return {
+      error: `Tenés ${vencidos === 1 ? 'un vencimiento' : `${vencidos} vencimientos`} sin ${fijo.tipo === 'gasto' ? 'pagar' : 'cobrar'}. Resolvelo en la Agenda antes de cambiar ${otraFecha ? 'la fecha' : 'a tarjeta'}.`,
+    }
+  const desde = mediodia(nuevo.fecha)
+  if (otraFecha) {
+    if (fijo.hasta && fijo.hasta < desde) return { error: 'Esa fecha es posterior al día en que termina.' }
+    // La ficha es la misma (conserva su historial): el calendario arranca de nuevo.
+    Object.assign(cambios, { frecuencia: nuevo.frecuencia, desde, omitidos: [] })
+  }
+  if (tarjeta !== (fijo.medioPagoId ?? null)) cambios.medioPagoId = tarjeta
+  if (aTarjeta && !otraFecha) {
+    // Los de antes ya se pagaron de otra forma: sin esto, se registrarían también en la tarjeta.
+    const viejos = ocurrenciasEntre(fijo, sumarMeses(inicioDeMes(hoy), -MESES_ATRAS - 1), soloDia(proximo))
+    cambios.omitidos = sinRepetir([...fijo.omitidos, ...viejos.map(claveDia)])
+  }
+  // El historial: hasta ahora, lo que valía; desde el próximo, el monto nuevo.
+  const empezo = soloDia(proximo) > soloDia(fijo.desde) || cambioDeFecha(fijo)
+  if (!empezo) {
+    cambios.montos = [{ desde, monto: nuevo.monto }]
+  } else if (nuevo.monto !== montoVigente(fijo, proximo)) {
+    const antes = fijo.montos.filter((m) => soloDia(m.desde) < soloDia(desde))
+    cambios.montos = [...(antes.length ? antes : [fijo.montos[0]]), { desde, monto: nuevo.monto }].slice(-500)
+  }
+  return { cambios }
+}
+
+// Los pagos de un fijo, del más nuevo al más viejo, con cuánto cambió cada uno
+// respecto del anterior (`cambio`: 0.12 = 12 % más; null en el primero).
+export function historialDeFijo(movimientos) {
+  const orden = movimientos.filter((m) => m.estado === 'pagado').sort((a, b) => a.fijo.fecha - b.fijo.fecha)
+  return orden.map((m, i) => ({ mov: m, cambio: i ? m.monto / orden[i - 1].monto - 1 : null })).reverse()
+}
+
+// Cuánto representan por mes, sumando todas las frecuencias (un anual, 1/12).
+export function promedioMensual(fijos, moneda, hoy = new Date()) {
+  const total = fijos
+    .filter((f) => f.moneda === moneda)
+    .reduce((suma, f) => {
+      const { meses, dias } = PORFRECUENCIA[f.frecuencia]
+      return suma + montoVigente(f, proximaOcurrencia(f, soloDia(hoy)) ?? hoy) * (dias ? 365 / 12 / dias : 1 / meses)
+    }, 0)
+  return Math.round(total * 100) / 100
 }

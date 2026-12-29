@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   agendadoParecido,
+  cambiosAlEditar,
+  cambiosAlPausar,
+  cambiosAlReanudar,
+  cambiosAlTerminar,
   cargoParecido,
   cargosARegistrar,
   cargosFuturos,
+  estadoDeFijo,
   fijosEnTarjeta,
+  historialDeFijo,
   idDeCargo,
+  promedioMensual,
   proximoCargo,
+  proximoVencimiento,
   agruparSemanales,
   claveDia,
   fijoParecido,
@@ -266,9 +274,11 @@ describe('fijos con tarjeta', () => {
   })
 
   it('al quitar la tarjeta, sus fijos terminan antes del próximo cargo (o se borran si no se usaron)', () => {
-    expect(planQuitarTarjeta([netflix], 'visa', 'terminar', { hoy })[0].cambios).toEqual({ hasta: f(2027, 1, 14) })
+    expect(planQuitarTarjeta([netflix], 'visa', 'terminar', { hoy })[0].cambios).toEqual({
+      hasta: new Date(2027, 0, 14, 12),
+    })
     expect(planQuitarTarjeta([netflix], 'visa', 'terminar', { hoy, seBorra: true })[0].cambios).toEqual({
-      hasta: f(2027, 1, 14),
+      hasta: new Date(2027, 0, 14, 12),
       medioPagoId: null,
     })
     const nuevo = { ...netflix, desde: f(2027, 1, 5), montos: [{ desde: f(2027, 1, 5), monto: 8000 }] }
@@ -278,5 +288,125 @@ describe('fijos con tarjeta', () => {
   it('no toca los fijos de otra tarjeta ni los que ya terminaron', () => {
     const terminado = { ...netflix, hasta: f(2026, 12, 15) }
     expect(fijosEnTarjeta([terminado, { ...netflix, medioPagoId: 'master' }], 'visa', hoy)).toEqual([])
+  })
+})
+
+describe('administrar fijos (Ajustes)', () => {
+  const visa = { id: 'visa', tipo: 'credito', archivado: false }
+  const dic = (d) => new Date(2026, 11, d, 12)
+  // Luz: vence los 10, ya se pagó el de diciembre.
+  const luz = fijo({ aproximado: false, desde: dic(10), montos: [{ desde: dic(10), monto: 45000 }] })
+  const pagado = [pagoDe('luz', f(2026, 12, 10))]
+  const proximo = f(2027, 1, 10)
+  const nuevo = (datos = {}) => ({
+    concepto: 'Luz',
+    categoriaId: 'g-servicios',
+    subcategoriaId: null,
+    monto: 45000,
+    aproximado: false,
+    frecuencia: 'mensual',
+    fecha: proximo,
+    medioPagoId: null,
+    ...datos,
+  })
+  const editar = (datos, extra = {}) => cambiosAlEditar(luz, nuevo(datos), { proximo, hoy, ...extra })
+  const fechas = (ficha, dia = hoy, movs = pagado) => pendientesDeFijos([ficha], movs, dia).map((p) => p.clave)
+
+  it('el próximo: sin los pagados ni los omitidos', () => {
+    expect(proximoVencimiento(luz, pagado, f(2026, 12, 10))).toEqual(proximo)
+    expect(proximoVencimiento({ ...luz, omitidos: ['2027-01-10'] }, pagado, hoy)).toEqual(f(2027, 2, 10))
+    expect(proximoVencimiento({ ...luz, hasta: dic(31) }, pagado, hoy)).toBeNull()
+  })
+
+  it('pausar: lo vencido sigue, lo de mañana en adelante no', () => {
+    const pausado = { ...luz, ...cambiosAlPausar(hoy) }
+    expect(estadoDeFijo(pausado, hoy)).toBe('pausado')
+    expect(fechas(pausado, hoy, [])).toEqual(['2026-12-10'])
+    expect(cargosFuturos([{ ...pausado, medioPagoId: 'visa' }], hoy, f(2027, 3, 1))).toEqual([])
+  })
+
+  it('reanudar: no reclama lo que habría vencido en la pausa', () => {
+    const pausado = { ...luz, ...cambiosAlPausar(hoy) }
+    const dia = f(2027, 3, 5)
+    const vuelto = { ...pausado, ...cambiosAlReanudar(pausado, [visa], dia) }
+    expect(estadoDeFijo(vuelto, dia)).toBe('activo')
+    expect(fechas(vuelto, dia)).toEqual(['2027-03-10', '2027-04-10'])
+    expect(
+      cargosARegistrar(
+        [{ ...vuelto, medioPagoId: 'visa', omitidos: ['2026-12-10', ...vuelto.omitidos] }],
+        [visa],
+        [],
+        dia,
+      ),
+    ).toEqual([])
+  })
+
+  it('reanudar uno terminado; si su tarjeta ya no está, pasa a "A pagar"', () => {
+    const terminado = { ...luz, medioPagoId: 'visa', hasta: dic(31) }
+    const dia = f(2027, 2, 20)
+    expect(estadoDeFijo(terminado, dia)).toBe('terminado')
+    const cambios = cambiosAlReanudar(terminado, [{ ...visa, archivado: true }], dia)
+    expect(cambios).toMatchObject({ hasta: null, medioPagoId: null, omitidos: ['2027-01-10', '2027-02-10'] })
+    expect(fechas({ ...terminado, ...cambios }, dia)).toEqual(['2027-03-10'])
+  })
+
+  it('cambiar el monto vale desde el próximo', () => {
+    const editado = { ...luz, ...editar({ monto: 60000 }).cambios }
+    expect(montoVigente(editado, f(2026, 12, 10))).toBe(45000)
+    expect(montoVigente(editado, proximo)).toBe(60000)
+  })
+
+  it('cambiar el día o la frecuencia: el calendario arranca en la fecha nueva, sin deudas viejas', () => {
+    const editado = { ...luz, ...editar({ fecha: f(2027, 1, 20), frecuencia: 'bimestral' }).cambios }
+    expect(fechas(editado)).toEqual(['2027-01-20'])
+    expect(proximoVencimiento(editado, [], f(2027, 1, 21))).toEqual(f(2027, 3, 20))
+    // Terminarlo desde el primero del calendario nuevo no borra la ficha: tiene historia.
+    const cambios = cambiosAlTerminar(editado, f(2027, 1, 20))
+    expect(cambios).not.toBeNull()
+    expect(fechas({ ...editado, ...cambios })).toEqual([])
+  })
+
+  it('con vencidos sin pagar no deja cambiar la fecha ni pasarlo a tarjeta, pero sí el monto', () => {
+    expect(editar({ fecha: f(2027, 1, 20) }, { vencidos: 1 }).error).toMatch(/Resolvelo en la Agenda/)
+    expect(editar({ medioPagoId: 'visa' }, { vencidos: 2 }).error).toMatch(/2 vencimientos/)
+    expect(editar({ monto: 1 }, { vencidos: 1 }).error).toBeUndefined()
+    expect(editar({ fecha: f(2026, 12, 1) }).error).toMatch(/hoy o más adelante/)
+  })
+
+  it('pasarlo a tarjeta no vuelve a cargar lo que ya se pagó de otra forma', () => {
+    const editado = { ...luz, ...editar({ medioPagoId: 'visa' }).cambios }
+    expect(cargosARegistrar([editado], [visa], [], hoy)).toEqual([])
+    expect(cargosARegistrar([editado], [visa], [], proximo).map((c) => c.id)).toEqual(['fijo-luz-2027-01-10'])
+  })
+
+  it('uno que todavía no empezó: cambiar la fecha no deja historia, y terminarlo lo borra', () => {
+    const futuro = {
+      ...luz,
+      desde: new Date(2027, 0, 10, 12),
+      montos: [{ desde: new Date(2027, 0, 10, 12), monto: 1 }],
+    }
+    const { cambios } = cambiosAlEditar(futuro, nuevo({ fecha: f(2027, 2, 5) }), { proximo, hoy })
+    expect(cambios.montos).toHaveLength(1)
+    expect(cambiosAlTerminar({ ...futuro, ...cambios }, f(2027, 2, 5))).toBeNull()
+  })
+
+  it('al quitar la tarjeta también se decide sobre los pausados', () => {
+    const pausado = { ...luz, medioPagoId: 'visa', ...cambiosAlPausar(hoy) }
+    expect(planQuitarTarjeta([pausado], 'visa', 'pasar', { hoy })).toHaveLength(1)
+  })
+
+  it('historial: del más nuevo al más viejo, con cuánto cambió', () => {
+    const pago = (fecha, monto) => ({ ...pagoDe('luz', fecha), monto })
+    const h = historialDeFijo([pago(f(2027, 1, 10), 150), pago(f(2026, 12, 10), 100)])
+    expect(h.map((x) => [x.mov.monto, x.cambio])).toEqual([
+      [150, 0.5],
+      [100, null],
+    ])
+  })
+
+  it('promedio por mes: junta las frecuencias', () => {
+    const anual = fijo({ frecuencia: 'anual', montos: [{ desde: dic(10), monto: 120000 }] })
+    expect(promedioMensual([luz, anual], 'ARS', hoy)).toBe(55000)
+    expect(promedioMensual([luz], 'USD', hoy)).toBe(0)
   })
 })

@@ -1,9 +1,10 @@
 // Medios de pago: efectivo, dinero en cuenta o tarjeta de crédito.
 // Es parte de la capa de datos: ver gastosService.js.
 
-import { increment, onSnapshot, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { increment, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../../firebase/config.js'
 import { col, docRef, nuevoId, aObjeto, validarNombre, TIPOS_MEDIO_PAGO } from './base.js'
+import { camposDeFicha } from './fijos.js'
 import { periodoParaGuardar } from './periodos.js'
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,7 @@ export function quitarMedioPago(uid, medio, usos, planFijos = []) {
       lote.delete(refFijo)
       lote.update(docRef(uid, 'categorias', fijo.categoriaId), { usos: increment(-1) })
     } else {
-      lote.update(refFijo, cambios.hasta ? { ...cambios, hasta: Timestamp.fromDate(cambios.hasta) } : cambios)
+      lote.update(refFijo, camposDeFicha(cambios))
     }
   }
   return lote.commit()
