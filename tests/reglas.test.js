@@ -665,6 +665,26 @@ describe('Carpetas que la app no usa', () => {
   })
 })
 
+describe('Eliminar la cuenta', () => {
+  const de = (persona, ...ruta) => doc(db, 'users', persona.uid, ...ruta)
+
+  it('nadie puede borrar la cuenta ni los datos de otro', async () => {
+    await esperarDenegado(deleteDoc(de(beto)))
+    await esperarDenegado(deleteDoc(de(beto, 'categorias', 'g-otros')))
+  })
+
+  it('"Otros" se puede borrar solo junto con el documento del usuario', async () => {
+    await setDoc(de(ana), { inicializado: true }, { merge: true })
+    await setDoc(de(ana, 'categorias', 'g-otros'), categoria({ nombre: 'Otros', protegida: true }))
+    await esperarDenegado(deleteDoc(de(ana, 'categorias', 'g-otros')))
+    const lote = writeBatch(db)
+    lote.delete(de(ana, 'categorias', 'g-otros'))
+    lote.delete(de(ana))
+    await expect(lote.commit()).resolves.toBeUndefined()
+    expect((await getDoc(de(ana))).exists()).toBe(false)
+  })
+})
+
 describe('Sin sesión', () => {
   it('nadie sin login puede leer nada', async () => {
     await signOut(auth)

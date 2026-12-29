@@ -249,7 +249,15 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if esDueno(uid);
       allow create, update: if esDueno(uid) && usuarioValido(request.resource.data);
-      // Borrar el documento del usuario no se permite desde la app.
+      // "Eliminar mi cuenta" (Ajustes): solo el dueño puede borrar lo suyo.
+      allow delete: if esDueno(uid);
+
+      // ¿La cuenta deja de existir con esta escritura? existsAfter mira cómo
+      // queda la base DESPUÉS del lote: es false si el lote borra el documento
+      // del usuario (o si ya no estaba).
+      function cuentaEliminada() {
+        return !existsAfter(/databases/$(database)/documents/users/$(uid));
+      }
 
       match /movimientos/{id} {
         allow read, delete: if esDueno(uid);
@@ -267,7 +275,8 @@ service cloud.firestore {
           && request.resource.data.tipo == resource.data.tipo
           && request.resource.data.protegida == resource.data.protegida;
         // "Otros" (protegida) no se puede borrar: es la red de seguridad.
-        allow delete: if esDueno(uid) && !resource.data.protegida;
+        // Excepción: al eliminar la cuenta se va con todo lo demás.
+        allow delete: if esDueno(uid) && (!resource.data.protegida || cuentaEliminada());
       }
 
       match /mediosPago/{id} {

@@ -20,6 +20,37 @@ import { col, docRef, docUsuario, nuevoId, aObjeto, validarNombre } from './base
 import { contarUsos } from './categorias.js'
 
 // ---------------------------------------------------------------------------
+// Eliminar la cuenta: todos los datos del usuario
+// ---------------------------------------------------------------------------
+
+// Un lote de Firestore admite hasta 500 escrituras.
+const POR_LOTE = 400
+
+// Borrar un documento NO borra sus subcolecciones: hay que recorrer cada una.
+// El orden importa: primero los fijos, porque si se borraran antes sus cargos,
+// la app los volvería a registrar (ver useRegistrarCargos). Las categorías
+// protegidas y el documento del usuario van al final, juntos en un lote (las
+// reglas solo dejan borrar "Otros" si la cuenta deja de existir).
+// Lee del SERVIDOR y se puede repetir: si se corta la conexión a mitad de
+// camino, volver a llamarla sigue desde donde quedó.
+export async function borrarTodosLosDatos(uid) {
+  for (const nombre of ['fijos', 'movimientos', 'periodos', 'mediosPago', 'categorias']) {
+    const { docs } = await getDocsFromServer(col(uid, nombre))
+    const borrables = docs.filter((d) => !d.data().protegida)
+    for (let i = 0; i < borrables.length; i += POR_LOTE) {
+      const lote = writeBatch(db)
+      for (const d of borrables.slice(i, i + POR_LOTE)) lote.delete(docRef(uid, nombre, d.id))
+      await lote.commit()
+    }
+  }
+  const { docs: protegidas } = await getDocsFromServer(col(uid, 'categorias'))
+  const ultimo = writeBatch(db)
+  for (const d of protegidas) ultimo.delete(docRef(uid, 'categorias', d.id))
+  ultimo.delete(docUsuario(uid))
+  await ultimo.commit()
+}
+
+// ---------------------------------------------------------------------------
 // Primera vez: lo mínimo para usar la app; las categorías las elige el usuario
 // ---------------------------------------------------------------------------
 

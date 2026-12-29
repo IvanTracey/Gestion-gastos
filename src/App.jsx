@@ -7,6 +7,7 @@ import Agenda from './pages/Agenda.jsx'
 import AjustarSaldo from './pages/AjustarSaldo.jsx'
 import DescargarDatos from './pages/DescargarDatos.jsx'
 import Ajustes from './pages/Ajustes.jsx'
+import EliminarCuenta from './pages/EliminarCuenta.jsx'
 import Categorias from './pages/Categorias.jsx'
 import Ingresar from './pages/Ingresar.jsx'
 import MediosPago from './pages/MediosPago.jsx'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/ajustes/medios" element={<MediosPago />} />
           <Route path="/ajustes/saldo" element={<AjustarSaldo />} />
           <Route path="/ajustes/descargar" element={<DescargarDatos />} />
+          <Route path="/ajustes/eliminar-cuenta" element={<EliminarCuenta />} />
         </Route>
       </Route>
 

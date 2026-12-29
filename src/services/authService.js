@@ -3,7 +3,10 @@
 
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -19,6 +22,7 @@ import {
   waitForPendingWrites,
 } from 'firebase/firestore'
 import { auth, db } from '../firebase/config.js'
+import { borrarTodosLosDatos } from './datos/cuenta.js'
 
 function exigirConfiguracion() {
   if (!auth) throw new Error('Falta configurar Firebase (archivo .env).')
@@ -71,6 +75,12 @@ export async function cerrarSesion() {
   // guardado solo en el celular, así no se pierde nada si hay señal.
   await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, ESPERA_SUBIDA_MS))])
   await signOut(auth)
+  await borrarCopiaLocal()
+  // La base quedó cerrada: recargamos para empezar de cero en el login.
+  window.location.assign('/ingresar')
+}
+
+async function borrarCopiaLocal() {
   try {
     // Para borrar la copia local hay que cerrar la base primero.
     await terminate(db)
@@ -79,8 +89,28 @@ export async function cerrarSesion() {
     // Puede fallar si la app está abierta en otra pestaña: no impide cerrar sesión.
     console.warn('No se pudo borrar la copia local de los datos', err)
   }
-  // La base quedó cerrada: recargamos para empezar de cero en el login.
-  window.location.assign('/ingresar')
+}
+
+// Elimina la cuenta y todos sus datos. No se puede deshacer.
+//   1. Se vuelve a pedir la contraseña: si alguien agarra el celular con la
+//      sesión abierta, no puede borrar todo. Además, Firebase solo deja
+//      eliminar un usuario que ingresó hace poco.
+//   2. Primero los datos y recién después el usuario: al revés, los datos
+//      quedarían guardados sin nadie que pueda borrarlos.
+export async function eliminarCuenta(contrasena) {
+  exigirConfiguracion()
+  const user = auth.currentUser
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, contrasena))
+  } catch (err) {
+    if (['auth/invalid-credential', 'auth/wrong-password'].includes(err.code))
+      throw new Error('La contraseña no es correcta.', { cause: err })
+    throw err
+  }
+  await borrarTodosLosDatos(user.uid)
+  await deleteUser(user)
+  await borrarCopiaLocal()
+  window.location.assign('/ingresar?cuenta=eliminada')
 }
 
 export async function recuperarContrasena(email) {
