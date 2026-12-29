@@ -565,8 +565,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
         ]}
       />
 
-      {/* Solo mientras está aprendiendo: después queda en Ajustes → Cómo usar la app. */}
-      {!original && perfil.primerosPasos === true && tipo === 'gasto' && (
+      {/* Siempre a mano al cargar un gasto nuevo, no solo en las cuentas nuevas (pedido de Ivan). */}
+      {!original && tipo === 'gasto' && (
         <button type="button" className="boton-texto alinear-izquierda" onClick={() => setVerGuia(true)}>
           ¿No sabés cómo cargarlo? Mirá los casos ›
         </button>

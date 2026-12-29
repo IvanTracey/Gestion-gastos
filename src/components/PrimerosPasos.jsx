@@ -27,6 +27,9 @@ export default function PrimerosPasos({ onCargar }) {
     mostrarAviso({ mensaje: 'La guía queda en Ajustes → Cómo usar la app' })
   }
 
+  // El de los gastos se puede tocar aunque esté hecho: muestra los cuatro casos otra vez.
+  const seToca = (p) => !p.hecho || p.id === 'gasto'
+
   const contenido = (p) => (
     <>
       <span className={`marca ${p.hecho ? 'activa' : ''}`} aria-hidden="true">
@@ -36,8 +39,9 @@ export default function PrimerosPasos({ onCargar }) {
         <span>{p.titulo}</span>
         {!p.hecho && <span className="texto-suave chico">{p.detalle}</span>}
         {p.hecho && <span className="solo-lectores">Hecho</span>}
+        {p.hecho && p.id === 'gasto' && <span className="texto-suave chico">Ver los casos de nuevo</span>}
       </span>
-      {!p.hecho && <span aria-hidden="true">›</span>}
+      {seToca(p) && <span aria-hidden="true">›</span>}
     </>
   )
 
@@ -52,14 +56,18 @@ export default function PrimerosPasos({ onCargar }) {
       <ul className="lista">
         {pasos.map((p) => (
           <li key={p.id}>
-            {p.hecho ? (
+            {!seToca(p) ? (
               <span className="paso hecho">{contenido(p)}</span>
             ) : p.accion.ruta ? (
               <Link to={p.accion.ruta} className="paso">
                 {contenido(p)}
               </Link>
             ) : (
-              <button type="button" className="paso" onClick={() => onCargar(p.accion.carga)}>
+              <button
+                type="button"
+                className={`paso ${p.hecho ? 'hecho' : ''}`}
+                onClick={() => onCargar(p.accion.carga)}
+              >
                 {contenido(p)}
               </button>
             )}
