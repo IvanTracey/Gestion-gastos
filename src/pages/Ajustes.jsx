@@ -14,6 +14,11 @@ const opciones = [
     detalle: 'De gastos y de ingresos: elegí, renombrá o quitá, con sus subcategorías',
     ruta: '/ajustes/categorias',
   },
+  {
+    titulo: 'Gastos e ingresos fijos',
+    detalle: 'Los que se repiten: editar, pausar o terminar, y cómo cambió el monto',
+    ruta: '/ajustes/fijos',
+  },
   { titulo: 'Medios de pago', detalle: 'Efectivo, dinero en cuenta o crédito', ruta: '/ajustes/medios' },
   {
     titulo: 'Ajustar saldo',

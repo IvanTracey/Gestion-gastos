@@ -29,7 +29,7 @@ export function aObjeto(snap) {
   if (datos.compra?.fecha instanceof Timestamp) datos.compra = { ...datos.compra, fecha: datos.compra.fecha.toDate() }
   // Fijos: el vencimiento que cubre un movimiento, y las fechas de la ficha.
   if (datos.fijo?.fecha instanceof Timestamp) datos.fijo = { ...datos.fijo, fecha: datos.fijo.fecha.toDate() }
-  for (const clave of ['desde', 'hasta']) {
+  for (const clave of ['desde', 'hasta', 'pausadoDesde']) {
     if (datos[clave] instanceof Timestamp) datos[clave] = datos[clave].toDate()
   }
   if (Array.isArray(datos.montos))

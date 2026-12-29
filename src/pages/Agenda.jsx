@@ -11,14 +11,12 @@ import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { grupoDeVencimiento, totalACobrar, totalAPagar } from '../services/calculos.js'
 import {
-  borrarFijo,
+  dejarDeRepetir,
   deshacerPagoFijo,
   escucharPendientes,
   marcarResumenPagadoAntes,
   obtenerSaldos,
   omitirVencimientos,
-  restaurarFijo,
-  terminarFijo,
 } from '../services/gastosService.js'
 import { agruparSemanales, vencidosDelFijo } from '../services/fijos.js'
 import { fechaCorta, formatearMoneda } from '../services/formato.js'
@@ -235,19 +233,11 @@ export default function Agenda() {
   function alTerminar() {
     const { fijo, fechaVto } = fijoElegido
     cerrarFijo()
-    if (fechaVto <= fijo.desde) {
-      borrarFijo(uid, fijo).catch(falla)
-      mostrarAviso({
-        mensaje: 'Fijo borrado',
-        accion: { texto: 'Deshacer', alTocar: () => restaurarFijo(uid, fijo).catch(falla) },
-      })
-      return
-    }
-    const diaAnterior = new Date(fechaVto.getFullYear(), fechaVto.getMonth(), fechaVto.getDate() - 1)
-    terminarFijo(uid, fijo.id, diaAnterior).catch(falla)
+    const { borrado, listo, deshacer } = dejarDeRepetir(uid, fijo, fechaVto)
+    listo.catch(falla)
     mostrarAviso({
-      mensaje: `Deja de repetirse desde el ${fechaCorta(fechaVto)}`,
-      accion: { texto: 'Deshacer', alTocar: () => terminarFijo(uid, fijo.id, fijo.hasta ?? null).catch(falla) },
+      mensaje: borrado ? 'Fijo borrado' : `Deja de repetirse desde el ${fechaCorta(fechaVto)}`,
+      accion: { texto: 'Deshacer', alTocar: () => deshacer().catch(falla) },
     })
   }
   const cerrar = useCallback(() => {

@@ -597,6 +597,17 @@ describe('Gastos e ingresos fijos', () => {
     ).resolves.toBeUndefined()
   })
 
+  it('pausar, reanudar y cambiar el calendario (Ajustes)', async () => {
+    const dia = (m, d) => Timestamp.fromDate(new Date(2027, m, d, 12))
+    await setDoc(fijoRef('gas'), ficha())
+    await expect(updateDoc(fijoRef('gas'), { pausadoDesde: dia(1, 1) })).resolves.toBeUndefined()
+    await expect(updateDoc(fijoRef('gas'), { pausadoDesde: null, omitidos: ['2027-02-10'] })).resolves.toBeUndefined()
+    await expect(
+      updateDoc(fijoRef('gas'), { desde: dia(3, 20), frecuencia: 'bimestral', omitidos: [], concepto: 'Gas' }),
+    ).resolves.toBeUndefined()
+    await esperarDenegado(updateDoc(fijoRef('gas'), { pausadoDesde: 'mañana' }))
+  })
+
   it('un gasto fijo no se convierte en ingreso', async () => {
     await setDoc(fijoRef('alquiler'), ficha())
     await esperarDenegado(updateDoc(fijoRef('alquiler'), { tipo: 'ingreso' }))

@@ -16,7 +16,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../../firebase/config.js'
-import { validarFijo } from '../fijos.js'
+import { cambiosAlTerminar, validarFijo } from '../fijos.js'
 import { col, docRef, nuevoId, aObjeto } from './base.js'
 import { aDocumento } from './movimientos.js'
 
@@ -167,13 +167,51 @@ export function omitirVencimientos(uid, fijoId, claves, volver = false) {
   return updateDoc(docRef(uid, 'fijos', fijoId), { omitidos: (volver ? arrayRemove : arrayUnion)(...claves) })
 }
 
-// "Dejar de repetir": `hasta` es el último vencimiento que queda (null lo deshace).
-export function terminarFijo(uid, fijoId, hasta) {
-  return updateDoc(docRef(uid, 'fijos', fijoId), { hasta: hasta ? Timestamp.fromDate(hasta) : null })
+// Los campos de una ficha, con las fechas como las guarda Firestore.
+export function camposDeFicha(cambios) {
+  const datos = { ...cambios }
+  for (const clave of ['desde', 'hasta', 'pausadoDesde'])
+    if (datos[clave] instanceof Date) datos[clave] = Timestamp.fromDate(datos[clave])
+  if (datos.montos) datos.montos = montosADocumento(datos.montos)
+  return datos
 }
 
-// "Dejar de repetir" desde el PRIMER vencimiento: el fijo no llegó a usarse,
-// así que se borra la ficha. `restaurarFijo` la vuelve a escribir ("Deshacer").
+// Guarda cambios en una ficha: editar, pausar, reanudar o terminar (los arman
+// las funciones de ../fijos.js). Si cambia la categoría, mueve su uso.
+export function cambiarFijo(uid, fijo, cambios) {
+  const lote = writeBatch(db)
+  lote.update(docRef(uid, 'fijos', fijo.id), camposDeFicha(cambios))
+  if (cambios.categoriaId && cambios.categoriaId !== fijo.categoriaId) {
+    lote.update(docRef(uid, 'categorias', fijo.categoriaId), { usos: increment(-1) })
+    lote.update(docRef(uid, 'categorias', cambios.categoriaId), { usos: increment(1) })
+  }
+  return lote.commit()
+}
+
+// Para "Deshacer" un cambio: los mismos campos, como estaban.
+const VACIOS = { hasta: null, pausadoDesde: null, medioPagoId: null, subcategoriaId: null, concepto: '' }
+export const comoEstaba = (fijo, cambios) =>
+  Object.fromEntries(Object.keys(cambios).map((clave) => [clave, fijo[clave] ?? VACIOS[clave]]))
+
+// "Dejar de repetir" desde un vencimiento (ese ya no va). Si el fijo no llegó a
+// usarse, se borra la ficha. Devuelve { borrado, listo, deshacer }.
+export function dejarDeRepetir(uid, fijo, fecha) {
+  const cambios = cambiosAlTerminar(fijo, fecha)
+  if (!cambios) return { borrado: true, listo: borrarFijo(uid, fijo), deshacer: () => restaurarFijo(uid, fijo) }
+  return {
+    borrado: false,
+    listo: cambiarFijo(uid, fijo, cambios),
+    deshacer: () => cambiarFijo(uid, fijo, comoEstaba(fijo, cambios)),
+  }
+}
+
+// Los movimientos que pagaron (o cobraron) un fijo, para ver su historial.
+export function escucharPagosDeFijo(uid, fijoId, alCambiar, alFallar) {
+  const q = query(col(uid, 'movimientos'), where('fijo.id', '==', fijoId))
+  return onSnapshot(q, (snap) => alCambiar(snap.docs.map(aObjeto)), alFallar)
+}
+
+// Borra una ficha que no llegó a usarse. `restaurarFijo` la vuelve a escribir ("Deshacer").
 export function borrarFijo(uid, fijo) {
   const lote = writeBatch(db)
   lote.delete(docRef(uid, 'fijos', fijo.id))
@@ -182,11 +220,8 @@ export function borrarFijo(uid, fijo) {
 }
 
 export function restaurarFijo(uid, fijo) {
-  const datos = { ...fijo }
+  const datos = camposDeFicha(fijo)
   delete datos.id
-  datos.desde = Timestamp.fromDate(fijo.desde)
-  datos.hasta = fijo.hasta ? Timestamp.fromDate(fijo.hasta) : null
-  datos.montos = montosADocumento(fijo.montos)
   if (fijo.creadoEn instanceof Date) datos.creadoEn = Timestamp.fromDate(fijo.creadoEn)
   const lote = writeBatch(db)
   lote.set(docRef(uid, 'fijos', fijo.id), datos)

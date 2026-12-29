@@ -11,6 +11,8 @@ import EliminarCuenta from './pages/EliminarCuenta.jsx'
 import Categorias from './pages/Categorias.jsx'
 import Ingresar from './pages/Ingresar.jsx'
 import MediosPago from './pages/MediosPago.jsx'
+import FijoDetalle from './pages/FijoDetalle.jsx'
+import Fijos from './pages/Fijos.jsx'
 import Inicio from './pages/Inicio.jsx'
 import Movimientos from './pages/Movimientos.jsx'
 import RecuperarContrasena from './pages/RecuperarContrasena.jsx'
@@ -43,6 +45,8 @@ export default function App() {
           <Route path="/ajustes" element={<Ajustes />} />
           <Route path="/ajustes/categorias" element={<Categorias />} />
           <Route path="/ajustes/medios" element={<MediosPago />} />
+          <Route path="/ajustes/fijos" element={<Fijos />} />
+          <Route path="/ajustes/fijos/:id" element={<FijoDetalle />} />
           <Route path="/ajustes/saldo" element={<AjustarSaldo />} />
           <Route path="/ajustes/descargar" element={<DescargarDatos />} />
           <Route path="/ajustes/eliminar-cuenta" element={<EliminarCuenta />} />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useDatos } from '../context/useDatos.js'
 import { montosDesde, textoFrecuencia } from '../services/fijos.js'
 import {
@@ -169,6 +170,10 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
           Ninguno de los {descartables.length} vencidos corresponde
         </button>
       )}
+
+      <Link to={`/ajustes/fijos/${fijo.id}`} className="boton-texto centrado">
+        Ver o editar este fijo
+      </Link>
 
       {/* Dejar de repetir: dos pasos, como borrar. */}
       {!terminando ? (
