@@ -19,7 +19,7 @@ App para registrar gastos e ingresos, ver en qué se va la plata y saber si lleg
 ## Tests
 
 - `npm test`: tests de los cálculos (saldo, totales por categoría, pendientes). No necesitan nada más.
-- `npm run test:reglas`: tests de las reglas de seguridad de Firestore. Levantan los emuladores locales de Firebase, así que necesitan **Java** instalado.
+- `npm run test:reglas`: tests de las reglas de seguridad de Firestore. Levantan los emuladores locales de Firebase, así que necesitan **Java 25 o más nuevo** instalado.
 
 ### Revisión automática (GitHub Actions)
 

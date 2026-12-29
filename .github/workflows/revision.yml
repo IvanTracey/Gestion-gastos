@@ -6,8 +6,7 @@
 # Es lo mismo que correrías vos a mano, pero sin olvidarte y en una compu que no
 # tiene nada raro instalado (si anda ahí, anda en cualquier lado).
 #
-# El repo es privado: el plan gratuito de GitHub trae 2000 minutos por mes y
-# cada corrida usa pocos minutos (los dos trabajos se suman).
+# El repo es público: en GitHub, estas corridas son gratis.
 
 name: Revisión
 
@@ -69,10 +68,10 @@ jobs:
           cache: npm
 
       - name: Instalar Java (el emulador de Firestore corre sobre Java)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25 # la que pide firebase-tools 16
 
       - name: Guardar el emulador entre corridas (así no se descarga cada vez)
         uses: actions/cache@v4
