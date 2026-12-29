@@ -145,8 +145,9 @@ si `VITE_USAR_EMULADORES` está en `true` (la app publicada no andaría). Al ter
    reglas)
 3. `npm run deploy:app`
 
-En el celular, la app se actualiza sola al abrirla (a veces recién la segunda vez; si no, cerrala del todo y abrila de
-nuevo).
+En el celular, la app baja la versión nueva por detrás y muestra **"Hay una versión nueva · Actualizar"**. Si no lo
+tocás, se actualiza cuando la cerrás del todo y la volvés a abrir. Al pie de Ajustes figura la versión que estás usando
+(fecha y commit).
 
 ### Instalarla en el celular
 

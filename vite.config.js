@@ -1,10 +1,32 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// "29/12/26 · 14fde8e": el día en que se armó esta versión y el commit del que
+// salió. Se ve al pie de Ajustes, para saber qué versión se está usando.
+function versionDeLaApp() {
+  const dia = new Date().toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  })
+  try {
+    return `${dia} · ${execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()}`
+  } catch {
+    return dia // sin git (por ejemplo, el código bajado como .zip)
+  }
+}
+
 // Configuración de Vite: la herramienta que levanta el servidor de desarrollo
 // y arma la versión final de la app (carpeta dist/).
 export default defineConfig({
+  // Vite reemplaza __VERSION_APP__ por este texto al armar la app.
+  define: { __VERSION_APP__: JSON.stringify(versionDeLaApp()) },
+
   plugins: [
     react(),
 
@@ -13,8 +35,10 @@ export default defineConfig({
     // 2) el service worker: guarda los archivos de la app en caché para que
     //    abra rápido y aun con mala conexión.
     VitePWA({
-      // Cuando subimos una versión nueva, el service worker se actualiza solo.
-      registerType: 'autoUpdate',
+      // 'prompt': la versión nueva se baja por detrás y espera. La app muestra
+      // "Hay una versión nueva · Actualizar" (ver src/services/version.js) y no
+      // se recarga sola, así nadie pierde lo que está cargando.
+      registerType: 'prompt',
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Gestión de gastos',

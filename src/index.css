@@ -157,6 +157,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
   transform: translateY(-14px); /* sobresale de la barra para destacarse */
 }
 
+/* "Hay una versión nueva · Actualizar": franja fija arriba de la barra inferior.
+   Va por debajo de los paneles (z-index menor): con un formulario abierto no se ve. */
+.aviso-version {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--alto-nav) + env(safe-area-inset-bottom));
+  background: var(--superficie-2);
+  border-top: 1px solid var(--acento-fuerte);
+  z-index: 5;
+}
+.aviso-version-fila {
+  max-width: 560px;
+  min-height: 60px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.app:has(.aviso-version) .contenido { padding-bottom: calc(var(--alto-nav) + 92px); }
+
 /* ---------- Panel inferior (bottom sheet) ---------- */
 .sheet-fondo {
   position: fixed;

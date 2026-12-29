@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth.js'
 import { useDatos } from '../context/useDatos.js'
 import { DIAS_RECORDATORIO, diasDesdeCopia } from '../services/exportar.js'
 import { cerrarSesion, mensajeDeError } from '../services/authService.js'
+import { VERSION_APP } from '../services/version.js'
 
 // Ajustes: categorías, medios de pago, ajuste de saldo y cuenta del usuario.
 // Las opciones con `ruta` ya tienen pantalla; las demás llegan más adelante.
@@ -82,6 +83,7 @@ export default function Ajustes() {
       <button type="button" className="boton-secundario peligro" onClick={salir}>
         Cerrar sesión
       </button>
+      <p className="texto-suave chico centrado">Versión {VERSION_APP}</p>
     </section>
   )
 }
