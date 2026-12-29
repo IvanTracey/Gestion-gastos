@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { formatearMoneda } from './formato.js'
-import { describir, montoConSigno, resumenPorCategoria, textoEstado, totalTexto, textoVence } from './presentacion.js'
+import {
+  describir,
+  montoConSigno,
+  resumenPorCategoria,
+  textoEstado,
+  totalTexto,
+  cuentaVencimientos,
+  textoVence,
+} from './presentacion.js'
 
 const categorias = {
   serv: { id: 'serv', nombre: 'Servicios', color: '#fff', subcategorias: [{ id: 'luz', nombre: 'Luz' }] },
@@ -130,4 +138,10 @@ describe('textoVence', () => {
       'Vence en 3 días · 1/1',
     ])
   })
+})
+
+it('cuentaVencimientos: solo lo que hay', () => {
+  expect(cuentaVencimientos(1, 4)).toBe('! 1 vencido · 4 por vencer')
+  expect(cuentaVencimientos(2, 0)).toBe('! 2 vencidos')
+  expect(cuentaVencimientos(0, 1)).toBe('1 por vencer')
 })
