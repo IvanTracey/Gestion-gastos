@@ -1019,3 +1019,12 @@ button:disabled { opacity: 0.6; }
 .cambio-monto { flex: none; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .cambio-monto.sube { color: var(--alerta); }
 .cambio-monto.baja { color: var(--exito); }
+
+/* ---------- Inicio → Vence pronto ---------- */
+.vence-pronto { gap: 0; border-color: rgba(239, 176, 74, 0.5); padding-bottom: 4px; }
+.vence-pronto .fila-mov { text-decoration: none; color: inherit; }
+.vence-pronto li:last-child .fila-mov { border-bottom: 0; }
+.vence-pronto .etiqueta { color: var(--alerta); font-weight: 600; }
+.vence-pronto.con-vencidos { border-color: var(--peligro); }
+.vence-pronto.con-vencidos .etiqueta { color: var(--peligro); }
+.vence-pronto-todos { border-top: 1px solid var(--borde); padding: 12px 4px; color: var(--acento); text-decoration: none; font-size: 0.9rem; }
