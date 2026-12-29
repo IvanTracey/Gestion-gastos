@@ -8,7 +8,7 @@ export const PARA_QUE_SIRVE = [
   {
     icono: 'categorias',
     titulo: 'Saber en qué se te va la plata',
-    texto: 'Cada gasto va a su categoría y ves cuánto se llevó cada una en el mes.',
+    texto: 'Cada gasto va a su categoría, verás cuánto se llevó cada una en el mes.',
   },
   {
     icono: 'agenda',
@@ -17,13 +17,13 @@ export const PARA_QUE_SIRVE = [
   },
   {
     icono: 'tarjetas',
-    titulo: 'Tener todas tus tarjetas juntas',
+    titulo: 'Toda la info de tus tarjetas',
     texto: 'Compras, cuotas y resúmenes en un solo lugar, sin entrar a la app de cada banco.',
   },
   {
     icono: 'libre',
     titulo: 'Saber si llegás a fin de mes',
-    texto: 'Ves cuánto te queda libre después de pagar todo, y con cuánto terminarías el mes que viene.',
+    texto: 'Ves cuánto te queda libre cada mes, después de pagar todo.',
   },
 ]
 
@@ -35,7 +35,7 @@ export const CASOS_DE_GASTO = [
     titulo: 'Ya lo pagué',
     ejemplo: 'El súper, con efectivo, débito o transferencia',
     fecha: 'El día en que lo pagaste.',
-    detalle: 'Baja de tu disponible en el momento.',
+    detalle: 'Lo resta en el momento de tu saldo disponible.',
     preset: { esFijo: false, agendar: false, credito: false },
   },
   {
