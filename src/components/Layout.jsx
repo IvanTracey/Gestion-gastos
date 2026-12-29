@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import AvisoVersion from './AvisoVersion.jsx'
 import BottomNav from './BottomNav.jsx'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
 import BottomSheet from './BottomSheet.jsx'
@@ -120,6 +121,7 @@ export default function Layout() {
         <Outlet />
       </main>
 
+      <AvisoVersion />
       <BottomNav
         onAgregar={() => setCargaAbierta(true)}
         alertaAgenda={mediosPago.some((m) => !m.archivado && faltanFechasTarjeta(m, periodos))}

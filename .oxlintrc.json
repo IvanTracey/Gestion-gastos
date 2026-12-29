@@ -18,6 +18,9 @@
     "browser": true,
     "es2024": true
   },
+  "globals": {
+    "__VERSION_APP__": "readonly"
+  },
   "overrides": [
     {
       "files": [

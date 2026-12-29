@@ -5,6 +5,10 @@ import './index.css'
 import App from './App.jsx'
 import { AuthProvider } from './context/AuthProvider.jsx'
 import { AvisosProvider } from './context/AvisosProvider.jsx'
+import { vigilarVersion } from './services/version.js'
+
+// Registra el service worker y busca versiones nuevas de la app.
+vigilarVersion()
 
 // Punto de entrada: monta React dentro del <div id="root"> de index.html.
 // BrowserRouter habilita la navegación entre pantallas sin recargar la página.
