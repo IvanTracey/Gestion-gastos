@@ -168,6 +168,7 @@ export function pagarResumen(uid, { item, partes, medioPagoId, fecha, gastos = [
           subcategoriaId: null,
           medioPagoId,
           fechaVto: null,
+          ...(parte.yaEnSaldo && { yaEnSaldo: true }),
         },
         null,
       )

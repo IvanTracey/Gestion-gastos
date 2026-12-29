@@ -5,15 +5,17 @@ import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
 import { useConexion } from '../hooks/useConexion.js'
 import { formatearMoneda } from '../services/formato.js'
-import { calcularAjuste, registrarAjustes } from '../services/gastosService.js'
+import { calcularAjuste, registrarAjustes, saltearPaso } from '../services/gastosService.js'
 
 const conSigno = (monto, moneda) => `${monto > 0 ? '+' : '−'}${formatearMoneda(Math.abs(monto), moneda)}`
 
+// La primera vez (`cargoSaldo: false`) es "¿Cuánta plata tenés hoy?": un solo paso.
 // Ajustes → Ajustar saldo. Dos pasos: cargar el saldo real y confirmar la
 // diferencia que se va a registrar. Solo con conexión: la diferencia se
 // calcula contra el saldo del servidor.
 export default function AjustarSaldo() {
-  const { uid, mediosPago } = useDatos()
+  const { uid, mediosPago, perfil } = useDatos()
+  const [primeraVez] = useState(perfil.cargoSaldo === false)
   const { mostrarAviso } = useAvisos()
   const navegar = useNavigate()
   const online = useConexion()
@@ -32,18 +34,32 @@ export default function AjustarSaldo() {
     setOcupado(true)
     setError('')
     try {
-      setPropuesta({ reales, ...(await calcularAjuste(uid, reales)) })
+      const calculo = await calcularAjuste(uid, reales)
+      if (primeraVez) {
+        // No hay "lo que decía la app" para comparar: se guarda directo.
+        await registrarAjustes(uid, calculo.diferencias, reales)
+        mostrarAviso({ mensaje: 'Saldo cargado' })
+        navegar('/')
+        return
+      }
+      setPropuesta({ reales, ...calculo })
     } catch (e) {
       setError(mensajeError(e))
     }
     setOcupado(false)
   }
 
+  function sinSaldo() {
+    saltearPaso(uid, 'cargoSaldo').catch((e) => mostrarAviso({ mensaje: mensajeError(e), error: true }))
+    mostrarAviso({ mensaje: 'Podés cargarlo cuando quieras en Ajustes → Ajustar saldo' })
+    navegar('/')
+  }
+
   async function confirmar() {
     setOcupado(true)
     setError('')
     try {
-      await registrarAjustes(uid, propuesta.diferencias)
+      await registrarAjustes(uid, propuesta.diferencias, propuesta.reales)
       mostrarAviso({ mensaje: 'Saldo ajustado' })
       navegar('/')
     } catch (e) {
@@ -59,10 +75,10 @@ export default function AjustarSaldo() {
     <section>
       <header className="pantalla-header">
         <div>
-          <Link to="/ajustes" className="volver">
-            ‹ Ajustes
+          <Link to={primeraVez ? '/' : '/ajustes'} className="volver">
+            ‹ {primeraVez ? 'Inicio' : 'Ajustes'}
           </Link>
-          <h1>Ajustar saldo</h1>
+          <h1>{primeraVez ? '¿Cuánta plata tenés hoy?' : 'Ajustar saldo'}</h1>
         </div>
       </header>
 
@@ -75,18 +91,25 @@ export default function AjustarSaldo() {
       {/* El formulario queda montado (oculto) al ver la diferencia: "Volver" no borra lo cargado. */}
       <div hidden={propuesta !== null}>
         <p className="texto-suave">
-          Cargá la plata que tenés realmente: efectivo y lo que hay en cuentas y billeteras. Lo que debés en tarjetas no
-          va.
+          {primeraVez
+            ? 'Mirá tu billetera y tus cuentas, y poné lo que ves ahora. No hace falta calcular nada a partir de tus gastos. Lo que debés en tarjetas no va.'
+            : 'Cargá la plata que tenés realmente: efectivo y lo que hay en cuentas y billeteras. Lo que debés en tarjetas no va.'}
         </p>
         <CargarSaldo
           medios={mediosPago}
           onConfirmar={calcular}
-          textoBoton="Ver la diferencia"
-          notaVacio="La moneda que dejes vacía no se ajusta."
+          textoBoton={primeraVez ? 'Listo' : 'Ver la diferencia'}
+          notaVacio={primeraVez ? 'Si no tenés dólares, dejalo vacío.' : 'La moneda que dejes vacía no se ajusta.'}
           ocupado={ocupado}
           deshabilitado={!online}
           error={propuesta === null ? error : ''}
-        />
+        >
+          {primeraVez && (
+            <button type="button" className="boton-texto" onClick={sinSaldo}>
+              Prefiero arrancar en $ 0
+            </button>
+          )}
+        </CargarSaldo>
       </div>
 
       {propuesta !== null && (

@@ -3,7 +3,7 @@ import ParaQueSirve from '../components/ParaQueSirve.jsx'
 import { useAuth } from '../context/useAuth.js'
 
 // Lo primero que ve una cuenta nueva: para qué sirve la app y cómo sacarle
-// provecho. Después vienen las tres preguntas (ver Layout).
+// provecho. Después vienen las dos preguntas (ver Layout).
 export default function Bienvenida({ onEmpezar }) {
   const { usuario } = useAuth()
   // Si quedó un campo con foco (el teclado del registro), lo soltamos.
@@ -23,7 +23,7 @@ export default function Bienvenida({ onEmpezar }) {
         precisa es la app.
       </p>
       <div className="bienvenida-pie">
-        <p className="campo-ayuda centrado">Son 3 preguntas cortas y arrancás.</p>
+        <p className="campo-ayuda centrado">Son 2 preguntas cortas y arrancás.</p>
         <button type="button" className="boton-primario" onClick={onEmpezar}>
           Empezar
         </button>

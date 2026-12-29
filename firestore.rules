@@ -39,6 +39,8 @@ service cloud.firestore {
     function impactoCorrecto(uid, d) {
       return d.impactoSaldo is number && (
         d.estado == 'pendiente' ? d.impactoSaldo == 0
+        // De antes de cargar el saldo, que ya lo tenía en cuenta: no lo mueve.
+        : d.get('yaEnSaldo', false) == true ? d.impactoSaldo == 0
         : (d.tipo == 'ingreso' || d.tipo == 'ajuste') ? d.impactoSaldo == d.monto
         : d.tipo == 'pagoResumen' ? d.impactoSaldo == 0 - d.monto
         // El descuento de la tarjeta no mueve plata: achica lo que vas a pagar.
@@ -55,7 +57,7 @@ service cloud.firestore {
       // Solo los campos del modelo: nadie puede meter datos extra (ni basura pesada).
       return d.keys().hasOnly(['tipo', 'monto', 'moneda', 'fecha', 'concepto',
           'categoriaId', 'subcategoriaId', 'medioPagoId', 'estado', 'fechaVto', 'impactoSaldo', 'creadoEn',
-          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada', 'compra', 'fijo'])
+          'periodoId', 'cubreMoneda', 'cubreMonto', 'yaPagada', 'yaEnSaldo', 'compra', 'fijo'])
         && d.tipo in ['gasto', 'ingreso', 'pagoResumen', 'ajuste', 'descuento']
         && d.moneda in ['ARS', 'USD']
         && d.monto is number
@@ -83,6 +85,9 @@ service cloud.firestore {
         && impactoCorrecto(uid, d)
         && (d.tipo == 'pagoResumen' ? pagoResumenValido(uid, d) : !('periodoId' in d))
         && (d.tipo != 'descuento' || descuentoValido(uid, d))
+        // yaEnSaldo: algo pagado o cobrado antes de cargar el saldo (ver calculos.js).
+        && (!('yaEnSaldo' in d) || (d.yaEnSaldo == true && d.estado == 'pagado' && !('compra' in d)
+            && d.tipo in ['gasto', 'ingreso', 'pagoResumen']))
         // yaPagada: compra con tarjeta de un resumen que ya venció y se dio por pagado.
         && (!('yaPagada' in d) || (d.yaPagada is bool && (d.yaPagada == false
             || (d.tipo == 'gasto' && d.estado == 'pagado'))));
@@ -222,7 +227,7 @@ service cloud.firestore {
     // no se aceptaran, esas cuentas ya no podrían guardar nada en este documento.
     function usuarioValido(d) {
       return d.keys().hasOnly(['nombre', 'creadoEn', 'inicializado', 'eligioCategorias', 'eligioMedios',
-          'cargoSaldo', 'primerosPasos', 'ultimaCarga', 'ultimaCopia'])
+          'cargoSaldo', 'saldoDesde', 'primerosPasos', 'ultimaCarga', 'ultimaCopia'])
         && (!('nombre' in d) || nombreValido(d.nombre))
         && (!('creadoEn' in d) || d.creadoEn is timestamp)
         && (!('ultimaCopia' in d) || d.ultimaCopia is timestamp)
@@ -230,6 +235,9 @@ service cloud.firestore {
         && (!('eligioCategorias' in d) || d.eligioCategorias is bool)
         && (!('eligioMedios' in d) || d.eligioMedios is bool)
         && (!('cargoSaldo' in d) || d.cargoSaldo is bool)
+        && (!('saldoDesde' in d) || (d.saldoDesde is map && d.saldoDesde.keys().hasOnly(['ARS', 'USD'])
+            && (!('ARS' in d.saldoDesde) || d.saldoDesde.ARS is timestamp)
+            && (!('USD' in d.saldoDesde) || d.saldoDesde.USD is timestamp)))
         && (!('primerosPasos' in d) || d.primerosPasos is bool)
         && (!('ultimaCarga' in d) || ultimaCargaValida(d.ultimaCarga));
     }

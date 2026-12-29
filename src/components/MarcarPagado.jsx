@@ -1,10 +1,19 @@
 import { useState } from 'react'
 import { useDatos } from '../context/useDatos.js'
 import { marcarPagado } from '../services/gastosService.js'
-import { fechaAInput, formatearEntradaMonto, montoATexto, parsearMonto, resolverFecha } from '../services/formato.js'
+import {
+  fechaAInput,
+  fechaSiEsValida,
+  formatearEntradaMonto,
+  montoATexto,
+  parsearMonto,
+  resolverFecha,
+} from '../services/formato.js'
+import { anteriorAlSaldo } from '../services/calculos.js'
 import { mediosDisponibles } from '../services/opciones.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import ElegirFecha from './ElegirFecha.jsx'
+import PreguntaSaldo from './PreguntaSaldo.jsx'
 import { Bloque, Chip } from './Opciones.jsx'
 import ConfirmarBorrado from './ConfirmarBorrado.jsx'
 
@@ -24,9 +33,12 @@ export default function MarcarPagado({ mov, onListo, onEditar, onBorrar }) {
   )
   const [cuando, setCuando] = useState('hoy')
   const [fechaOtra, setFechaOtra] = useState(hoyTexto)
+  // De antes de cargar el saldo: ¿ya estaba descontado? (ver PreguntaSaldo)
+  const [yaEnSaldo, setYaEnSaldo] = useState(true)
   const [error, setError] = useState('')
 
   const medio = mediosPago.find((m) => m.id === medioPagoId)
+  const saldoPrevio = anteriorAlSaldo(perfil.saldoDesde, mov.moneda, fechaSiEsValida(cuando, fechaOtra), medio)
   const fechaTextos = textosFecha(mov.tipo, medio)
   const { titulo } = describir(mov, Object.fromEntries(categorias.map((c) => [c.id, c])), {})
 
@@ -38,7 +50,7 @@ export default function MarcarPagado({ mov, onListo, onEditar, onBorrar }) {
     if (!medio) return setError(esIngreso ? 'Elegí dónde entró la plata.' : 'Elegí con qué lo pagaste.')
     try {
       const fecha = resolverFecha(cuando, fechaOtra)
-      onListo(marcarPagado(uid, mov, { monto, fecha, medio }))
+      onListo(marcarPagado(uid, mov, { monto, fecha, medio, yaEnSaldo: Boolean(saldoPrevio) && yaEnSaldo }))
     } catch (err) {
       setError(err.message)
     }
@@ -83,6 +95,7 @@ export default function MarcarPagado({ mov, onListo, onEditar, onBorrar }) {
         onFechaOtra={setFechaOtra}
         maximo={hoyTexto}
       />
+      <PreguntaSaldo desde={saldoPrevio} valor={yaEnSaldo} onCambiar={setYaEnSaldo} esIngreso={esIngreso} />
 
       {error && (
         <p className="error" role="alert">

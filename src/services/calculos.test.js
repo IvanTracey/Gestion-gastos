@@ -2,6 +2,7 @@
 // con expect(...). Se corren con `npm test`.
 import { describe, expect, it } from 'vitest'
 import {
+  anteriorAlSaldo,
   agruparPorDia,
   calcularImpactoSaldo,
   calcularLibre,
@@ -333,5 +334,25 @@ describe('Vence pronto (Inicio)', () => {
       { id: 'visa', esResumen: true, fechaVto: new Date(2027, 0, 2) },
     ]
     expect(vencenPronto(items, hoy).map((i) => i.id)).toEqual(['vencido', 'hoy', 'visa', 'dia7'])
+  })
+})
+
+describe('Lo de antes de cargar el saldo', () => {
+  const saldoDesde = { ARS: { toDate: () => new Date(2027, 0, 1, 10) } }
+  const cuenta = { tipo: 'cuenta' }
+
+  it('pregunta solo si es de un día anterior, en esa moneda y sin tarjeta', () => {
+    expect(anteriorAlSaldo(saldoDesde, 'ARS', new Date(2026, 11, 31, 23), cuenta)).toEqual(new Date(2027, 0, 1, 10))
+    expect(anteriorAlSaldo(saldoDesde, 'ARS', new Date(2027, 0, 1, 8), cuenta)).toBeNull() // el mismo día
+    expect(anteriorAlSaldo(saldoDesde, 'USD', new Date(2026, 11, 31), cuenta)).toBeNull()
+    expect(anteriorAlSaldo(saldoDesde, 'ARS', new Date(2026, 11, 31), { tipo: 'credito' })).toBeNull()
+    expect(anteriorAlSaldo(undefined, 'ARS', new Date(2026, 11, 31), cuenta)).toBeNull()
+  })
+
+  it('si ya estaba en el saldo, no lo mueve', () => {
+    const gasto = { tipo: 'gasto', estado: 'pagado', monto: 20000, yaEnSaldo: true }
+    expect(calcularImpactoSaldo(gasto, cuenta)).toBe(0)
+    expect(calcularImpactoSaldo({ ...gasto, yaEnSaldo: false }, cuenta)).toBe(-20000)
+    expect(calcularImpactoSaldo({ ...gasto, tipo: 'ingreso' }, cuenta)).toBe(0)
   })
 })

@@ -46,7 +46,8 @@ function hayVencido(pendientes, hoy, tipo) {
 // "Agenda": lo agendado para pagar y para cobrar (y, con el PR de tarjetas, los
 // resúmenes). Tocar uno abre "Marcar como pagado/cobrado".
 export default function Agenda() {
-  const { uid, categorias, periodos } = useDatos()
+  const { uid, categorias, periodos, perfil } = useDatos()
+  const sinSaldo = perfil.cargoSaldo === false
   const location = useLocation()
   const navegar = useNavigate()
   // Pestaña elegida, en la dirección (?ver=pagar|cobrar|tarjetas): así el inicio
@@ -282,7 +283,13 @@ export default function Agenda() {
       </header>
 
       {pendientes !== null && (
-        <Proyeccion saldos={saldos} problema={problemaSaldo} pendientes={conResumenes} hoy={hoy} />
+        <Proyeccion
+          saldos={sinSaldo ? null : saldos}
+          sinSaldo={sinSaldo}
+          problema={problemaSaldo}
+          pendientes={conResumenes}
+          hoy={hoy}
+        />
       )}
 
       {/* Pestañas: cada sección a un toque. Avisan con "!" si hay algo urgente. */}

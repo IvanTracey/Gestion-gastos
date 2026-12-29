@@ -90,6 +90,8 @@ function CardPorMes({ titulo, grupos, tipo, mes, plata, filas }) {
 export default function Inicio() {
   const { uid, categorias, mediosPago, periodos, perfil, cargando } = useDatos()
   const { abrirCarga } = useOutletContext()
+  // Cuenta nueva que todavía no cargó su saldo: cualquier disponible sería inventado.
+  const sinSaldo = perfil.cargoSaldo === false
   const conPasos = perfil.primerosPasos === true && !cargando
   // `hoy` cambia solo cuando cambia el día (ver useHoy) y `mes` solo cuando
   // cambia el mes: son dependencias de los listeners, no pueden cambiar en cada render.
@@ -199,7 +201,7 @@ export default function Inicio() {
     () => resumenPorCategoria(delMes, moneda, categoriasPorId),
     [delMes, moneda, categoriasPorId],
   )
-  const saldo = saldos?.[moneda] ?? null
+  const saldo = sinSaldo ? null : (saldos?.[moneda] ?? null)
   const libre = saldo === null ? null : calcularLibre(saldo, porMes.aPagar)
   // Filas que se muestran en las dos cards (si alguna tiene algo en esa fila).
   const filas = {
@@ -268,8 +270,17 @@ export default function Inicio() {
             />
           </div>
         </div>
-        <span className={`valor grande ${saldo !== null && saldo < 0 ? 'negativo' : ''}`}>{plata(saldo)}</span>
-        {problemaSaldo && (
+        {sinSaldo ? (
+          <>
+            <span className="texto-suave">Todavía no cargaste cuánta plata tenés.</span>
+            <Link to="/ajustes/saldo" className="boton-secundario acento">
+              Cargar mi saldo
+            </Link>
+          </>
+        ) : (
+          <span className={`valor grande ${saldo !== null && saldo < 0 ? 'negativo' : ''}`}>{plata(saldo)}</span>
+        )}
+        {!sinSaldo && problemaSaldo && (
           <span className="etiqueta">
             {problemaSaldo === 'error'
               ? 'No pudimos calcular el saldo. Probá de nuevo en un rato.'
@@ -313,6 +324,7 @@ export default function Inicio() {
         <span className={`valor ${libre !== null && libre < 0 ? 'negativo' : ''}`}>
           {libre === null ? '—' : plata(libre)}
         </span>
+        {sinSaldo && <span className="etiqueta">Se calcula cuando cargues tu saldo.</span>}
         {info === 'libre' && (
           <div className="info-texto">
             {saldo === null ? (

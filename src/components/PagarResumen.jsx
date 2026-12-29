@@ -3,6 +3,7 @@ import { useDatos } from '../context/useDatos.js'
 import {
   fechaAInput,
   fechaCorta,
+  fechaSiEsValida,
   formatearEntradaMonto,
   formatearMoneda,
   montoATexto,
@@ -10,9 +11,11 @@ import {
   resolverFecha,
 } from '../services/formato.js'
 import { ID_CARGOS_TARJETA, pagarResumen } from '../services/gastosService.js'
+import { anteriorAlSaldo } from '../services/calculos.js'
 import { mediosDisponibles, ordenarCategorias } from '../services/opciones.js'
 import { diferenciaACargar, diferenciaPago, montoCubierto } from '../services/tarjetas.js'
 import ElegirFecha from './ElegirFecha.jsx'
+import PreguntaSaldo from './PreguntaSaldo.jsx'
 import { Bloque, Chip, Segmentado } from './Opciones.jsx'
 import DiferenciaResumen from './DiferenciaResumen.jsx'
 
@@ -112,11 +115,19 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
   )
   const [cuando, setCuando] = useState('hoy')
   const [fechaOtra, setFechaOtra] = useState(hoyTexto)
+  // De antes de cargar el saldo: ¿ya estaba descontado? (ver PreguntaSaldo)
+  const [yaEnSaldo, setYaEnSaldo] = useState(true)
   const [error, setError] = useState('')
 
   const categoriasGasto = ordenarCategorias(categorias, 'gasto').filter((c) => !c.archivada)
   const otros = categorias.find((c) => c.tipo === 'gasto' && c.protegida)
   const { vencido } = item
+  // Cada parte sale del saldo de la moneda con la que se pagó.
+  const previo = (moneda) => anteriorAlSaldo(perfil.saldoDesde, moneda, fechaSiEsValida(cuando, fechaOtra), null)
+  const monedasDelPago = ['ARS', 'USD']
+    .filter((m) => partes[m] && partes[m].texto !== '')
+    .map((m) => (partes[m].modo === 'pesos' ? 'ARS' : m))
+  const saldoPrevio = monedasDelPago.map(previo).find(Boolean) ?? null
   const revisando = Object.values(partes).some((p) => p?.motivo === 'revisar')
 
   function confirmar(e) {
@@ -152,7 +163,8 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
     if (!medioPagoId) return setError('Elegí con qué lo pagaste.')
     try {
       const fecha = resolverFecha(cuando, fechaOtra)
-      onListo(pagarResumen(uid, { item, partes: pagos, medioPagoId, fecha, gastos, descuentos, categorias }))
+      const conSaldo = pagos.map((p) => ({ ...p, yaEnSaldo: Boolean(previo(p.moneda)) && yaEnSaldo }))
+      onListo(pagarResumen(uid, { item, partes: conSaldo, medioPagoId, fecha, gastos, descuentos, categorias }))
     } catch (err) {
       setError(err.message)
     }
@@ -215,6 +227,7 @@ export default function PagarResumen({ item, onListo, onRevisarCompras, onYaPaga
             onFechaOtra={setFechaOtra}
             maximo={hoyTexto}
           />
+          <PreguntaSaldo desde={saldoPrevio} valor={yaEnSaldo} onCambiar={setYaEnSaldo} />
 
           {error && (
             <p className="error" role="alert">

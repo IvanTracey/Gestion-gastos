@@ -35,7 +35,7 @@ export function escucharMovimientosDeFijos(uid, desde, alCambiar, alFallar) {
 }
 
 // El movimiento que paga (o cobra) un vencimiento, listo para el lote.
-function movimientoDePago(item, { monto, fecha, medio }) {
+function movimientoDePago(item, { monto, fecha, medio, yaEnSaldo = false }) {
   return aDocumento(
     {
       tipo: item.tipo,
@@ -49,6 +49,7 @@ function movimientoDePago(item, { monto, fecha, medio }) {
       medioPagoId: medio.id,
       fechaVto: item.fechaVto, // cuándo vencía (dato histórico, como al marcar un agendado)
       fijo: { id: item.fijo.id, fecha: item.fechaVto },
+      ...(yaEnSaldo && { yaEnSaldo: true }),
     },
     medio,
   )
@@ -133,11 +134,11 @@ export function deshacerFijo(uid, { id, movId, categoriaId, reemplazado = null }
 //     pantalla: en un aproximado, lo último pagado; en uno fijo, si el usuario
 //     dijo que el monto cambió.
 // Devuelve { ids, listo } (ids: los movimientos nuevos, para "Deshacer").
-export function pagarFijo(uid, item, { monto, fecha, medio, otros = [], montos = null }) {
+export function pagarFijo(uid, item, { monto, fecha, medio, otros = [], montos = null, yaEnSaldo = false }) {
   const lote = writeBatch(db)
   const pagos = [
-    [item, { monto, fecha, medio }],
-    ...otros.map((o) => [o, { monto: o.monto, fecha: o.fechaVto, medio }]),
+    [item, { monto, fecha, medio, yaEnSaldo }],
+    ...otros.map((o) => [o, { monto: o.monto, fecha: o.fechaVto, medio, yaEnSaldo: o.yaEnSaldo }]),
   ]
   const ids = pagos.map(([vencimiento, datos]) => {
     const id = nuevoId(uid, 'movimientos')

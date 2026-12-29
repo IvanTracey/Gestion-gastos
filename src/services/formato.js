@@ -21,7 +21,13 @@ export function formatearEntradaMonto(texto, anterior = '') {
 
   const coma = t.indexOf(',')
   let entero = coma === -1 ? t : t.slice(0, coma)
-  const decimales = coma === -1 ? null : t.slice(coma + 1).replace(/,/g, '').slice(0, DECIMALES_MAX)
+  const decimales =
+    coma === -1
+      ? null
+      : t
+          .slice(coma + 1)
+          .replace(/,/g, '')
+          .slice(0, DECIMALES_MAX)
 
   entero = entero.replace(/^0+(?=\d)/, '') // sin ceros a la izquierda ("007" → "7")
   if (entero === '' && decimales !== null) entero = '0' // ",5" → "0,5"
@@ -124,6 +130,15 @@ export function resolverFecha(cuando, fechaOtra, hoy = new Date()) {
   const fecha = fechaDesdeInput(fechaOtra)
   if (esFutura(fecha, hoy)) throw new Error('La fecha no puede ser futura. Si es más adelante, agendalo.')
   return fecha
+}
+
+// Igual, pero null si todavía no hay una fecha válida (mientras se completa el formulario).
+export function fechaSiEsValida(cuando, fechaOtra, hoy = new Date()) {
+  try {
+    return resolverFecha(cuando, fechaOtra, hoy)
+  } catch {
+    return null
+  }
 }
 
 // 1500.5 → "1.500,5": un monto guardado, en el formato del campo del monto.

@@ -10,7 +10,6 @@ import { useDatos } from '../context/useDatos.js'
 import Bienvenida from '../pages/Bienvenida.jsx'
 import ElegirCategorias from '../pages/ElegirCategorias.jsx'
 import ElegirMedios from '../pages/ElegirMedios.jsx'
-import SaldoInicial from '../pages/SaldoInicial.jsx'
 import { firebaseConfigurado } from '../firebase/config.js'
 import { useRegistrarCargos } from '../hooks/useRegistrarCargos.js'
 import { deshacerCompra, deshacerFijo, deshacerMovimiento, deshacerPagoFijo } from '../services/gastosService.js'
@@ -99,8 +98,6 @@ export default function Layout() {
       <ElegirCategorias />
     ) : perfil.eligioMedios === false ? (
       <ElegirMedios />
-    ) : perfil.cargoSaldo === false ? (
-      <SaldoInicial />
     ) : null
   if (bienvenida) {
     return (
