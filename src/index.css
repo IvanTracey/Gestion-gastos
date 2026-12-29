@@ -1110,3 +1110,27 @@ button:disabled { opacity: 0.6; }
 .primeros-pasos li:last-child .paso { border-bottom: 0; }
 .paso.hecho { color: var(--texto-suave); }
 .paso-textos { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Poné la app al día (cuentas nuevas) ---------- */
+.fijo-nuevo { border: 1px solid var(--acento-fuerte); border-radius: var(--radio); padding: 14px; display: flex; flex-direction: column; gap: 14px; background: var(--superficie); }
+.fijo-nuevo .fijo-nuevo-titulo { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.fijo-nuevo-titulo input { flex: 1; min-width: 0; font-weight: 600; }
+.campo select {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+}
+.chip.cargado { opacity: 0.7; }
+.tarjeta-arranque { gap: 14px; }
+.tarjeta-arranque h2 { font-size: 1.1rem; font-weight: 600; }
+.pie-paso { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.fijo-nuevo .fijo-nuevo-titulo .boton-texto { width: auto; flex: none; }
+.fijo-nuevo-resumen { background: none; border: 0; padding: 4px 0; text-align: left; color: var(--texto-suave); font: inherit; font-size: 0.85rem; }
+.fijo-nuevo-cambiar { color: var(--acento); font-weight: 600; }
+.grupo-arranque { display: flex; flex-direction: column; gap: 8px; }
+.intro-saldo { margin-bottom: 16px; }

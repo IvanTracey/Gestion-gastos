@@ -90,7 +90,7 @@ export default function AjustarSaldo() {
 
       {/* El formulario queda montado (oculto) al ver la diferencia: "Volver" no borra lo cargado. */}
       <div hidden={propuesta !== null}>
-        <p className="texto-suave">
+        <p className="texto-suave intro-saldo">
           {primeraVez
             ? 'Mirá tu billetera y tus cuentas, y poné lo que ves ahora. No hace falta calcular nada a partir de tus gastos. Lo que debés en tarjetas no va.'
             : 'Cargá la plata que tenés realmente: efectivo y lo que hay en cuentas y billeteras. Lo que debés en tarjetas no va.'}

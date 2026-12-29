@@ -1,40 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { primerosPasos } from './guia.js'
+import { gruposDeFijos, pasosParaArrancar } from './guia.js'
+import { CATEGORIAS_SUGERIDAS } from './sugeridos.js'
 
-const datos = (cambios = {}) => ({
-  perfil: { cargoSaldo: false },
-  fijos: [],
-  tarjetas: 0,
-  tarjetasSinFechas: 0,
-  ...cambios,
+describe('Poné la app al día', () => {
+  const pasos = (perfil = {}, tarjetas = 0) => pasosParaArrancar({ perfil: { cargoSaldo: false, ...perfil }, tarjetas })
+
+  it('el saldo va último; las tarjetas, solo si tiene', () => {
+    expect(pasos().map((p) => p.id)).toEqual(['fijos', 'saldo'])
+    expect(pasos({}, 2).map((p) => p.id)).toEqual(['tarjetas', 'fijos', 'saldo'])
+  })
+
+  it('se tildan cuando el usuario dice "Listo", y el saldo al cargarlo', () => {
+    const hechos = pasos({ pasosListos: ['fijos'], cargoSaldo: true }, 1).filter((p) => p.hecho)
+    expect(hechos.map((p) => p.id)).toEqual(['fijos', 'saldo'])
+  })
 })
-const hechos = (d) =>
-  primerosPasos(d)
-    .filter((p) => p.hecho)
-    .map((p) => p.id)
 
-describe('Primeros pasos', () => {
-  it('cuenta nueva: nada hecho, y sin tarjetas no pide las fechas', () => {
-    expect(primerosPasos(datos()).map((p) => p.id)).toEqual(['gasto', 'sueldo', 'fijos', 'saldo'])
-    expect(hechos(datos())).toEqual([])
+describe('Fijos sugeridos', () => {
+  const categorias = CATEGORIAS_SUGERIDAS.map(({ id, datos }) => ({ id, ...datos }))
+
+  it('salen de las categorías que eligió', () => {
+    const dos = categorias.filter((c) => ['g-casa', 'i-sueldo', 'g-super'].includes(c.id))
+    expect(gruposDeFijos(dos, []).map((g) => g.categoria.nombre)).toEqual(['Sueldo', 'Casa'])
   })
 
-  it('se tildan solos con lo que carga el usuario', () => {
-    expect(
-      hechos(datos({ perfil: { cargoSaldo: false, ultimaCarga: { porTipo: { gasto: { categoriaId: 'x' } } } } })),
-    ).toEqual(['gasto'])
-    expect(hechos(datos({ perfil: { cargoSaldo: false, ultimaCarga: { porTipo: { ingreso: {} } } } }))).toEqual([])
-    expect(hechos(datos({ fijos: [{ tipo: 'ingreso' }] }))).toEqual(['sueldo'])
-    expect(hechos(datos({ fijos: [{ tipo: 'gasto' }] }))).toEqual(['gasto', 'fijos'])
+  it('usan la subcategoría que coincide', () => {
+    const servicios = gruposDeFijos(categorias, []).find((g) => g.categoria.id === 'g-servicios')
+    expect(servicios.sugeridos.map((s) => s.subcategoriaId)).toEqual([
+      's-servicios-agua',
+      's-servicios-luz',
+      's-servicios-gas',
+      's-servicios-celular',
+      's-servicios-internet',
+      's-servicios-suscripciones',
+    ])
   })
 
-  it('el saldo va último, y se tilda al cargarlo', () => {
-    expect(primerosPasos(datos({ tarjetas: 1 })).at(-1).id).toBe('saldo')
-    expect(hechos(datos({ perfil: { cargoSaldo: true } }))).toEqual(['saldo'])
-  })
-
-  it('con tarjeta: hecho cuando todas tienen fechas', () => {
-    expect(hechos(datos({ tarjetas: 2, tarjetasSinFechas: 1 }))).toEqual([])
-    expect(hechos(datos({ tarjetas: 2 }))).toEqual(['tarjeta'])
+  it('marca los que ya están cargados', () => {
+    const casa = gruposDeFijos(categorias, [{ categoriaId: 'g-casa', concepto: 'alquiler ' }]).find(
+      (g) => g.categoria.id === 'g-casa',
+    )
+    expect(casa.sugeridos.map((s) => s.cargado)).toEqual([true, false, false])
   })
 })

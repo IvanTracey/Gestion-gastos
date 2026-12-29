@@ -3,6 +3,7 @@
 // Es parte de la capa de datos: ver gastosService.js.
 
 import {
+  arrayUnion,
   getDocsFromServer,
   getDoc,
   onSnapshot,
@@ -62,7 +63,7 @@ export async function borrarTodosLosDatos(uid) {
 //   eligioCategorias: false → "¿En qué gastás?"
 //   eligioMedios: false     → "¿Con qué pagás?"
 // `cargoSaldo: false` no es una pantalla: el saldo se carga al final, cuando ya
-// está lo demás (Inicio y "Primeros pasos" lo invitan). Hasta entonces no se
+// está lo demás (Inicio y "Poné la app al día" lo invitan). Hasta entonces no se
 // muestra un disponible, porque sería un número inventado.
 // Las cuentas creadas antes no tienen esos campos (undefined) y no ven las pantallas.
 // Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna.
@@ -115,7 +116,12 @@ export function elegirMediosIniciales(uid, { crear, quitarEfectivo }) {
   return lote.commit()
 }
 
-// La card "Primeros pasos" del Inicio: las cuentas nuevas la tienen prendida;
+// "Listo" en un paso de "Poné la app al día".
+export function marcarPasoListo(uid, paso) {
+  return setDoc(docUsuario(uid), { pasosListos: arrayUnion(paso) }, { merge: true })
+}
+
+// La card "Poné la app al día" del Inicio: las cuentas nuevas la tienen prendida;
 // se puede ocultar y volver a ver (Ajustes → Cómo usar la app).
 export function mostrarPrimerosPasos(uid, mostrar) {
   return setDoc(docUsuario(uid), { primerosPasos: mostrar }, { merge: true })

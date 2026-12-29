@@ -1,5 +1,5 @@
 // La guía para usuarios nuevos: textos y pasos. Funciones y datos puros (sin
-// Firebase ni React). Se usa en la bienvenida, en "Primeros pasos" (Inicio), al
+// Firebase ni React). Se usa en la bienvenida, en "Poné la app al día" (Inicio), al
 // cargar un movimiento y en Ajustes → Cómo usar la app: los textos se cambian acá
 // una sola vez.
 
@@ -74,48 +74,80 @@ export const CONSEJOS = [
   'Si el disponible no coincide con lo que tenés, corregilo en Ajustes → Ajustar saldo.',
 ]
 
-// "Primeros pasos" (Inicio): cada uno se tilda solo, mirando los datos de la
-// cuenta. El de la tarjeta aparece solo si tiene alguna.
-// `accion`: { carga } abre el formulario preparado; { ruta } va a esa pantalla.
-export function primerosPasos({ perfil, fijos, tarjetas, tarjetasSinFechas }) {
+// "Poné la app al día" (Inicio): lo que una cuenta nueva carga al empezar para que
+// los números sirvan desde el primer día. Lo ya pagado no hace falta; lo que
+// todavía se debe, sí. La app no puede saber si alguien ya cargó TODAS sus
+// cuotas o sus fijos: eso lo dice el usuario con "Listo" (`pasosListos`).
+export function pasosParaArrancar({ perfil, tarjetas }) {
+  const listos = perfil.pasosListos ?? []
   const pasos = [
     {
-      id: 'gasto',
-      titulo: 'Cargá tu primer gasto',
-      detalle: 'Te mostramos cómo, según qué gasto sea',
-      hecho: Boolean(perfil.ultimaCarga?.porTipo?.gasto) || fijos.some((f) => f.tipo === 'gasto'),
-      accion: { carga: { tipo: 'gasto', guia: true } },
-    },
-    {
-      id: 'sueldo',
-      titulo: 'Agregá tu sueldo o lo que cobrás',
-      detalle: 'Así sabés si llegás a fin de mes',
-      hecho: fijos.some((f) => f.tipo === 'ingreso'),
-      accion: { carga: { tipo: 'ingreso', esFijo: true } },
-    },
-    {
       id: 'fijos',
-      titulo: 'Agregá lo que pagás todos los meses',
-      detalle: 'Alquiler, luz, internet: los cargás una sola vez',
-      hecho: fijos.some((f) => f.tipo === 'gasto'),
-      accion: { carga: { tipo: 'gasto', esFijo: true } },
+      titulo: 'Lo que se repite',
+      detalle: 'Alquiler, luz, internet, tu sueldo: los cargás una sola vez',
+      ruta: '/empezar/fijos',
+      hecho: listos.includes('fijos'),
+    },
+    {
+      id: 'saldo',
+      titulo: 'Cuánta plata tenés hoy',
+      detalle: 'Lo que ves en tu billetera y en tus cuentas',
+      ruta: '/ajustes/saldo',
+      hecho: perfil.cargoSaldo !== false,
     },
   ]
   if (tarjetas > 0)
-    pasos.push({
-      id: 'tarjeta',
-      titulo: 'Poné las fechas de tu tarjeta',
-      detalle: 'Para que cada compra entre en el resumen que le toca',
-      hecho: tarjetasSinFechas === 0,
-      accion: { ruta: '/agenda?ver=tarjetas' },
+    pasos.unshift({
+      id: 'tarjetas',
+      titulo: tarjetas === 1 ? 'Tu tarjeta' : 'Tus tarjetas',
+      detalle: 'Las fechas, las cuotas que te faltan y las compras de este resumen',
+      ruta: '/empezar/tarjetas',
+      hecho: listos.includes('tarjetas'),
     })
-  // Al final: es una foto de hoy, y tiene sentido cuando ya está cargado lo que falta pagar.
-  pasos.push({
-    id: 'saldo',
-    titulo: 'Cargá cuánta plata tenés hoy',
-    detalle: 'Lo que ves en tu billetera y en tus cuentas',
-    hecho: perfil.cargoSaldo !== false,
-    accion: { ruta: '/ajustes/saldo' },
-  })
   return pasos
+}
+
+// Fijos para elegir de un toque, según las categorías que tiene el usuario (la
+// clave es el id de la categoría sugerida). `aproximado`: cambia cada vez.
+const fijo = (nombre, extra = {}) => ({ nombre, aproximado: false, frecuencia: 'mensual', ...extra })
+export const FIJOS_SUGERIDOS = {
+  'i-sueldo': [fijo('Sueldo')],
+  'g-casa': [
+    fijo('Alquiler'),
+    fijo('Expensas', { aproximado: true }),
+    fijo('Impuestos', { aproximado: true, frecuencia: 'bimestral' }),
+  ],
+  'g-servicios': [
+    fijo('Agua', { aproximado: true }),
+    fijo('Luz', { aproximado: true }),
+    fijo('Gas', { aproximado: true }),
+    fijo('Celular'),
+    fijo('Internet'),
+    fijo('Suscripción'),
+  ],
+  'g-auto': [fijo('Seguro'), fijo('Patente', { frecuencia: 'bimestral' })],
+  'g-salud': [fijo('Prepaga')],
+  'g-deporte': [fijo('Gimnasio')],
+  'g-educacion': [fijo('Cuota')],
+}
+
+// Los grupos de la pantalla: una categoría con sus sugerencias. `cargado`: ya
+// tiene un fijo con ese nombre. Si la sugerencia coincide con una subcategoría
+// ("Luz", "Suscripción" → "Suscripciones"), la usa.
+export function gruposDeFijos(categorias, fijos) {
+  const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  return Object.entries(FIJOS_SUGERIDOS)
+    .map(([id, sugeridos]) => ({ categoria: categorias.find((c) => c.id === id && !c.archivada), sugeridos }))
+    .filter((g) => g.categoria)
+    .map(({ categoria, sugeridos }) => ({
+      categoria,
+      sugeridos: sugeridos.map((s) => ({
+        ...s,
+        subcategoriaId:
+          (categoria.subcategorias ?? []).find(
+            (x) => !x.archivada && (igual(x.nombre, s.nombre) || igual(x.nombre, `${s.nombre.replace(/ón$/, 'on')}es`)),
+          )?.id ?? null,
+        cargado: fijos.some((f) => f.categoriaId === categoria.id && igual(f.concepto ?? '', s.nombre)),
+      })),
+    }))
 }
