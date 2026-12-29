@@ -30,6 +30,11 @@ const opciones = [
     detalle: 'Excel con resumen por mes, por categoría y todos tus movimientos',
     ruta: '/ajustes/descargar',
   },
+  {
+    titulo: 'Cómo usar la app',
+    detalle: 'Cómo cargar cada gasto, qué fecha va y consejos',
+    ruta: '/ajustes/ayuda',
+  },
 ]
 
 export default function Ajustes() {

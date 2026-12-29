@@ -4,6 +4,7 @@ import RutaProtegida from './components/RutaProtegida.jsx'
 import SoloInvitados from './components/SoloInvitados.jsx'
 import { DatosProvider } from './context/DatosProvider.jsx'
 import Agenda from './pages/Agenda.jsx'
+import Ayuda from './pages/Ayuda.jsx'
 import AjustarSaldo from './pages/AjustarSaldo.jsx'
 import DescargarDatos from './pages/DescargarDatos.jsx'
 import Ajustes from './pages/Ajustes.jsx'
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/ajustes/medios" element={<MediosPago />} />
           <Route path="/ajustes/fijos" element={<Fijos />} />
           <Route path="/ajustes/fijos/:id" element={<FijoDetalle />} />
+          <Route path="/ajustes/ayuda" element={<Ayuda />} />
           <Route path="/ajustes/saldo" element={<AjustarSaldo />} />
           <Route path="/ajustes/descargar" element={<DescargarDatos />} />
           <Route path="/ajustes/eliminar-cuenta" element={<EliminarCuenta />} />

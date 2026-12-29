@@ -75,7 +75,7 @@ export async function inicializarCuenta(uid) {
   for (const { id, datos } of MEDIOS_SUGERIDOS) lote.set(docRef(uid, 'mediosPago', id), datos)
   lote.set(
     docUsuario(uid),
-    { inicializado: true, eligioCategorias: false, eligioMedios: false, cargoSaldo: false },
+    { inicializado: true, eligioCategorias: false, eligioMedios: false, cargoSaldo: false, primerosPasos: true },
     { merge: true },
   )
   await lote.commit()
@@ -111,6 +111,12 @@ export function elegirMediosIniciales(uid, { crear, quitarEfectivo }) {
   if (quitarEfectivo) lote.delete(docRef(uid, 'mediosPago', 'efectivo'))
   lote.set(docUsuario(uid), { eligioMedios: true }, { merge: true })
   return lote.commit()
+}
+
+// La card "Primeros pasos" del Inicio: las cuentas nuevas la tienen prendida;
+// se puede ocultar y volver a ver (Ajustes → Cómo usar la app).
+export function mostrarPrimerosPasos(uid, mostrar) {
+  return setDoc(docUsuario(uid), { primerosPasos: mostrar }, { merge: true })
 }
 
 // "Lo hago después" en un paso de la bienvenida: solo lo marca como hecho.
