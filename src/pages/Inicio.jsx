@@ -10,9 +10,10 @@
 // - Te queda libre: disponible − vencido − lo que vence este mes. Lo del mes que
 //   viene no resta todavía y los cobros futuros no suman.
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { IconOjo, IconOjoTachado } from '../components/Icons.jsx'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
+import PrimerosPasos from '../components/PrimerosPasos.jsx'
 import VencePronto from '../components/VencePronto.jsx'
 import { useDatos } from '../context/useDatos.js'
 import {
@@ -87,7 +88,9 @@ function CardPorMes({ titulo, grupos, tipo, mes, plata, filas }) {
 }
 
 export default function Inicio() {
-  const { uid, categorias, mediosPago, periodos, perfil } = useDatos()
+  const { uid, categorias, mediosPago, periodos, perfil, cargando } = useDatos()
+  const { abrirCarga } = useOutletContext()
+  const conPasos = perfil.primerosPasos === true && !cargando
   // `hoy` cambia solo cuando cambia el día (ver useHoy) y `mes` solo cuando
   // cambia el mes: son dependencias de los listeners, no pueden cambiar en cada render.
   const hoy = useHoy()
@@ -229,7 +232,10 @@ export default function Inicio() {
         </p>
       )}
 
-      {tarjetasSinFechas.length > 0 && (
+      {conPasos && <PrimerosPasos onCargar={abrirCarga} />}
+
+      {/* Con "Primeros pasos" a la vista sobra: es uno de los pasos. */}
+      {!conPasos && tarjetasSinFechas.length > 0 && (
         <Link to="/agenda?ver=tarjetas" className="aviso aviso-enlace">
           !{' '}
           {tarjetasSinFechas.length === 1

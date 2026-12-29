@@ -1045,3 +1045,68 @@ button:disabled { opacity: 0.6; }
 .vence-pronto.con-vencidos { border-color: var(--peligro); }
 .vence-pronto.con-vencidos .etiqueta { color: var(--peligro); }
 .vence-pronto-todos { border-top: 1px solid var(--borde); padding: 12px 4px; color: var(--acento); text-decoration: none; font-size: 0.9rem; }
+
+/* ---------- Guía para usuarios nuevos ---------- */
+/* La bienvenida ocupa todo el alto, con el botón abajo (como las pantallas de acceso). */
+.pantalla-bienvenida.repartida {
+  min-height: calc(100dvh - 32px - env(safe-area-inset-bottom));
+  margin-bottom: calc(-1 * (var(--alto-nav) + 16px));
+  padding: clamp(16px, 5dvh, 56px) 8px 0;
+  gap: clamp(18px, 3.2dvh, 36px);
+}
+.repartida .para-que-sirve { gap: clamp(18px, 3dvh, 32px); }
+.bienvenida-pie { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.para-que-sirve { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.para-que-sirve li { display: flex; gap: 14px; align-items: flex-start; }
+.para-que-sirve li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.para-que-sirve strong { font-weight: 600; }
+.para-que-sirve-icono {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--superficie-2);
+  color: var(--acento);
+}
+
+.guia-carga { display: flex; flex-direction: column; gap: 10px; }
+.guia-caso { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); }
+.guia-caso.abierto { border-color: var(--acento-fuerte); }
+.guia-caso-titulo {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guia-caso-titulo > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.guia-caso-titulo strong, .guia-caso-detalle strong { font-weight: 600; }
+.guia-caso-detalle { padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
+
+.primeros-pasos { border-color: var(--acento-fuerte); }
+.primeros-pasos h2 { font-size: 1.05rem; font-weight: 600; }
+.paso {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: transparent;
+  color: var(--texto);
+  text-align: left;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.primeros-pasos li:last-child .paso { border-bottom: 0; }
+.paso.hecho { color: var(--texto-suave); }
+.paso-textos { flex: 1; display: flex; flex-direction: column; gap: 2px; }

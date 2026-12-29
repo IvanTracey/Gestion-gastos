@@ -637,6 +637,7 @@ describe('Documento del usuario (PR #15)', () => {
       { merge: true },
     )
     await setDoc(usuario(), { ultimaCopia: Timestamp.now() }, { merge: true })
+    await setDoc(usuario(), { primerosPasos: true }, { merge: true })
   })
 
   it('acepta la última carga en el formato viejo (cuentas creadas antes)', async () => {
@@ -650,6 +651,7 @@ describe('Documento del usuario (PR #15)', () => {
   it('rechaza campos que no son del modelo o con el tipo equivocado', async () => {
     await esperarDenegado(setDoc(usuario(), { basura: 'x'.repeat(1000) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { inicializado: 'si' }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { primerosPasos: 'si' }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { nombre: 'x'.repeat(41) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { ultimaCarga: { porTipo: { ahorro: {} } } }, { merge: true }))
   })

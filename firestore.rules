@@ -222,7 +222,7 @@ service cloud.firestore {
     // no se aceptaran, esas cuentas ya no podrían guardar nada en este documento.
     function usuarioValido(d) {
       return d.keys().hasOnly(['nombre', 'creadoEn', 'inicializado', 'eligioCategorias', 'eligioMedios',
-          'cargoSaldo', 'ultimaCarga', 'ultimaCopia'])
+          'cargoSaldo', 'primerosPasos', 'ultimaCarga', 'ultimaCopia'])
         && (!('nombre' in d) || nombreValido(d.nombre))
         && (!('creadoEn' in d) || d.creadoEn is timestamp)
         && (!('ultimaCopia' in d) || d.ultimaCopia is timestamp)
@@ -230,6 +230,7 @@ service cloud.firestore {
         && (!('eligioCategorias' in d) || d.eligioCategorias is bool)
         && (!('eligioMedios' in d) || d.eligioMedios is bool)
         && (!('cargoSaldo' in d) || d.cargoSaldo is bool)
+        && (!('primerosPasos' in d) || d.primerosPasos is bool)
         && (!('ultimaCarga' in d) || ultimaCargaValida(d.ultimaCarga));
     }
 

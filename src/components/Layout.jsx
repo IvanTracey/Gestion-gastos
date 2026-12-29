@@ -7,6 +7,7 @@ import BottomSheet from './BottomSheet.jsx'
 import FormularioMovimiento from './FormularioMovimiento.jsx'
 import { useAvisos } from '../context/useAvisos.js'
 import { useDatos } from '../context/useDatos.js'
+import Bienvenida from '../pages/Bienvenida.jsx'
 import ElegirCategorias from '../pages/ElegirCategorias.jsx'
 import ElegirMedios from '../pages/ElegirMedios.jsx'
 import SaldoInicial from '../pages/SaldoInicial.jsx'
@@ -23,21 +24,23 @@ const TEXTO_GUARDADO = {
 // <Outlet /> es el "hueco" donde React Router dibuja la pantalla activa.
 export default function Layout() {
   const { uid, cargando, error, reintentar, perfil, mediosPago, periodos } = useDatos()
-  const [cargaAbierta, setCargaAbierta] = useState(false)
+  // null = panel cerrado; si no, cómo se prepara el formulario ({} = como siempre).
+  const [carga, setCarga] = useState(null)
+  const [empezo, setEmpezo] = useState(false) // ya pasó la bienvenida
   const { mostrarAviso } = useAvisos()
   // Fijos con tarjeta: el día que vencen se registran solos en su resumen.
   useRegistrarCargos()
 
   // useCallback mantiene la misma función entre renders, así el efecto de
   // BottomSheet no se vuelve a ejecutar sin necesidad.
-  const cerrarCarga = useCallback(() => setCargaAbierta(false), [])
+  const cerrarCarga = useCallback(() => setCarga(null), [])
 
   // El formulario ya guardó en el celular: cerramos el panel y ofrecemos deshacer.
   // `ids` y `cuotas`: una compra en cuotas (PR #20); "Deshacer" borra todas.
   // `fijo`: se creó un gasto o ingreso fijo; "Deshacer" lo borra (y vuelve lo agendado que reemplazó).
   // `deFijo`: el pago de un fijo cargado con "+"; "Deshacer" también vuelve su monto como estaba.
   function alGuardar({ id, ids, cuotas, tipo, estado, categoriaId, listo, fijo, deFijo }) {
-    setCargaAbierta(false)
+    setCarga(null)
     const falla = (e) => mostrarAviso({ mensaje: `No se pudo deshacer: ${e.message}`, error: true })
     if (fijo) {
       mostrarAviso({
@@ -90,7 +93,9 @@ export default function Layout() {
   // Cuenta nueva: antes de usar la app pasa por la bienvenida, un paso por vez.
   // Las cuentas viejas no tienen estos campos (undefined) y no ven las pantallas.
   const bienvenida =
-    perfil.eligioCategorias === false ? (
+    perfil.eligioCategorias === false && !empezo ? (
+      <Bienvenida onEmpezar={() => setEmpezo(true)} />
+    ) : perfil.eligioCategorias === false ? (
       <ElegirCategorias />
     ) : perfil.eligioMedios === false ? (
       <ElegirMedios />
@@ -118,16 +123,17 @@ export default function Layout() {
             {error}
           </p>
         )}
-        <Outlet />
+        {/* Las pantallas pueden abrir el formulario preparado (useOutletContext). */}
+        <Outlet context={{ abrirCarga: setCarga }} />
       </main>
 
       <AvisoVersion />
       <BottomNav
-        onAgregar={() => setCargaAbierta(true)}
+        onAgregar={() => setCarga({})}
         alertaAgenda={mediosPago.some((m) => !m.archivado && faltanFechasTarjeta(m, periodos))}
       />
 
-      <BottomSheet abierto={cargaAbierta} onCerrar={cerrarCarga} titulo="Nuevo movimiento">
+      <BottomSheet abierto={carga !== null} onCerrar={cerrarCarga} titulo="Nuevo movimiento">
         {/* Si la carga falló, lo decimos acá: si no, el panel quedaría en "Cargando…" para siempre. */}
         {error ? (
           <div className="sheet-error" role="alert">
@@ -139,7 +145,7 @@ export default function Layout() {
         ) : cargando ? (
           <p className="texto-suave">Cargando tus categorías…</p>
         ) : (
-          <FormularioMovimiento onGuardado={alGuardar} />
+          <FormularioMovimiento onGuardado={alGuardar} preset={carga ?? {}} />
         )}
       </BottomSheet>
     </div>

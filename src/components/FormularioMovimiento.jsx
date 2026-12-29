@@ -50,6 +50,7 @@ import {
 import { describir, textosFecha } from '../services/presentacion.js'
 import CrearMedioPago from './CrearMedioPago.jsx'
 import CrearOpcion from './CrearOpcion.jsx'
+import GuiaCarga from './GuiaCarga.jsx'
 import ElegirFecha from './ElegirFecha.jsx'
 import { Bloque, Chip, Interruptor, Segmentado } from './Opciones.jsx'
 
@@ -66,6 +67,14 @@ function preferidos(perfil, categorias, medios, tipo) {
     categoriaId: cats.some((c) => c.id === ultimos.categoriaId) ? ultimos.categoriaId : null,
     medioPagoId: meds.some((m) => m.id === ultimos.medioPagoId) ? ultimos.medioPagoId : (meds[0]?.id ?? null),
   }
+}
+
+// El medio que corresponde a un caso de la guía: una tarjeta o algo que no lo sea.
+// Si el que está elegido ya sirve, queda.
+function medioParaCaso(medios, elegidoId, credito) {
+  const sirve = (m) => !m.archivado && (m.tipo === 'credito') === credito
+  const elegido = medios.find((m) => m.id === elegidoId)
+  return elegido && sirve(elegido) ? elegidoId : (medios.find(sirve)?.id ?? null)
 }
 
 // Valores iniciales para editar un movimiento existente.
@@ -92,15 +101,25 @@ function valoresDe(mov) {
 // con `original` (un movimiento existente) arranca precargado con sus datos.
 // Se monta cada vez que se abre el panel, así arranca limpio con los últimos
 // valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo, editado }.
-export default function FormularioMovimiento({ onGuardado, original = null }) {
+// `preset`: cómo arranca uno nuevo ({ tipo, esFijo, agendar, credito, guia }), por
+// ejemplo desde "Primeros pasos". `guia` muestra primero "¿Cómo es ese gasto?".
+export default function FormularioMovimiento({ onGuardado, original = null, preset = {} }) {
   const { uid, categorias, mediosPago, periodos, perfil, fijos } = useDatos()
 
   // Valores iniciales: se calculan una sola vez, al abrir el panel.
   const [inicial] = useState(() => {
     if (original) return valoresDe(original)
-    const tipo = perfil.ultimaCarga?.tipo === 'ingreso' ? 'ingreso' : 'gasto'
+    const tipo = preset.tipo ?? (perfil.ultimaCarga?.tipo === 'ingreso' ? 'ingreso' : 'gasto')
     const moneda = MONEDAS.includes(perfil.ultimaCarga?.moneda) ? perfil.ultimaCarga.moneda : 'ARS'
-    return { tipo, moneda, ...preferidos(perfil, categorias, mediosPago, tipo) }
+    const valores = {
+      tipo,
+      moneda,
+      agendar: Boolean(preset.agendar),
+      ...preferidos(perfil, categorias, mediosPago, tipo),
+    }
+    if (preset.credito !== undefined)
+      valores.medioPagoId = medioParaCaso(mediosPago, valores.medioPagoId, preset.credito)
+    return valores
   })
 
   const [tipo, setTipo] = useState(inicial.tipo)
@@ -131,9 +150,12 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   const [pagadasTexto, setPagadasTexto] = useState(inicial.pagadasAntes ? String(inicial.pagadasAntes) : '')
   // Gasto o ingreso fijo: se guarda una ficha y aparece solo en la Agenda cada
   // vez que vence (ver fijos.js). Solo al cargar algo nuevo.
-  const [esFijo, setEsFijo] = useState(false)
+  const [esFijo, setEsFijo] = useState(Boolean(preset.esFijo))
+  const [verGuia, setVerGuia] = useState(Boolean(preset.guia))
   const [frecuencia, setFrecuencia] = useState('mensual')
-  const [primerVto, setPrimerVto] = useState(hoyTexto) // desde cuándo: todo fijo arranca en esta fecha
+  // Desde cuándo: todo fijo arranca en esta fecha. Desde la guía arranca vacía: con
+  // "hoy" puesto, alguien nuevo podía guardar un sueldo como ya cobrado sin querer.
+  const [primerVto, setPrimerVto] = useState(preset.esFijo ? '' : hoyTexto)
   const [aproximado, setAproximado] = useState(false)
   const [yaPagoFijoElegido, setYaPagoFijoElegido] = useState(null) // null: según la fecha
   const [reemplazar, setReemplazar] = useState(null) // lo agendado igual: ¿es este? null = sin responder
@@ -274,6 +296,18 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
     setMedioPagoId(p.medioPagoId)
     setCreando(null)
     setNotas({})
+  }
+
+  // De la guía: prepara el formulario para ese caso, sin perder lo ya escrito.
+  function aplicarCaso(caso) {
+    cambiarTipo('gasto')
+    setEsFijo(caso.esFijo)
+    if (caso.esFijo) setPrimerVto('')
+    setAgendar(caso.agendar)
+    setMedioPagoId((id) => medioParaCaso(mediosPago, id, caso.credito))
+    // Sin tarjetas todavía: se abre directamente para crear una.
+    if (caso.credito && !mediosPago.some((m) => m.tipo === 'credito' && !m.archivado)) setCreando('medio')
+    setVerGuia(false)
   }
 
   function elegirCategoria(id) {
@@ -506,6 +540,18 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
   )
   const plata = (n) => formatearMoneda(n, moneda)
 
+  if (verGuia) {
+    return (
+      <div className="form-carga">
+        <p className="texto-suave">¿Cómo es ese gasto? Tocá el que se parezca más.</p>
+        <GuiaCarga onElegir={aplicarCaso} />
+        <button type="button" className="boton-texto" onClick={() => setVerGuia(false)}>
+          Ir directo al formulario
+        </button>
+      </div>
+    )
+  }
+
   return (
     <form className="form-carga" onSubmit={guardar} noValidate>
       <Segmentado
@@ -518,6 +564,13 @@ export default function FormularioMovimiento({ onGuardado, original = null }) {
           { valor: 'ingreso', texto: 'Ingreso' },
         ]}
       />
+
+      {/* Solo mientras está aprendiendo: después queda en Ajustes → Cómo usar la app. */}
+      {!original && perfil.primerosPasos === true && tipo === 'gasto' && (
+        <button type="button" className="boton-texto alinear-izquierda" onClick={() => setVerGuia(true)}>
+          ¿No sabés cómo cargarlo? Mirá los casos ›
+        </button>
+      )}
 
       {/* Monto: lo primero y lo más grande. inputMode="decimal" abre el teclado numérico. */}
       <div className="fila-monto">

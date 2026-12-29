@@ -36,6 +36,7 @@ export default function SaldoInicial() {
   return (
     <section className="pantalla-bienvenida">
       <header>
+        <p className="etiqueta-suave">Paso 3 de 3</p>
         <h1>¿Cuánta plata tenés hoy?</h1>
         <p className="texto-suave">
           Es la plata que tenés disponible para usar: sumá el efectivo y lo que tenés en cuentas y billeteras. Lo que
