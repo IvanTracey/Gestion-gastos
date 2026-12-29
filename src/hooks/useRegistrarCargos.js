@@ -22,6 +22,8 @@ export function useRegistrarCargos() {
   const [enLinea, setEnLinea] = useState(() => navigator.onLine)
   const conocidos = useRef(new Set())
   const corriendo = useRef(false)
+  const quedoPendiente = useRef(false) // cambió algo mientras se registraba: hay que volver a mirar
+  const [vuelta, setVuelta] = useState(0)
 
   useEffect(() => {
     const prender = () => setEnLinea(true)
@@ -36,8 +38,15 @@ export function useRegistrarCargos() {
 
   useEffect(() => {
     // Necesita conexión: pregunta al servidor si cada cargo ya existe.
-    if (!uid || cargando || !enLinea || corriendo.current) return
-    const cargos = cargosARegistrar(fijos, mediosPago, periodos, hoy, conocidos.current)
+    if (!uid || cargando || !enLinea) return
+    if (corriendo.current) {
+      quedoPendiente.current = true
+      return
+    }
+    // Solo fijos que el servidor ya aceptó: hasta entonces, `creadoEn` (la hora del
+    // servidor) está vacío. Si no, un fijo rechazado desaparecería dejando su cargo suelto.
+    const confirmados = fijos.filter((f) => f.creadoEn)
+    const cargos = cargosARegistrar(confirmados, mediosPago, periodos, hoy, conocidos.current)
     if (cargos.length === 0) return
     corriendo.current = true
     registrarCargos(uid, cargos)
@@ -57,6 +66,10 @@ export function useRegistrarCargos() {
       .catch((e) => console.error('No se pudieron registrar los fijos con tarjeta', e))
       .finally(() => {
         corriendo.current = false
+        if (quedoPendiente.current) {
+          quedoPendiente.current = false
+          setVuelta((v) => v + 1)
+        }
       })
-  }, [uid, cargando, enLinea, fijos, mediosPago, periodos, hoy, mostrarAviso, navigate])
+  }, [uid, cargando, enLinea, fijos, mediosPago, periodos, hoy, vuelta, mostrarAviso, navigate])
 }
