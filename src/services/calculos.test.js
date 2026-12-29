@@ -18,6 +18,8 @@ import {
   totalPorCategoria,
   totalComprasCredito,
   totalesPorMoneda,
+  diasHasta,
+  vencenPronto,
 } from './calculos.js'
 
 const medios = [
@@ -308,5 +310,28 @@ describe('descuentos de la tarjeta (PR #18)', () => {
 
   it('el filtro "Gastos" los incluye', () => {
     expect(filtrarMovimientos(movs, { tipo: 'gasto' })).toHaveLength(3)
+  })
+})
+
+describe('Vence pronto (Inicio)', () => {
+  const hoy = new Date(2026, 11, 29, 20)
+  const pago = (id, m, d, datos = {}) => ({ id, tipo: 'gasto', fechaVto: new Date(2026, m, d, 12), ...datos })
+
+  it('cuenta días de calendario, no horas', () => {
+    expect(diasHasta(new Date(2026, 11, 30, 1), hoy)).toBe(1)
+    expect(diasHasta(new Date(2026, 11, 29, 1), hoy)).toBe(0)
+    expect(diasHasta(new Date(2026, 11, 28, 23), hoy)).toBe(-1)
+  })
+
+  it('lo vencido y hasta 7 días, en orden; ni lo de después ni los cobros', () => {
+    const items = [
+      pago('dia8', 12, 6),
+      pago('dia7', 12, 5),
+      pago('hoy', 11, 29),
+      pago('vencido', 11, 10),
+      pago('sueldo', 11, 30, { tipo: 'ingreso' }),
+      { id: 'visa', esResumen: true, fechaVto: new Date(2027, 0, 2) },
+    ]
+    expect(vencenPronto(items, hoy).map((i) => i.id)).toEqual(['vencido', 'hoy', 'visa', 'dia7'])
   })
 })

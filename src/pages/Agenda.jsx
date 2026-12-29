@@ -62,7 +62,7 @@ export default function Agenda() {
   // Tarjetas: compras y pagos de los últimos meses, y los resúmenes que faltan pagar.
   const { movimientos: compras, tarjetas, resumenes } = useResumenes(hoy)
   // Gastos e ingresos fijos: los vencimientos sin pagar, calculados de cada ficha.
-  const { pendientes: fijosPendientes } = useFijos(hoy)
+  const { pendientes: fijosPendientes, cargando: cargandoFijos } = useFijos(hoy)
   const [fijoElegido, setFijoElegido] = useState(null) // un vencimiento de un fijo, para pagarlo
   const [semanas, setSemanas] = useState(null) // un fijo semanal agrupado: elegir cuál
   // Panel de un período ({ medio, periodo, datos }; sin periodo = cargar fechas)
@@ -141,6 +141,19 @@ export default function Agenda() {
     if (necesitaConfirmar(item)) return setConfirmando(item)
     setPagando(conAnteriores(item))
   }
+
+  // Desde "Vence pronto" del Inicio (?abrir=id): abre ese pago apenas están los
+  // datos y saca el parámetro, así no se vuelve a abrir al recargar.
+  const abrir = params.get('abrir')
+  const datosListos = pendientes !== null && compras !== null && !cargandoFijos
+  useEffect(() => {
+    if (!abrir || !datosListos) return
+    const item = conResumenes.find((m) => m.id === abrir)
+    // Acá el efecto sí corresponde: la orden viene de la dirección, no de un toque.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (item) tocarItem(item)
+    setParams({ ver }, { replace: true })
+  }, [abrir, datosListos, conResumenes, ver, setParams])
 
   function alConfirmarResumen(listo) {
     // Un resumen viejo (de "Ver resúmenes anteriores", más de 5 meses) no está

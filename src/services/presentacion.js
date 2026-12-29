@@ -1,8 +1,8 @@
 // Cómo se muestra un movimiento en pantalla (textos y signo del monto).
 // Funciones puras, probadas en presentacion.test.js.
-import { ID_DESCUENTOS, totalPorCategoria } from './calculos.js'
+import { diasHasta, ID_DESCUENTOS, totalPorCategoria } from './calculos.js'
 import { textoCuota } from './cuotas.js'
-import { formatearMoneda } from './formato.js'
+import { fechaCorta, formatearMoneda } from './formato.js'
 
 // Textos que describen un movimiento, a partir de sus ids.
 // Si la categoría o el medio ya no existen, lo decimos en vez de romper.
@@ -37,6 +37,16 @@ export function describir(mov, categoriasPorId, mediosPorId) {
     subcategoria: subcategoria?.nombre,
     medio,
   }
+}
+
+// Cuándo vence, contado en días: "Vence mañana", "Vence en 3 días · 1/1", "! Venció ayer".
+export function textoVence(fechaVto, hoy = new Date()) {
+  const dias = diasHasta(fechaVto, hoy)
+  if (dias < -1) return `! Venció el ${fechaCorta(fechaVto)}`
+  if (dias === -1) return '! Venció ayer'
+  if (dias === 0) return 'Vence hoy'
+  if (dias === 1) return 'Vence mañana'
+  return `Vence en ${dias} días · ${fechaCorta(fechaVto)}`
 }
 
 // El ingreso, el ajuste positivo y el descuento de la tarjeta suman (+); el resto resta (−).

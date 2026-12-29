@@ -103,6 +103,22 @@ export function grupoDeVencimiento(fechaVto, hoy = new Date()) {
   return 'masAdelante'
 }
 
+// Cuántos días faltan para `fecha` (negativo si ya pasó). Se redondea: el día
+// que cambia la hora tiene 23 o 25 horas.
+export function diasHasta(fecha, hoy = new Date()) {
+  const dia = (f) => new Date(f.getFullYear(), f.getMonth(), f.getDate())
+  return Math.round((dia(fecha) - dia(hoy)) / 86400000)
+}
+
+// "Vence pronto" (Inicio): los pagos vencidos y los que vencen de acá a 7 días
+// (hoy incluido), del más viejo al más nuevo. Los cobros no van.
+export const DIAS_VENCE_PRONTO = 7
+export function vencenPronto(items, hoy = new Date()) {
+  return items
+    .filter((m) => m.tipo !== 'ingreso' && diasHasta(m.fechaVto, hoy) <= DIAS_VENCE_PRONTO)
+    .sort((a, b) => a.fechaVto - b.fechaVto)
+}
+
 // Totales de lo agendado en una moneda, separados por mes (con los resúmenes de tarjeta):
 // { aPagar: { vencido, actual, siguiente, masAdelante }, aCobrar: { ...igual } }
 export function pendientesPorMes(movimientos, moneda, hoy = new Date()) {

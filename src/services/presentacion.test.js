@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatearMoneda } from './formato.js'
-import { describir, montoConSigno, resumenPorCategoria, textoEstado, totalTexto } from './presentacion.js'
+import { describir, montoConSigno, resumenPorCategoria, textoEstado, totalTexto, textoVence } from './presentacion.js'
 
 const categorias = {
   serv: { id: 'serv', nombre: 'Servicios', color: '#fff', subcategorias: [{ id: 'luz', nombre: 'Luz' }] },
@@ -115,5 +115,19 @@ describe('descuentos en "En qué gastaste" (PR #18)', () => {
     expect(describir(d, cats, {}).titulo).toBe('Promo super')
     expect(describir({ ...d, concepto: '' }, cats, {}).titulo).toBe('Descuento o reintegro')
     expect(textoEstado(d)).toBe(null)
+  })
+})
+
+describe('textoVence', () => {
+  it('dice cuánto falta, en días', () => {
+    const hoy = new Date(2026, 11, 29, 9)
+    const texto = (dia) => textoVence(new Date(2026, 11, dia, 12), hoy)
+    expect([10, 28, 29, 30, 32].map(texto)).toEqual([
+      '! Venció el 10/12',
+      '! Venció ayer',
+      'Vence hoy',
+      'Vence mañana',
+      'Vence en 3 días · 1/1',
+    ])
   })
 })

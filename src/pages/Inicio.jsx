@@ -1,4 +1,4 @@
-// Pantalla de inicio: cuánta plata tenés, cuánto gastaste este mes, qué falta
+// Pantalla de inicio: lo que vence pronto (si hay algo), cuánta plata tenés, cuánto gastaste este mes, qué falta
 // pagar y en qué se fue.
 //
 // De dónde sale cada número:
@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconOjo, IconOjoTachado } from '../components/Icons.jsx'
 import { BotonInfo, Segmentado } from '../components/Opciones.jsx'
+import VencePronto from '../components/VencePronto.jsx'
 import { useDatos } from '../context/useDatos.js'
 import {
   calcularLibre,
@@ -237,6 +238,8 @@ export default function Inicio() {
           <strong>Cargalas ›</strong>
         </Link>
       )}
+
+      <VencePronto items={conResumenes} hoy={hoy} categoriasPorId={categoriasPorId} oculto={oculto} />
 
       <div className="tarjeta-dato destacada">
         <div className="tarjeta-encabezado">
