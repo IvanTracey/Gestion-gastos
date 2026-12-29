@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import CampoContrasena from '../components/CampoContrasena.jsx'
 import { iniciarSesion, mensajeDeError } from '../services/authService.js'
 
 export default function Ingresar() {
+  const [params] = useSearchParams()
   const [email, setEmail] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [error, setError] = useState('')
@@ -27,6 +28,12 @@ export default function Ingresar() {
     <form className="auth-form" onSubmit={alEnviar} noValidate>
       <div className="auth-cuerpo">
         <h1>Iniciar sesión</h1>
+        {/* Llega desde "Eliminar mi cuenta" (ver eliminarCuenta). */}
+        {params.get('cuenta') === 'eliminada' && (
+          <p className="aviso-info" role="status">
+            Tu cuenta y tus datos se eliminaron.
+          </p>
+        )}
 
         <div className="campo">
           <label htmlFor="email">Email</label>

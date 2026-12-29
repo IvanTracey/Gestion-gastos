@@ -321,6 +321,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lista-ocurrencias { display: flex; flex-direction: column; gap: 8px; }
 
 .enlace { color: var(--acento); text-decoration: none; text-align: center; }
+.lista-puntos { margin: 0; padding-left: 20px; color: var(--texto-suave); line-height: 1.6; }
 .centrado { text-align: center; }
 .error { color: var(--peligro); font-size: 0.9rem; }
 
