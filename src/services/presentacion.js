@@ -49,6 +49,16 @@ export function textoVence(fechaVto, hoy = new Date()) {
   return `Vence en ${dias} días · ${fechaCorta(fechaVto)}`
 }
 
+// "Vence pronto" plegada: "! 1 vencido · 4 por vencer".
+export function cuentaVencimientos(vencidos, porVencer) {
+  return [
+    vencidos > 0 && `! ${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}`,
+    porVencer > 0 && `${porVencer} por vencer`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 // El ingreso, el ajuste positivo y el descuento de la tarjeta suman (+); el resto resta (−).
 export function esPositivo(mov) {
   return mov.tipo === 'ingreso' || mov.tipo === 'descuento' || (mov.tipo === 'ajuste' && mov.monto > 0)
