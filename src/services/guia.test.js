@@ -16,30 +16,37 @@ describe('Poné la app al día', () => {
   })
 })
 
-describe('Fijos sugeridos', () => {
+describe('Lo que se repite', () => {
   const categorias = CATEGORIAS_SUGERIDAS.map(({ id, datos }) => ({ id, ...datos }))
+  const grupo = (id, fijos = [], cats = categorias) => gruposDeFijos(cats, fijos).find((g) => g.categoria.id === id)
 
-  it('salen de las categorías que eligió', () => {
-    const dos = categorias.filter((c) => ['g-casa', 'i-sueldo', 'g-super'].includes(c.id))
-    expect(gruposDeFijos(dos, []).map((g) => g.categoria.nombre)).toEqual(['Sueldo', 'Casa'])
-  })
-
-  it('usan la subcategoría que coincide', () => {
-    const servicios = gruposDeFijos(categorias, []).find((g) => g.categoria.id === 'g-servicios')
-    expect(servicios.sugeridos.map((s) => s.subcategoriaId)).toEqual([
-      's-servicios-agua',
-      's-servicios-luz',
-      's-servicios-gas',
-      's-servicios-celular',
-      's-servicios-internet',
-      's-servicios-suscripciones',
+  it('ofrece todas las subcategorías elegidas, con lo más probable ya puesto', () => {
+    expect(grupo('g-servicios').opciones.map((o) => o.nombre)).toEqual([
+      ...['Luz', 'Gas', 'Agua', 'Internet', 'Celular', 'Suscripciones'],
     ])
+    const [alquiler, , impuestos] = grupo('g-casa').opciones
+    expect(alquiler).toMatchObject({ aproximado: false, frecuencia: 'mensual', subcategoriaId: 's-casa-alquiler' })
+    expect(impuestos).toMatchObject({ aproximado: true, frecuencia: 'bimestral' })
   })
 
-  it('marca los que ya están cargados', () => {
-    const casa = gruposDeFijos(categorias, [{ categoriaId: 'g-casa', concepto: 'alquiler ' }]).find(
-      (g) => g.categoria.id === 'g-casa',
-    )
-    expect(casa.sugeridos.map((s) => s.cargado)).toEqual([true, false, false])
+  it('no ofrece las archivadas ni "Otros"', () => {
+    const casa = categorias.find((c) => c.id === 'g-casa')
+    const subcategorias = casa.subcategorias.map((s) => ({ ...s, archivada: s.nombre !== 'Alquiler' }))
+    expect(grupo('g-casa', [], [{ ...casa, subcategorias }]).opciones).toHaveLength(1)
+    expect(grupo('g-otros')).toBeUndefined()
+  })
+
+  it('primero los ingresos; sin subcategorías, se ofrece la categoría', () => {
+    expect(gruposDeFijos(categorias, [])[0].opciones.map((o) => o.nombre)).toEqual(['Sueldo'])
+    expect(grupo('g-super').opciones[0]).toMatchObject({ nombre: 'Supermercado', subcategoriaId: null })
+  })
+
+  it('lo cargado queda en su opción; con otro nombre, se suma y la opción sigue libre', () => {
+    const alquiler = { id: 'a', categoriaId: 'g-casa', concepto: 'alquiler ' }
+    expect(grupo('g-casa', [alquiler]).opciones[0].fijo).toBe(alquiler)
+    const netflix = { id: 'n', categoriaId: 'g-servicios', concepto: 'Netflix' }
+    const { opciones } = grupo('g-servicios', [netflix])
+    expect(opciones.at(-1)).toMatchObject({ nombre: 'Netflix', fijo: netflix })
+    expect(opciones.find((o) => o.nombre === 'Suscripciones').fijo).toBeNull()
   })
 })

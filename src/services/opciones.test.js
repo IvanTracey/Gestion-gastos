@@ -4,6 +4,7 @@ import {
   colorSiguiente,
   COLORES,
   marcadasIniciales,
+  categoriasDeBienvenida,
   planSugeridas,
   planMediosIniciales,
   textoAlQuitar,
@@ -167,5 +168,30 @@ describe('textoAlQuitar con fijos', () => {
     const que = { nombre: 'la categoría', femenino: true, conFijos: true }
     expect(textoAlQuitar(1, que)).toContain('Tiene 1 movimiento o fijo:')
     expect(textoAlQuitar(3, que)).toContain('Tiene 3 movimientos o fijos:')
+  })
+})
+
+describe('categorías de la bienvenida', () => {
+  const sugerida = (id, subs, protegida = false) => ({
+    id,
+    datos: { nombre: id, protegida, subcategorias: subs.map((s) => ({ id: s, nombre: s, archivada: false })) },
+  })
+  const sugeridas = [
+    sugerida('casa', ['alquiler', 'expensas']),
+    sugerida('auto', ['seguro']),
+    sugerida('otros', [], true),
+  ]
+
+  it('guarda las marcadas, sin las subcategorías quitadas y con las agregadas', () => {
+    const lista = categoriasDeBienvenida(sugeridas, {
+      marcadas: new Set(['casa', 'mia']),
+      propias: [sugerida('mia', [])],
+      quitadas: new Set(['expensas']),
+      agregadas: { casa: [{ id: 'x', nombre: 'Jardinero' }], auto: [{ id: 'y', nombre: 'Lavado' }] },
+    })
+    expect(lista.map((c) => [c.id, c.datos.subcategorias.map((s) => s.nombre)])).toEqual([
+      ['casa', ['alquiler', 'Jardinero']],
+      ['mia', []],
+    ])
   })
 })

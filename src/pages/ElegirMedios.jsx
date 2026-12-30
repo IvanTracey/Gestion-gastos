@@ -65,7 +65,7 @@ function FilaMedio({ item, editando, onAlternar, onEditar, onNombre, onListo }) 
   )
 }
 
-// Primer ingreso, paso 2: "¿Con qué pagás?". Aparece después de "¿En qué
+// Primer ingreso, paso 3: "¿Con qué pagás?". Aparece después de "¿En qué
 // gastás?" en cuentas nuevas. Se puede saltear (queda Efectivo).
 export default function ElegirMedios() {
   const { uid } = useDatos()
@@ -122,7 +122,7 @@ export default function ElegirMedios() {
   return (
     <section className="pantalla-bienvenida">
       <header>
-        <p className="etiqueta-suave">Paso 2 de 2</p>
+        <p className="etiqueta-suave">Paso 3 de 3</p>
         <h1>¿Con qué pagás?</h1>
         <p className="texto-suave">
           Separalos como quieras: cada cuenta, billetera o tarjeta por su lado. Tocá para elegir y usá el lápiz para

@@ -84,12 +84,13 @@ export async function inicializarCuenta(uid) {
   await lote.commit()
 }
 
-// "¿En qué gastás?": crea las sugeridas elegidas (con su id fijo, así no se
+// "¿En qué gastás?": crea las categorías elegidas (con su id fijo, así no se
 // duplican si se repite) y marca que ya eligió.
-export function elegirCategoriasIniciales(uid, idsElegidos) {
+// `elegidas` sale de categoriasDeBienvenida (opciones.js).
+export function elegirCategoriasIniciales(uid, elegidas) {
   const lote = writeBatch(db)
-  for (const { id, datos } of CATEGORIAS_SUGERIDAS) {
-    if (idsElegidos.has(id)) lote.set(docRef(uid, 'categorias', id), datos)
+  for (const { id, datos } of elegidas) {
+    lote.set(docRef(uid, 'categorias', id), { ...datos, nombre: validarNombre(datos.nombre) })
   }
   lote.set(docUsuario(uid), { eligioCategorias: true }, { merge: true })
   return lote.commit()

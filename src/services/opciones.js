@@ -108,6 +108,26 @@ export function planSugeridas(sugeridas, actuales, marcadas) {
   return plan
 }
 
+// Bienvenida: lo que se guarda según lo elegido en "¿En qué gastás?" y en las
+// subcategorías. Devuelve la lista de { id, datos } (sin las protegidas, que ya existen).
+// - `propias`: categorías que agregó, con la misma forma que las sugeridas.
+// - `quitadas`: Set de ids de subcategorías desmarcadas.
+// - `agregadas`: { [categoriaId]: [{ id, nombre }] }.
+export function categoriasDeBienvenida(sugeridas, { marcadas, propias = [], quitadas = new Set(), agregadas = {} }) {
+  return [...elegibles(sugeridas), ...propias]
+    .filter((c) => marcadas.has(c.id))
+    .map(({ id, datos }) => ({
+      id,
+      datos: {
+        ...datos,
+        subcategorias: [
+          ...datos.subcategorias,
+          ...(agregadas[id] ?? []).map((s) => ({ id: s.id, nombre: s.nombre, archivada: false })),
+        ].filter((s) => !quitadas.has(s.id)),
+      },
+    }))
+}
+
 // Qué pasa al quitar algo, según cuántos movimientos lo usan.
 // `que`: { nombre: 'la categoría', femenino: true } o { nombre: 'el medio de pago', femenino: false }
 export function textoAlQuitar(usos, que = { nombre: 'la categoría', femenino: true }) {

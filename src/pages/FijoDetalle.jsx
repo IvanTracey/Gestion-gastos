@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import BottomSheet from '../components/BottomSheet.jsx'
 import EditarFijo from '../components/EditarFijo.jsx'
 import { useAvisos } from '../context/useAvisos.js'
@@ -27,6 +27,8 @@ const porcentaje = (cambio) => `${cambio > 0 ? '▲' : '▼'} ${Math.abs(Math.ro
 export default function FijoDetalle() {
   const { id } = useParams()
   const navegar = useNavigate()
+  // Desde "Poné la app al día" se vuelve ahí; si no, a la lista de Ajustes.
+  const vuelta = useLocation().state?.desde ?? '/ajustes/fijos'
   const { uid, fijos, categorias, mediosPago, cargando } = useDatos()
   const { mostrarAviso } = useAvisos()
   const hoy = useHoy()
@@ -46,7 +48,7 @@ export default function FijoDetalle() {
   }, [uid, id])
 
   const volver = (
-    <Link to="/ajustes/fijos" className="volver">
+    <Link to={vuelta} className="volver">
       ‹ Gastos e ingresos fijos
     </Link>
   )
@@ -98,7 +100,7 @@ export default function FijoDetalle() {
       mensaje: borrado ? 'Fijo borrado' : `Deja de repetirse desde el ${fechaCorta(fecha)}`,
       accion: { texto: 'Deshacer', alTocar: () => deshacer().catch(falla) },
     })
-    if (borrado) navegar('/ajustes/fijos', { replace: true })
+    if (borrado) navegar(vuelta, { replace: true })
   }
 
   const filas = [

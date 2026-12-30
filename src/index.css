@@ -1125,7 +1125,10 @@ button:disabled { opacity: 0.6; }
   color: var(--texto);
   font: inherit;
 }
-.chip.cargado { opacity: 0.7; }
+a.chip.cargado { text-decoration: none; color: var(--texto); }
+.chip.abierta { border-color: var(--acento); border-style: solid; color: var(--acento); }
+/* El botón queda a la vista: la lista puede ser larga. */
+.pie-paso.fijo-abajo { position: sticky; bottom: calc(var(--alto-nav) + env(safe-area-inset-bottom) + 12px); background: var(--fondo); padding: 8px 0; }
 .tarjeta-arranque { gap: 14px; }
 .tarjeta-arranque h2 { font-size: 1.1rem; font-weight: 600; }
 .pie-paso { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
