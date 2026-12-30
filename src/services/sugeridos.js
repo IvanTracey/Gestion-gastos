@@ -15,7 +15,7 @@ const gasto = [
   ['transporte', 'Transporte', ['Transporte público', 'Aplicaciones']],
   ['salud', 'Salud', ['Prepaga', 'Remedios', 'Controles', 'Gastos ajenos']],
   ['hijos', 'Hijos', ['Escolaridad', 'Niñera', 'Actividades']],
-  ['deporte', 'Deporte/Educación', ['Gimnasio', 'Cursos', 'Inglés']],
+  ['deporte', 'Deporte/Educación', ['Gimnasio', 'Fútbol', 'Cursos', 'Inglés']],
   ['ocio', 'Ocio', ['Clases', 'Hobby', 'Cerámica']],
   ['ropa', 'Ropa/Estética', ['Ropa', 'Peluquería']],
   ['salidas', 'Salidas/Juntadas', ['Comer afuera', 'Bar/Boliche', 'Encuentros']],

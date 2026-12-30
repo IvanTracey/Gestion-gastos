@@ -7,7 +7,7 @@ import { useHoy } from '../hooks/useHoy.js'
 import { FRECUENCIAS } from '../services/fijos.js'
 import { fechaAInput, fechaDesdeInput, formatearEntradaMonto, parsearMonto } from '../services/formato.js'
 import { crearFijo, marcarPasoListo } from '../services/gastosService.js'
-import { gruposDeFijos } from '../services/guia.js'
+import { seccionesDeFijos } from '../services/guia.js'
 
 // Al abrir una opción, que se vea entera (también si quedó cerca del borde).
 const mostrarEntero = (nodo) => nodo?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -26,7 +26,9 @@ export default function EmpezarFijos() {
   const [error, setError] = useState('')
   const tarjetas = mediosPago.filter((m) => m.tipo === 'credito' && !m.archivado)
   const vigentes = fijos.filter((f) => !f.hasta)
-  const grupos = gruposDeFijos(categorias, vigentes)
+  const { principales, resto } = seccionesDeFijos(categorias, vigentes)
+  // "Ver más" ya viene abierto si hay algo cargado ahí.
+  const [verMas, setVerMas] = useState(() => resto.some((g) => g.opciones.some((o) => o.fijo)))
 
   function cambiar(campos) {
     setBorradores((antes) => ({ ...antes, [abierta]: { ...antes[abierta], ...campos } }))
@@ -187,6 +189,50 @@ export default function EmpezarFijos() {
     </form>
   )
 
+  const grupo = ({ categoria, opciones, otro }) => {
+    const claveDe = (o) => `${categoria.id}/${o.nombre}`
+    const nueva = `${categoria.id}/+`
+    const esDeAca = (otro && abierta === nueva) || opciones.some((o) => !o.fijo && claveDe(o) === abierta)
+    return (
+      <Bloque key={categoria.id} titulo={categoria.nombre}>
+        <div className="chips">
+          {opciones.map((o) =>
+            o.fijo ? (
+              <Link
+                key={o.fijo.id}
+                to={`/ajustes/fijos/${o.fijo.id}`}
+                state={{ desde: '/empezar/fijos' }}
+                className="chip activo cargado"
+                style={{ '--chip-color': categoria.color }}
+              >
+                <span aria-hidden="true">✓</span> {o.nombre}
+                <span className="solo-lectores">, cargado. Ver o editar</span>
+              </Link>
+            ) : (
+              <Chip
+                key={o.nombre}
+                color={categoria.color}
+                className={claveDe(o) === abierta ? 'abierta' : ''}
+                onClick={() => alternar(claveDe(o), categoria, o)}
+              >
+                {o.nombre}
+              </Chip>
+            ),
+          )}
+          {otro && (
+            <Chip
+              className={`chip-nueva ${abierta === nueva ? 'abierta' : ''}`}
+              onClick={() => alternar(nueva, categoria)}
+            >
+              + Otro
+            </Chip>
+          )}
+        </div>
+        {esDeAca && borradores[abierta] && editor(borradores[abierta])}
+      </Bloque>
+    )
+  }
+
   return (
     <section>
       <header className="pantalla-header">
@@ -203,47 +249,23 @@ export default function EmpezarFijos() {
       </p>
 
       <div className="form-carga">
-        {grupos.map(({ categoria, opciones }) => {
-          const claveDe = (o) => `${categoria.id}/${o.nombre}`
-          const nueva = `${categoria.id}/+`
-          const esDeAca = abierta === nueva || opciones.some((o) => !o.fijo && claveDe(o) === abierta)
-          return (
-            <Bloque key={categoria.id} titulo={categoria.nombre}>
-              <div className="chips">
-                {opciones.map((o) =>
-                  o.fijo ? (
-                    <Link
-                      key={o.fijo.id}
-                      to={`/ajustes/fijos/${o.fijo.id}`}
-                      state={{ desde: '/empezar/fijos' }}
-                      className="chip activo cargado"
-                      style={{ '--chip-color': categoria.color }}
-                    >
-                      <span aria-hidden="true">✓</span> {o.nombre}
-                      <span className="solo-lectores">, cargado. Ver o editar</span>
-                    </Link>
-                  ) : (
-                    <Chip
-                      key={o.nombre}
-                      color={categoria.color}
-                      className={claveDe(o) === abierta ? 'abierta' : ''}
-                      onClick={() => alternar(claveDe(o), categoria, o)}
-                    >
-                      {o.nombre}
-                    </Chip>
-                  ),
-                )}
-                <Chip
-                  className={`chip-nueva ${abierta === nueva ? 'abierta' : ''}`}
-                  onClick={() => alternar(nueva, categoria)}
-                >
-                  + Otro
-                </Chip>
-              </div>
-              {esDeAca && borradores[abierta] && editor(borradores[abierta])}
-            </Bloque>
-          )
-        })}
+        {principales.map(grupo)}
+        {resto.length > 0 &&
+          (verMas ? (
+            <>
+              <p className="subtitulo">Lo que no suele ser fijo</p>
+              {resto.map(grupo)}
+            </>
+          ) : (
+            <button type="button" className="boton-texto alinear-izquierda" onClick={() => setVerMas(true)}>
+              Ver más (
+              {resto
+                .map((g) => g.categoria.nombre)
+                .slice(0, 3)
+                .join(', ')}
+              …) ▾
+            </button>
+          ))}
 
         {/* Con uno abierto no queda fijo abajo: taparía su “Guardar”. */}
         <div className={`pie-paso ${abierta ? '' : 'fijo-abajo'}`}>

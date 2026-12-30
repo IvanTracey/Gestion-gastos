@@ -8,7 +8,11 @@ import { MEDIOS_INICIALES } from '../services/sugeridos.js'
 
 // Grupos de la pantalla: el grupo define el tipo (lo que importa para el saldo).
 const GRUPOS = [
-  { titulo: 'Efectivo y dinero en cuenta', tipos: ['efectivo', 'cuenta'] },
+  {
+    titulo: 'Efectivo, débito y dinero en cuenta',
+    tipos: ['efectivo', 'cuenta'],
+    nota: 'Separarlos es solo informativo: en tus movimientos ves con qué pagaste cada cosa. El saldo es uno solo, la suma de todo; no se lleva por cuenta.',
+  },
   { titulo: 'Tarjetas de crédito', tipos: ['credito'], nota: 'Las fechas del resumen las cargás después.' },
 ]
 

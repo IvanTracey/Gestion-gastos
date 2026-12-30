@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gruposDeFijos, pasosParaArrancar } from './guia.js'
+import { gruposDeFijos, seccionesDeFijos, pasosParaArrancar } from './guia.js'
 import { CATEGORIAS_SUGERIDAS } from './sugeridos.js'
 
 describe('Poné la app al día', () => {
@@ -48,5 +48,25 @@ describe('Lo que se repite', () => {
     const { opciones } = grupo('g-servicios', [netflix])
     expect(opciones.at(-1)).toMatchObject({ nombre: 'Netflix', fijo: netflix })
     expect(opciones.find((o) => o.nombre === 'Suscripciones').fijo).toBeNull()
+  })
+})
+
+describe('"Ver más" en los fijos', () => {
+  const categorias = CATEGORIAS_SUGERIDAS.map(({ id, datos }) => ({ id, ...datos }))
+  const { principales, resto } = seccionesDeFijos(categorias, [])
+  const nombres = (lista, id) => lista.find((g) => g.categoria.id === id)?.opciones.map((o) => o.nombre)
+
+  it('lo que no suele ser fijo va aparte, aunque la categoría quede partida', () => {
+    expect(nombres(principales, 'g-auto')).toEqual(['Patente', 'Seguro', 'Cochera'])
+    expect(nombres(resto, 'g-auto')).toEqual(['Arreglos', 'Combustible', 'Peajes', 'Estacionamiento'])
+    expect(nombres(principales, 'g-salidas')).toBeUndefined()
+  })
+
+  it('no se pierde ninguna y "+ Otro" está una vez por categoría', () => {
+    const cuantas = (lista) => lista.reduce((n, g) => n + g.opciones.length, 0)
+    expect(cuantas(principales) + cuantas(resto)).toBe(cuantas(gruposDeFijos(categorias, [])))
+    const conOtro = [...principales, ...resto].filter((g) => g.otro).map((g) => g.categoria.id)
+    expect(new Set(conOtro).size).toBe(conOtro.length)
+    expect(conOtro).toHaveLength(gruposDeFijos(categorias, []).length)
   })
 })

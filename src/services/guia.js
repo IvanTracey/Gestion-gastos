@@ -122,7 +122,35 @@ const CAMBIAN = new Set(
 )
 const BIMESTRALES = new Set(['Impuestos', 'Patente'].map(normalizar))
 
-// Los grupos de la pantalla: cada categoría con sus opciones.
+// Estas no suelen ser fijas: van detrás de "Ver más" (idea de Ivan). Se pueden
+// cargar igual: hay quien tiene todos los meses el mismo gasto de súper.
+const POCO_FIJAS = new Set(
+  [
+    ...['Supermercado', 'Regalos', 'Trabajos extra y ventas', 'Reintegros', 'Mantenimiento', 'Arreglos'],
+    ...['Combustible', 'Peajes', 'Estacionamiento', 'Transporte público', 'Aplicaciones', 'Controles'],
+    ...['Gastos ajenos', 'Veterinario', 'Hobby'],
+  ].map(normalizar),
+)
+// En estas categorías, todo (también las subcategorías que agregue el usuario).
+const CATEGORIAS_POCO_FIJAS = new Set(['g-super', 'g-regalos', 'g-viajes', 'g-ropa', 'g-salidas'])
+
+// Los grupos de la pantalla, en dos listas: { principales, resto }. Una categoría
+// puede estar en las dos ("Auto": Seguro arriba, Peajes en el resto).
+// `otro`: si lleva "+ Otro" (una sola vez por categoría).
+export function seccionesDeFijos(categorias, fijos) {
+  const principales = []
+  const resto = []
+  for (const { categoria, opciones } of gruposDeFijos(categorias, fijos)) {
+    const todas = CATEGORIAS_POCO_FIJAS.has(categoria.id)
+    const poco = opciones.filter((o) => todas || POCO_FIJAS.has(normalizar(o.nombre)))
+    const fijas = opciones.filter((o) => !poco.includes(o))
+    if (fijas.length > 0) principales.push({ categoria, opciones: fijas, otro: true })
+    if (poco.length > 0) resto.push({ categoria, opciones: poco, otro: fijas.length === 0 })
+  }
+  return { principales, resto }
+}
+
+// Cada categoría con sus opciones.
 // → [{ categoria, opciones: [{ nombre, subcategoriaId, aproximado, frecuencia, fijo }] }]
 // `fijo`: el ya cargado con ese nombre, o null. Los cargados con otro nombre
 // ("Netflix", de Suscripciones) van al final como una opción más, y la
