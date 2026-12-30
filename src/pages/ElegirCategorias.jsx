@@ -33,7 +33,7 @@ export default function ElegirCategorias() {
   return (
     <section className="pantalla-bienvenida">
       <header>
-        <p className="etiqueta-suave">Paso 1 de 3</p>
+        <p className="etiqueta-suave">Paso 1 de 2</p>
         <h1>¿En qué gastás?</h1>
         <p className="texto-suave">
           Estas son las categorías sugeridas: desmarcá las que no vas a usar. Podés modificarlas o agregar nuevas cuando

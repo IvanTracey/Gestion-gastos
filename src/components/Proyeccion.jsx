@@ -2,6 +2,7 @@
 // Separada de Agenda.jsx para que la pantalla sea más fácil de leer.
 
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { pendientesPorMes, proyeccionMesSiguiente } from '../services/calculos.js'
 import { formatearMoneda, inicioDeMes, nombreMes, sumarMeses } from '../services/formato.js'
 
@@ -13,7 +14,8 @@ const soloMes = (fecha) => nombreMes(fecha).split(' ')[0]
 // "Cómo llegás a fin de {mes que viene}": hoy tenés − pagos + cobros agendados
 // hasta entonces (lo vencido incluido). Si no hay cobros agendados para el mes
 // que viene, lo avisa: casi nadie agenda el sueldo y la cuenta quedaría corta.
-export default function Proyeccion({ saldos, problema, pendientes, hoy }) {
+// `sinSaldo`: cuenta nueva que todavía no lo cargó.
+export default function Proyeccion({ saldos, sinSaldo = false, problema, pendientes, hoy }) {
   const [abierta, setAbierta] = useState(false)
   const siguiente = soloMes(sumarMeses(inicioDeMes(hoy), 1))
   const monedas = ['ARS', 'USD'].filter(
@@ -37,9 +39,11 @@ export default function Proyeccion({ saldos, problema, pendientes, hoy }) {
   const principal = datos[0]
   const resumen =
     saldos === null
-      ? problema
-        ? 'sin conexión'
-        : 'calculando…'
+      ? sinSaldo
+        ? 'falta tu saldo'
+        : problema
+          ? 'sin conexión'
+          : 'calculando…'
       : `te quedaría ${plataDe(principal.cuenta.resultado, principal.moneda)}`
 
   return (
@@ -58,7 +62,13 @@ export default function Proyeccion({ saldos, problema, pendientes, hoy }) {
         <>
           {saldos === null ? (
             <p className="texto-suave chico">
-              {problema ? 'Sin conexión: esta cuenta necesita tu saldo del servidor.' : 'Calculando…'}
+              {sinSaldo ? (
+                <Link to="/ajustes/saldo">Cargá cuánta plata tenés hoy para verlo ›</Link>
+              ) : problema ? (
+                'Sin conexión: esta cuenta necesita tu saldo del servidor.'
+              ) : (
+                'Calculando…'
+              )}
             </p>
           ) : (
             datos.map(({ moneda, porMes, cuenta }) => (

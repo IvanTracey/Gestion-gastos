@@ -88,7 +88,13 @@ function aActualizacion(movimiento, medio) {
   delete final.creadoEn // queda como estaba
   delete final.impactoSaldo // se vuelve a calcular
   delete final.comentario
-  return { ...aDocumento(final, medio), comentario: deleteField() }
+  // "Ya estaba en el saldo" solo vale para algo pagado y que no sea con tarjeta.
+  // Si dejó de valer (se editó, o se deshizo el pago), el campo se saca.
+  if (final.estado !== 'pagado' || medio?.tipo === 'credito') delete final.yaEnSaldo
+  if (!final.yaEnSaldo) delete final.yaEnSaldo
+  const datos = { ...aDocumento(final, medio), comentario: deleteField() }
+  if (movimiento.yaEnSaldo !== undefined && !final.yaEnSaldo) datos.yaEnSaldo = deleteField()
+  return datos
 }
 
 // Escucha los movimientos de un rango de fechas. onSnapshot avisa cada vez
@@ -169,8 +175,10 @@ export async function calcularAjuste(uid, reales) {
 // Guarda un movimiento "Ajuste" por cada moneda con diferencia (puede ser
 // negativa). No tiene categoría, medio ni estado visible. Espera al servidor:
 // se usa con conexión (ver calcularAjuste).
-// `terminarBienvenida`: en el primer ingreso, además marca el paso como hecho.
-export function registrarAjustes(uid, diferencias, { terminarBienvenida = false } = {}) {
+// Además anota desde cuándo vale el saldo de cada moneda que se cargó
+// (`saldoDesde`), aunque no haya diferencia: con eso se sabe si algo que se carga
+// después es de antes (ver anteriorAlSaldo). `reales`: lo que escribió el usuario.
+export function registrarAjustes(uid, diferencias, reales) {
   const lote = writeBatch(db)
   for (const moneda of MONEDAS) {
     const monto = diferencias[moneda]
@@ -192,7 +200,9 @@ export function registrarAjustes(uid, diferencias, { terminarBienvenida = false 
     )
     lote.set(docRef(uid, 'movimientos', nuevoId(uid, 'movimientos')), { ...documento, creadoEn: serverTimestamp() })
   }
-  if (terminarBienvenida) lote.set(docUsuario(uid), { cargoSaldo: true }, { merge: true })
+  const saldoDesde = {}
+  for (const moneda of MONEDAS) if (reales[moneda] !== null) saldoDesde[moneda] = Timestamp.now()
+  lote.set(docUsuario(uid), { cargoSaldo: true, saldoDesde }, { merge: true })
   return lote.commit()
 }
 
@@ -311,8 +321,8 @@ export function actualizarMovimiento(uid, original, cambios, { medio = null, mon
 // vencimiento se conserva como dato histórico.
 // Escritura optimista: devuelve la promesa sin esperarla (ver arriba).
 // Los datos se validan antes de devolverla, así un error se ve al instante.
-export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio }) {
-  const final = { ...movimiento, estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? null }
+export function marcarPagado(uid, movimiento, { monto, fecha = new Date(), medio, yaEnSaldo = false }) {
+  const final = { ...movimiento, estado: 'pagado', monto, fecha, medioPagoId: medio?.id ?? null, yaEnSaldo }
   const datos = aActualizacion(final, medio) // valida: si algo está mal, el error sale acá mismo
   return updateDoc(docRef(uid, 'movimientos', movimiento.id), datos)
 }

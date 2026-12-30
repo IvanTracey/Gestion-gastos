@@ -369,6 +369,24 @@ describe('Pago de resumen', () => {
     await esperarDenegado(crear(pago({ impactoSaldo: 0 })))
   })
 
+  it('yaEnSaldo: algo pagado antes de cargar el saldo no lo mueve', async () => {
+    const base = movimientoValido()
+    await expect(crear({ ...base, yaEnSaldo: true, impactoSaldo: 0 })).resolves.toBeDefined()
+    await esperarDenegado(crear({ ...base, yaEnSaldo: true })) // no puede restar igual
+    await esperarDenegado(crear({ ...base, yaEnSaldo: false, impactoSaldo: 0 })) // sin el aviso, tiene que restar
+    await esperarDenegado(
+      crear({
+        ...base,
+        estado: 'pendiente',
+        fechaVto: Timestamp.now(),
+        medioPagoId: null,
+        yaEnSaldo: true,
+        impactoSaldo: 0,
+      }),
+    )
+    await expect(crear(pago({ yaEnSaldo: true, impactoSaldo: 0 }))).resolves.toBeDefined()
+  })
+
   it('yaPagada solo en un gasto pagado (y tiene que ser sí o no)', async () => {
     await expect(crear({ ...movimientoValido(), yaPagada: true })).resolves.toBeDefined()
     await esperarDenegado(crear({ ...movimientoValido(), yaPagada: 'si' }))
@@ -638,6 +656,7 @@ describe('Documento del usuario (PR #15)', () => {
     )
     await setDoc(usuario(), { ultimaCopia: Timestamp.now() }, { merge: true })
     await setDoc(usuario(), { primerosPasos: true }, { merge: true })
+    await setDoc(usuario(), { saldoDesde: { ARS: Timestamp.now() } }, { merge: true })
   })
 
   it('acepta la última carga en el formato viejo (cuentas creadas antes)', async () => {
@@ -652,6 +671,7 @@ describe('Documento del usuario (PR #15)', () => {
     await esperarDenegado(setDoc(usuario(), { basura: 'x'.repeat(1000) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { inicializado: 'si' }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { primerosPasos: 'si' }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { saldoDesde: { ARS: 'hoy' } }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { nombre: 'x'.repeat(41) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { ultimaCarga: { porTipo: { ahorro: {} } } }, { merge: true }))
   })

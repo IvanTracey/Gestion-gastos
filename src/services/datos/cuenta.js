@@ -61,7 +61,9 @@ export async function borrarTodosLosDatos(uid) {
 // antes de entrar (ver Layout):
 //   eligioCategorias: false → "¿En qué gastás?"
 //   eligioMedios: false     → "¿Con qué pagás?"
-//   cargoSaldo: false       → "¿Cuánta plata tenés hoy?"
+// `cargoSaldo: false` no es una pantalla: el saldo se carga al final, cuando ya
+// está lo demás (Inicio y "Primeros pasos" lo invitan). Hasta entonces no se
+// muestra un disponible, porque sería un número inventado.
 // Las cuentas creadas antes no tienen esos campos (undefined) y no ven las pantallas.
 // Un "batch" es un lote de escrituras que se guardan todas juntas o ninguna.
 export async function inicializarCuenta(uid) {

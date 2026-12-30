@@ -47,11 +47,13 @@ import {
   opcionesVisibles,
   ordenarCategorias,
 } from '../services/opciones.js'
+import { anteriorAlSaldo } from '../services/calculos.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import CrearMedioPago from './CrearMedioPago.jsx'
 import CrearOpcion from './CrearOpcion.jsx'
 import GuiaCarga from './GuiaCarga.jsx'
 import ElegirFecha from './ElegirFecha.jsx'
+import PreguntaSaldo from './PreguntaSaldo.jsx'
 import { Bloque, Chip, Interruptor, Segmentado } from './Opciones.jsx'
 
 // Cuántas categorías se ven antes de tocar "Más".
@@ -141,6 +143,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
   // Si el usuario no lo tocó, arranca según el resumen (ver más abajo).
   const [yaPagadaElegida, setYaPagadaElegida] = useState(original ? Boolean(original.yaPagada) : null)
   const [resumenUsado, setResumenUsado] = useState(false)
+  // De antes de cargar el saldo: "¿Ya estaba descontado?" (lo normal es que sí).
+  const [yaEnSaldo, setYaEnSaldo] = useState(true)
   // Cuotas (PR #20), solo para gastos con tarjeta de crédito.
   const [cuotas, setCuotas] = useState(inicial.cuotas ?? 1)
   const [cuotasOtra, setCuotasOtra] = useState(
@@ -281,6 +285,18 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
     )
   }, [uid, claveVencido, desdeVencido, hastaVencido, medioPagoId, idOriginal])
   const yaPagada = yaPagadaElegida ?? !resumenUsado
+
+  // Al editar, se vuelve a preguntar solo si ya se había contestado que sí: si
+  // no, ese movimiento ya estaba cargado cuando se calculó el saldo.
+  const saldoPrevio =
+    !esPendiente && (!original || original.yaEnSaldo)
+      ? esFijo
+        ? yaPagoFijo && anteriorAlSaldo(perfil.saldoDesde, moneda, fechaPrimerVto, medioElegido)
+        : anteriorAlSaldo(perfil.saldoDesde, moneda, fechaCompra, medioElegido)
+      : null
+  const preguntaSaldo = (
+    <PreguntaSaldo desde={saldoPrevio} valor={yaEnSaldo} onCambiar={setYaEnSaldo} esIngreso={tipo === 'ingreso'} />
+  )
 
   const avisar = (bloque, texto) => setNotas((n) => ({ ...n, [bloque]: texto }))
   // Si el servidor rechaza una creación, lo mostramos abajo del formulario.
@@ -428,6 +444,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
       // Resumen ya vencido: la compra se da por pagada (o deja de estarlo si cambió).
       if (resumenVencido && yaPagada) datos.yaPagada = true
       else if (original?.yaPagada) datos.yaPagada = false
+      if (saldoPrevio && yaEnSaldo) datos.yaEnSaldo = true
+      else if (original?.yaEnSaldo) datos.yaEnSaldo = false
       const medio = esPendiente ? null : medioElegido
       // En cuotas (o una cuota que se edita): se guarda la compra entera.
       if (cuotasElegidas > 1 || original?.compra) {
@@ -505,7 +523,12 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
           desde: fechaPrimerVto,
           medioPagoId: tarjetaFijo?.id ?? null,
         },
-        { pagado: yaPagoFijo ? { medio: medioElegido, fecha: fechaPrimerVto } : null, reemplaza },
+        {
+          pagado: yaPagoFijo
+            ? { medio: medioElegido, fecha: fechaPrimerVto, yaEnSaldo: Boolean(saldoPrevio) && yaEnSaldo }
+            : null,
+          reemplaza,
+        },
       )
       onGuardado({ tipo, listo, fijo: { id, movId, categoriaId, reemplazado: reemplaza } })
     } catch (err) {
@@ -815,6 +838,7 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
             />
           )}
           {yaPagoFijo && bloqueMedio}
+          {preguntaSaldo}
 
           {/* Lo agendado a mano que parece este mismo fijo: se reemplaza, así no queda dos veces. */}
           {agendadoIgual && (
@@ -882,6 +906,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
                 onFechaOtra={setFechaOtra}
                 maximo={hoyTexto}
               />
+
+              {preguntaSaldo}
 
               {resumenVencido && (
                 <Interruptor

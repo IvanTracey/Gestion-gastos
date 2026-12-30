@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDatos } from '../context/useDatos.js'
+import { anteriorAlSaldo } from '../services/calculos.js'
 import { montosDesde, textoFrecuencia } from '../services/fijos.js'
 import {
   fechaAInput,
   fechaCorta,
+  fechaSiEsValida,
   formatearEntradaMonto,
   formatearMoneda,
   montoATexto,
@@ -15,6 +17,7 @@ import { pagarFijo } from '../services/gastosService.js'
 import { mediosDisponibles } from '../services/opciones.js'
 import { describir, textosFecha } from '../services/presentacion.js'
 import ElegirFecha from './ElegirFecha.jsx'
+import PreguntaSaldo from './PreguntaSaldo.jsx'
 import { Bloque, Chip, Interruptor } from './Opciones.jsx'
 import { IconFijo } from './Icons.jsx'
 
@@ -42,12 +45,18 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
   const [fechaOtra, setFechaOtra] = useState(hoyTexto)
   const [conOtros, setConOtros] = useState(false)
   const [terminando, setTerminando] = useState(false)
+  // De antes de cargar el saldo: ¿ya estaba descontado? (ver PreguntaSaldo)
+  const [yaEnSaldo, setYaEnSaldo] = useState(true)
   const [error, setError] = useState('')
 
   const otros = vencidos.filter((v) => v.id !== item.id)
   const medio = mediosPago.find((m) => m.id === medioPagoId)
   const { titulo } = describir(item, Object.fromEntries(categorias.map((c) => [c.id, c])), {})
   const monto = parsearMonto(montoTexto)
+  // Vale para este pago y para los otros vencidos que se paguen juntos.
+  const previo = (fecha) => anteriorAlSaldo(perfil.saldoDesde, item.moneda, fecha, medio)
+  const estePrevio = previo(fechaSiEsValida(cuando, fechaOtra))
+  const saldoPrevio = estePrevio ?? (conOtros ? otros.map((o) => previo(o.fechaVto)).find(Boolean) : null) ?? null
   const distinto = !fijo.aproximado && monto > 0 && monto !== item.monto
   const vencio = item.fechaVto < inicioDeHoy
   const plata = (n) => formatearMoneda(n, item.moneda)
@@ -70,7 +79,8 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
         monto,
         fecha,
         medio,
-        otros: conOtros ? otros : [],
+        yaEnSaldo: Boolean(estePrevio) && yaEnSaldo,
+        otros: conOtros ? otros.map((o) => ({ ...o, yaEnSaldo: Boolean(previo(o.fechaVto)) && yaEnSaldo })) : [],
         montos,
       })
       onPagado({ ids, listo, montosAntes: montos ? fijo.montos : null, cantidad: ids.length })
@@ -152,6 +162,8 @@ export default function PagarFijo({ item, vencidos = [], onPagado, onOmitir, onT
           detalle={`${otros.map((o) => fechaCorta(o.fechaVto)).join(', ')}: ${plata(totalOtros)} en total, con el mismo medio y la fecha en que vencía cada uno.`}
         />
       )}
+
+      <PreguntaSaldo desde={saldoPrevio} valor={yaEnSaldo} onCambiar={setYaEnSaldo} esIngreso={esIngreso} />
 
       {error && (
         <p className="error" role="alert">

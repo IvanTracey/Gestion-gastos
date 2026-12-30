@@ -109,5 +109,13 @@ export function primerosPasos({ perfil, fijos, tarjetas, tarjetasSinFechas }) {
       hecho: tarjetasSinFechas === 0,
       accion: { ruta: '/agenda?ver=tarjetas' },
     })
+  // Al final: es una foto de hoy, y tiene sentido cuando ya está cargado lo que falta pagar.
+  pasos.push({
+    id: 'saldo',
+    titulo: 'Cargá cuánta plata tenés hoy',
+    detalle: 'Lo que ves en tu billetera y en tus cuentas',
+    hecho: perfil.cargoSaldo !== false,
+    accion: { ruta: '/ajustes/saldo' },
+  })
   return pasos
 }

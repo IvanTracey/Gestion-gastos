@@ -10,6 +10,7 @@ import { inicioDeMes, parsearMonto, sumarMeses } from './formato.js'
 // En los gastos depende del TIPO del medio de pago, nunca del nombre.
 export function calcularImpactoSaldo(mov, medio) {
   if (mov.estado !== 'pagado') return 0 // un pendiente todavía no movió plata
+  if (mov.yaEnSaldo) return 0 // es de antes de cargar el saldo, que ya lo tenía en cuenta
   switch (mov.tipo) {
     case 'ingreso':
     case 'ajuste':
@@ -22,6 +23,17 @@ export function calcularImpactoSaldo(mov, medio) {
     default:
       return 0
   }
+}
+
+// ¿Este pago (o cobro) es de ANTES del día en que el usuario cargó su saldo?
+// Entonces ese saldo ya lo tenía descontado, y restarlo de nuevo daría mal: el
+// formulario pregunta (ver PreguntaSaldo.jsx). Devuelve la fecha del saldo, o
+// null si no hay nada que preguntar. `saldoDesde`: { ARS, USD } del documento del
+// usuario (Timestamp). Con tarjeta no aplica: no toca el saldo.
+export function anteriorAlSaldo(saldoDesde, moneda, fecha, medio) {
+  const carga = saldoDesde?.[moneda]?.toDate?.() ?? null
+  if (!carga || !fecha || medio?.tipo === 'credito') return null
+  return diasHasta(fecha, carga) < 0 ? carga : null
 }
 
 // Saldo = ingresos + ajustes − gastos pagados (efectivo o cuenta) − pagos de resumen.

@@ -122,7 +122,7 @@ export default function ElegirMedios() {
   return (
     <section className="pantalla-bienvenida">
       <header>
-        <p className="etiqueta-suave">Paso 2 de 3</p>
+        <p className="etiqueta-suave">Paso 2 de 2</p>
         <h1>¿Con qué pagás?</h1>
         <p className="texto-suave">
           Separalos como quieras: cada cuenta, billetera o tarjeta por su lado. Tocá para elegir y usá el lápiz para
