@@ -1,11 +1,14 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BottomSheet from '../components/BottomSheet.jsx'
+import CrearMedioPago from '../components/CrearMedioPago.jsx'
 import EditarMedioPago from '../components/EditarMedioPago.jsx'
+import { Chip } from '../components/Opciones.jsx'
 import { useAvisos } from '../context/useAvisos.js'
-import { reactivarMedioPago } from '../services/gastosService.js'
+import { crearMedioPago, reactivarMedioPago } from '../services/gastosService.js'
 import { useDatos } from '../context/useDatos.js'
-import { mediosDisponibles, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import { buscarPorNombre, mediosDisponibles, NOMBRES_TIPO_MEDIO } from '../services/opciones.js'
+import { MEDIOS_INICIALES } from '../services/sugeridos.js'
 import { faltanFechasTarjeta } from '../services/tarjetas.js'
 
 // Detalle de cada medio en la lista. Las fechas de las tarjetas están en
@@ -15,7 +18,7 @@ function detalle(medio, periodos) {
   return NOMBRES_TIPO_MEDIO[medio.tipo]
 }
 
-// Ajustes → Medios de pago: ver, editar el nombre y
+// Ajustes → Medios de pago: ver, agregar (uno propio o un sugerido), editar el nombre y
 // quitar (se borra si nunca se usó; si se usó, se archiva). Los archivados se
 // pueden reactivar.
 export default function MediosPago() {
@@ -23,12 +26,29 @@ export default function MediosPago() {
   const [verArchivados, setVerArchivados] = useState(false)
   const { mostrarAviso } = useAvisos()
   const [elegido, setElegido] = useState(null)
+  const [creando, setCreando] = useState(false)
   const cerrar = useCallback(() => setElegido(null), [])
 
   // mediosDisponibles con 'gasto' devuelve todos los activos, ordenados por tipo.
   const medios = mediosDisponibles(mediosPago, 'gasto')
 
   const archivados = mediosPago.filter((m) => m.archivado)
+
+  // El mismo nombre con otro tipo es otro medio (Mercado Pago cuenta y crédito).
+  const parecido = ({ nombre, tipo }) => buscarPorNombre(mediosPago, nombre, (m) => m.tipo === tipo)
+  const sugeridos = MEDIOS_INICIALES.map((s) => s.datos).filter((s) => !parecido(s))
+
+  // Si tira un error (nombre vacío o repetido), lo muestra CrearMedioPago.
+  function agregar(datos) {
+    const existente = parecido(datos)
+    if (existente && !existente.archivado) throw new Error(`Ya tenés "${existente.nombre}"`)
+    if (existente) {
+      avisar(`"${existente.nombre}" estaba archivado: lo reactivamos`, reactivarMedioPago(uid, existente.id))
+    } else {
+      avisar(`"${datos.nombre.trim()}" agregado`, crearMedioPago(uid, datos).listo)
+    }
+    setCreando(false)
+  }
 
   function avisar(mensaje, listo) {
     setElegido(null)
@@ -54,9 +74,7 @@ export default function MediosPago() {
       </header>
 
       {medios.length === 0 ? (
-        <p className="texto-suave">
-          Todavía no tenés medios de pago. Agregalos desde el formulario de carga con “+ Nuevo”.
-        </p>
+        <p className="texto-suave">Todavía no tenés medios de pago.</p>
       ) : (
         <ul className="lista">
           {medios.map((m) => (
@@ -76,6 +94,31 @@ export default function MediosPago() {
             </li>
           ))}
         </ul>
+      )}
+
+      {creando ? (
+        <CrearMedioPago permitirCredito onCrear={agregar} onCancelar={() => setCreando(false)} />
+      ) : (
+        <div className="agregar-medios">
+          <div className="chips">
+            <Chip className="chip-nueva" onClick={() => setCreando(true)}>
+              + Nuevo medio de pago
+            </Chip>
+          </div>
+          {sugeridos.length > 0 && (
+            <>
+              <p className="campo-ayuda">O tocá uno para agregarlo (después le podés cambiar el nombre):</p>
+              <div className="chips">
+                {sugeridos.map((s) => (
+                  <Chip key={s.nombre} onClick={() => agregar(s)}>
+                    + {s.nombre}
+                    {s.tipo === 'credito' && <span className="chip-detalle">crédito</span>}
+                  </Chip>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {archivados.length > 0 && (

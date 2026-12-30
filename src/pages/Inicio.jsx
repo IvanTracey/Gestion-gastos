@@ -236,7 +236,7 @@ export default function Inicio() {
 
       {conPasos && <PrimerosPasos onCargar={abrirCarga} />}
 
-      {/* Con "Primeros pasos" a la vista sobra: es uno de los pasos. */}
+      {/* Con "Poné la app al día" a la vista sobra: es uno de los pasos. */}
       {!conPasos && tarjetasSinFechas.length > 0 && (
         <Link to="/agenda?ver=tarjetas" className="aviso aviso-enlace">
           !{' '}

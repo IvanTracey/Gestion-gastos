@@ -23,7 +23,9 @@ export default function Bienvenida({ onEmpezar }) {
         precisa es la app.
       </p>
       <div className="bienvenida-pie">
-        <p className="campo-ayuda centrado">Son 2 preguntas cortas y arrancás.</p>
+        <p className="campo-ayuda centrado">
+          Son 3 pasos. Tomate tu tiempo: elegir bien ahora te ahorra trabajo después.
+        </p>
         <button type="button" className="boton-primario" onClick={onEmpezar}>
           Empezar
         </button>

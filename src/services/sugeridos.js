@@ -9,19 +9,21 @@ import { COLORES } from './opciones.js'
 
 const gasto = [
   ['super', 'Supermercado', []],
-  ['casa', 'Casa', ['Alquiler', 'Expensas', 'Mantenimiento']],
+  ['casa', 'Casa', ['Alquiler', 'Expensas', 'Impuestos', 'Seguro del hogar', 'Mantenimiento']],
   ['servicios', 'Servicios', ['Luz', 'Gas', 'Agua', 'Internet', 'Celular', 'Suscripciones']],
-  ['auto', 'Auto', ['Patente', 'Seguro', 'Arreglos', 'Combustible', 'Peajes', 'Estacionamiento']],
-  ['transporte', 'Transporte', ['Colectivo', 'Aplicaciones']],
-  ['salud', 'Salud', []],
+  ['auto', 'Auto', ['Patente', 'Seguro', 'Cochera', 'Arreglos', 'Combustible', 'Peajes', 'Estacionamiento']],
+  ['transporte', 'Transporte', ['Transporte público', 'Aplicaciones']],
+  ['salud', 'Salud', ['Prepaga', 'Remedios', 'Controles', 'Gastos ajenos']],
+  ['hijos', 'Hijos', ['Escolaridad', 'Niñera', 'Actividades']],
+  ['deporte', 'Deporte/Educación', ['Gimnasio', 'Fútbol', 'Cursos', 'Inglés']],
+  ['ocio', 'Ocio', ['Clases', 'Hobby', 'Cerámica']],
   ['ropa', 'Ropa/Estética', ['Ropa', 'Peluquería']],
   ['salidas', 'Salidas/Juntadas', ['Comer afuera', 'Bar/Boliche', 'Encuentros']],
-  ['deporte', 'Deporte/Ocio', ['Gimnasio', 'Clases', 'Hobbies']],
-  ['mascotas', 'Mascotas', []],
+  ['mascotas', 'Mascotas', ['Veterinario', 'Remedios', 'Comida']],
   ['regalos', 'Regalos', []],
   ['viajes', 'Viajes', []],
-  ['educacion', 'Educación/Cursos', []],
-  ['tramites', 'Trámites/Impuestos', []],
+  ['tramites', 'Trámites/Impuestos', ['Monotributo', 'Caja profesional', 'Contador']],
+  ['prestamos', 'Préstamos', []],
   ['otros', 'Otros', [], true],
 ]
 
@@ -58,6 +60,14 @@ function armar(lista, tipo, prefijo) {
 }
 
 export const CATEGORIAS_SUGERIDAS = [...armar(gasto, 'gasto', 'g'), ...armar(ingreso, 'ingreso', 'i')]
+
+// Ejemplos para agregar una subcategoría propia, donde lo sugerido no alcanza
+// (cada viaje o cada hijo es distinto para cada uno).
+export const EJEMPLOS_SUBCATEGORIA = {
+  'g-viajes': 'Ej.: Finde Carnaval, Córdoba 27',
+  'g-regalos': 'Ej.: Cumpleaños',
+  'g-prestamos': 'Ej.: Préstamo del banco',
+}
 
 // El resto de los medios (cuenta, billeteras, tarjetas) se agregan en el
 // primer ingreso o desde el formulario con "+ Nuevo".

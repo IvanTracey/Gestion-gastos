@@ -8,6 +8,8 @@ import Ayuda from './pages/Ayuda.jsx'
 import AjustarSaldo from './pages/AjustarSaldo.jsx'
 import DescargarDatos from './pages/DescargarDatos.jsx'
 import Ajustes from './pages/Ajustes.jsx'
+import EmpezarFijos from './pages/EmpezarFijos.jsx'
+import EmpezarTarjetas from './pages/EmpezarTarjetas.jsx'
 import EliminarCuenta from './pages/EliminarCuenta.jsx'
 import Categorias from './pages/Categorias.jsx'
 import Ingresar from './pages/Ingresar.jsx'
@@ -48,6 +50,8 @@ export default function App() {
           <Route path="/ajustes/medios" element={<MediosPago />} />
           <Route path="/ajustes/fijos" element={<Fijos />} />
           <Route path="/ajustes/fijos/:id" element={<FijoDetalle />} />
+          <Route path="/empezar/tarjetas" element={<EmpezarTarjetas />} />
+          <Route path="/empezar/fijos" element={<EmpezarFijos />} />
           <Route path="/ajustes/ayuda" element={<Ayuda />} />
           <Route path="/ajustes/saldo" element={<AjustarSaldo />} />
           <Route path="/ajustes/descargar" element={<DescargarDatos />} />

@@ -655,7 +655,7 @@ describe('Documento del usuario (PR #15)', () => {
       { merge: true },
     )
     await setDoc(usuario(), { ultimaCopia: Timestamp.now() }, { merge: true })
-    await setDoc(usuario(), { primerosPasos: true }, { merge: true })
+    await setDoc(usuario(), { primerosPasos: true, pasosListos: ['fijos'] }, { merge: true })
     await setDoc(usuario(), { saldoDesde: { ARS: Timestamp.now() } }, { merge: true })
   })
 
@@ -671,6 +671,7 @@ describe('Documento del usuario (PR #15)', () => {
     await esperarDenegado(setDoc(usuario(), { basura: 'x'.repeat(1000) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { inicializado: 'si' }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { primerosPasos: 'si' }, { merge: true }))
+    await esperarDenegado(setDoc(usuario(), { pasosListos: 'fijos' }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { saldoDesde: { ARS: 'hoy' } }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { nombre: 'x'.repeat(41) }, { merge: true }))
     await esperarDenegado(setDoc(usuario(), { ultimaCarga: { porTipo: { ahorro: {} } } }, { merge: true }))

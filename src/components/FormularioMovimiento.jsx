@@ -103,8 +103,9 @@ function valoresDe(mov) {
 // con `original` (un movimiento existente) arranca precargado con sus datos.
 // Se monta cada vez que se abre el panel, así arranca limpio con los últimos
 // valores usados. `onGuardado` recibe { id, tipo, estado, categoriaId, listo, editado }.
-// `preset`: cómo arranca uno nuevo ({ tipo, esFijo, agendar, credito, guia }), por
-// ejemplo desde "Primeros pasos". `guia` muestra primero "¿Cómo es ese gasto?".
+// `preset`: cómo arranca uno nuevo ({ tipo, esFijo, agendar, credito, medioPagoId,
+// enCuotas, guia }). `guia` muestra primero "¿Cómo es ese gasto?". `enCuotas`: una
+// compra vieja con cuotas por pagar (al poner la app al día).
 export default function FormularioMovimiento({ onGuardado, original = null, preset = {} }) {
   const { uid, categorias, mediosPago, periodos, perfil, fijos } = useDatos()
 
@@ -120,7 +121,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
       ...preferidos(perfil, categorias, mediosPago, tipo),
     }
     if (preset.credito !== undefined)
-      valores.medioPagoId = medioParaCaso(mediosPago, valores.medioPagoId, preset.credito)
+      valores.medioPagoId = medioParaCaso(mediosPago, preset.medioPagoId ?? valores.medioPagoId, preset.credito)
+    if (preset.enCuotas) Object.assign(valores, { cuando: 'otra', fechaOtra: '' })
     return valores
   })
 
@@ -148,10 +150,13 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
   // Cuotas (PR #20), solo para gastos con tarjeta de crédito.
   const [cuotas, setCuotas] = useState(inicial.cuotas ?? 1)
   const [cuotasOtra, setCuotasOtra] = useState(
-    OPCIONES_CUOTAS.includes(inicial.cuotas ?? 1) ? null : String(inicial.cuotas), // null: eligió una de las comunes
+    preset.enCuotas ? '' : OPCIONES_CUOTAS.includes(inicial.cuotas ?? 1) ? null : String(inicial.cuotas), // null: eligió una de las comunes
   )
-  const [yaPague, setYaPague] = useState((inicial.pagadasAntes ?? 0) > 0)
-  const [pagadasTexto, setPagadasTexto] = useState(inicial.pagadasAntes ? String(inicial.pagadasAntes) : '')
+  // null (al poner la app al día): lo que surja de las fechas, hasta que se toque.
+  const [yaPagueElegido, setYaPague] = useState(preset.enCuotas ? null : (inicial.pagadasAntes ?? 0) > 0)
+  const [pagadasElegidas, setPagadasTexto] = useState(
+    preset.enCuotas ? null : inicial.pagadasAntes ? String(inicial.pagadasAntes) : '',
+  )
   // Gasto o ingreso fijo: se guarda una ficha y aparece solo en la Agenda cada
   // vez que vence (ver fijos.js). Solo al cargar algo nuevo.
   const [esFijo, setEsFijo] = useState(Boolean(preset.esFijo))
@@ -255,6 +260,8 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
       : 0
   // "Ya pagué algunas cuotas" solo tiene sentido si alguna cuota cae en un
   // resumen que ya venció (o si se edita una compra que ya lo tenía).
+  const yaPague = yaPagueElegido ?? sugeridas > 0
+  const pagadasTexto = pagadasElegidas ?? (sugeridas > 0 ? String(sugeridas) : '')
   const mostrarYaPague = sugeridas > 0 || (inicial.pagadasAntes ?? 0) > 0
   const pagadasAntes = puedeCuotas && cuotasElegidas > 1 && mostrarYaPague && yaPague ? Number(pagadasTexto || 0) : 0
   const resumenVencido = (() => {
@@ -421,6 +428,7 @@ export default function FormularioMovimiento({ onGuardado, original = null, pres
     if (!esPendiente && !medioPagoId) {
       return setError(tipo === 'gasto' ? 'Elegí con qué pagaste.' : 'Elegí dónde entró la plata.')
     }
+    if (puedeCuotas && !cuotasOk && cuotasElegidas !== 1) return setError('Indicá en cuántas cuotas, de 2 a 60.')
     if (esPendiente && !fechaVto)
       return setError(tipo === 'gasto' ? 'Indicá cuándo vence.' : 'Indicá cuándo lo cobrás.')
     // Editar una compra en cuotas necesita leer todas sus cuotas del servidor

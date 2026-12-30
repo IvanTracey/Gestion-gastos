@@ -45,7 +45,7 @@ export default function Ayuda() {
       <ParaQueSirve />
 
       <button type="button" className="boton-secundario acento" onClick={verPasos}>
-        Ver los primeros pasos en el Inicio
+        Volver a ver “Poné la app al día”
       </button>
     </section>
   )

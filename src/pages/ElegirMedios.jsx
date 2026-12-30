@@ -8,7 +8,11 @@ import { MEDIOS_INICIALES } from '../services/sugeridos.js'
 
 // Grupos de la pantalla: el grupo define el tipo (lo que importa para el saldo).
 const GRUPOS = [
-  { titulo: 'Efectivo y dinero en cuenta', tipos: ['efectivo', 'cuenta'] },
+  {
+    titulo: 'Efectivo, débito y dinero en cuenta',
+    tipos: ['efectivo', 'cuenta'],
+    nota: 'Separarlos es solo informativo: en tus movimientos ves con qué pagaste cada cosa. El saldo es uno solo, la suma de todo; no se lleva por cuenta.',
+  },
   { titulo: 'Tarjetas de crédito', tipos: ['credito'], nota: 'Las fechas del resumen las cargás después.' },
 ]
 
@@ -65,7 +69,7 @@ function FilaMedio({ item, editando, onAlternar, onEditar, onNombre, onListo }) 
   )
 }
 
-// Primer ingreso, paso 2: "¿Con qué pagás?". Aparece después de "¿En qué
+// Primer ingreso, paso 3: "¿Con qué pagás?". Aparece después de "¿En qué
 // gastás?" en cuentas nuevas. Se puede saltear (queda Efectivo).
 export default function ElegirMedios() {
   const { uid } = useDatos()
@@ -122,7 +126,7 @@ export default function ElegirMedios() {
   return (
     <section className="pantalla-bienvenida">
       <header>
-        <p className="etiqueta-suave">Paso 2 de 2</p>
+        <p className="etiqueta-suave">Paso 3 de 3</p>
         <h1>¿Con qué pagás?</h1>
         <p className="texto-suave">
           Separalos como quieras: cada cuenta, billetera o tarjeta por su lado. Tocá para elegir y usá el lápiz para
@@ -130,7 +134,7 @@ export default function ElegirMedios() {
         </p>
       </header>
 
-      <div className="form-carga">
+      <div className="form-carga form-medios">
         {GRUPOS.map((g) => (
           <Bloque key={g.titulo} titulo={g.titulo} nota={g.nota}>
             <ul className="lista-medios">
@@ -193,7 +197,7 @@ export default function ElegirMedios() {
           </button>
         )}
 
-        <p className="campo-ayuda">Después los podés cambiar en Ajustes → Medios de pago.</p>
+        <p className="campo-ayuda">Después podés agregar o cambiarlos en Ajustes → Medios de pago.</p>
         {error && (
           <p className="error" role="alert">
             {error}
