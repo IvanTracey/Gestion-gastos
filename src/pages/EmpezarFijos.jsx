@@ -258,12 +258,7 @@ export default function EmpezarFijos() {
             </>
           ) : (
             <button type="button" className="boton-texto alinear-izquierda" onClick={() => setVerMas(true)}>
-              Ver más (
-              {resto
-                .map((g) => g.categoria.nombre)
-                .slice(0, 3)
-                .join(', ')}
-              …) ▾
+              Ver más: lo que no suele ser fijo ▾
             </button>
           ))}
 
