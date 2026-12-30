@@ -68,7 +68,10 @@ export default function EmpezarTarjetas() {
         />
       ))}
 
-      <div className="pie-paso">
+      <div className="pie-paso grilla-2">
+        <button type="button" className="boton-secundario" onClick={() => navegar('/')}>
+          Seguir después
+        </button>
         <button type="button" className="boton-primario" onClick={listo}>
           Listo, seguir
         </button>

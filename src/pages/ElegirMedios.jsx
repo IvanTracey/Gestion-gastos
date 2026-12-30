@@ -134,7 +134,7 @@ export default function ElegirMedios() {
         </p>
       </header>
 
-      <div className="form-carga">
+      <div className="form-carga form-medios">
         {GRUPOS.map((g) => (
           <Bloque key={g.titulo} titulo={g.titulo} nota={g.nota}>
             <ul className="lista-medios">
@@ -197,7 +197,7 @@ export default function ElegirMedios() {
           </button>
         )}
 
-        <p className="campo-ayuda">Después los podés cambiar en Ajustes → Medios de pago.</p>
+        <p className="campo-ayuda">Después podés agregar o cambiarlos en Ajustes → Medios de pago.</p>
         {error && (
           <p className="error" role="alert">
             {error}

@@ -1137,3 +1137,8 @@ a.chip.cargado { text-decoration: none; color: var(--texto); }
 .fijo-nuevo-cambiar { color: var(--acento); font-weight: 600; }
 .grupo-arranque { display: flex; flex-direction: column; gap: 8px; }
 .intro-saldo { margin-bottom: 16px; }
+.pie-paso.grilla-2 { display: grid; }
+.pie-paso.grilla-2 button { margin: 0; padding-inline: 8px; }
+/* La nota queda pegada a su lista y lejos del grupo que sigue. */
+.form-medios .bloque + .bloque { margin-top: 20px; }
+.agregar-medios { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }

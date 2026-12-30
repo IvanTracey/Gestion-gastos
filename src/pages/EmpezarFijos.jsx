@@ -94,11 +94,20 @@ export default function EmpezarFijos() {
   // Lo que se empezó y no se guardó: se avisa antes de seguir, para no perderlo.
   const sinGuardar = Object.keys(borradores).find((clave) => borradores[clave].monto)
 
+  function faltaGuardar() {
+    if (!sinGuardar) return false
+    setAbierta(sinGuardar)
+    setError('Te falta guardar este. Si no lo querés, tocá “Descartar”.')
+    return true
+  }
+
+  // "Seguir después": lo guardado queda, y el paso sigue pendiente en el Inicio.
+  function despues() {
+    if (!faltaGuardar()) navegar('/')
+  }
+
   function listo() {
-    if (sinGuardar) {
-      setAbierta(sinGuardar)
-      return setError('Te falta guardar este. Si no lo querés, tocá “Descartar”.')
-    }
+    if (faltaGuardar()) return
     marcarPasoListo(uid, 'fijos').catch((e) =>
       mostrarAviso({ mensaje: `No se pudo guardar: ${e.message}`, error: true }),
     )
@@ -263,9 +272,12 @@ export default function EmpezarFijos() {
           ))}
 
         {/* Con uno abierto no queda fijo abajo: taparía su “Guardar”. */}
-        <div className={`pie-paso ${abierta ? '' : 'fijo-abajo'}`}>
+        <div className={`pie-paso grilla-2 ${abierta ? '' : 'fijo-abajo'}`}>
+          <button type="button" className="boton-secundario" onClick={despues}>
+            Seguir después
+          </button>
           <button type="button" className="boton-primario" onClick={listo}>
-            {vigentes.length > 0 ? `Listo, cargué ${vigentes.length}` : 'No tengo, seguir'}
+            {vigentes.length > 0 ? `Listo, cargué ${vigentes.length}` : 'No tengo ninguno'}
           </button>
         </div>
       </div>

@@ -105,9 +105,14 @@ export default function AjustarSaldo() {
           error={propuesta === null ? error : ''}
         >
           {primeraVez && (
-            <button type="button" className="boton-texto" onClick={sinSaldo}>
-              Prefiero arrancar en $ 0
-            </button>
+            <>
+              <button type="button" className="boton-texto" onClick={() => navegar('/')}>
+                Lo cargo después
+              </button>
+              <button type="button" className="boton-texto" onClick={sinSaldo}>
+                Prefiero arrancar en $ 0
+              </button>
+            </>
           )}
         </CargarSaldo>
       </div>
